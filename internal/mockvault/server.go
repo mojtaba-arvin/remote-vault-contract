@@ -90,8 +90,10 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/v1/devices" && r.Method == http.MethodPost:
 		var in map[string]any
 		if !decode(w,r,&in) { return }
+		if !onlyKeys(in,"client_device_id","display_name","platform") { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		clientID,_:=in["client_device_id"].(string)
-		if strings.TrimSpace(clientID)=="" || len(clientID)>128 { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
+		platform,_:=in["platform"].(string)
+		if (platform!="" && platform!="android" && platform!="ios" && platform!="web" && platform!="desktop" && platform!="other") || strings.TrimSpace(clientID)=="" || len(clientID)>128 { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		if s.replay(w,subject,"device.create",r.Header.Get("Idempotency-Key"),in) { return }
 		for _,v:=range s.devices {
 			if v["subject"]==subject && v["client_device_id"]==clientID {
@@ -112,6 +114,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path=="/v1/recordings" && r.Method==http.MethodPost:
 		var in map[string]any
 		if !decode(w,r,&in) { return }
+		if !onlyKeys(in,"recorded_at","duration_ms","content_type_hint","client_reference") { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		if s.replay(w,subject,"recording.create",r.Header.Get("Idempotency-Key"),in) { return }
 		id:=s.id()
 		v:=map[string]any{"recording_id":id,"subject":subject,"state":"created","recorded_at":in["recorded_at"],"duration_ms":in["duration_ms"],"content_type_hint":in["content_type_hint"],"created_at":mockNow(),"expected_size_bytes":int64(0),"size_bytes":nil,"sha256":nil,"content_type":nil}
@@ -150,6 +153,7 @@ func (s *Server) recordingRoute(w http.ResponseWriter,r *http.Request,subject st
 		if rec==nil || rec["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
 		var in map[string]any
 		if !decode(w,r,&in) { return }
+		if !onlyKeys(in,"expected_size_bytes","expected_sha256","content_type_hint","recorded_at","duration_ms") { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		expectedSize, sizeOK := numberInt64(in["expected_size_bytes"]); expectedSHA, _ := in["expected_sha256"].(string)
 		if !sizeOK || expectedSize<1 || expectedSize>maxObjectBytes || !validSHA(expectedSHA) { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		fingerprint:=map[string]any{"recording_id":recordingID,"expected_size_bytes":expectedSize,"expected_sha256":strings.ToLower(expectedSHA)}
@@ -283,6 +287,7 @@ func receiptHash(receipt string) (string,bool) {
 	if err!=nil || len(decoded)!=32 || base64.RawURLEncoding.EncodeToString(decoded)!=receipt { return "",false }
 	sum:=sha256.Sum256(decoded); return hex.EncodeToString(sum[:]),true
 }
+func onlyKeys(value map[string]any, allowed ...string) bool { set:=make(map[string]bool,len(allowed)); for _,key:=range allowed { set[key]=true }; for key:=range value { if !set[key] { return false } }; return true }
 func numberInt64(value any) (int64,bool) { switch v:=value.(type) { case float64: if v<0 || v!=float64(int64(v)) { return 0,false }; return int64(v),true; case int: return int64(v),true; case int64: return v,true }; return 0,false }
 func validSHA(value string) bool { if len(value)!=64 { return false }; _,err:=hex.DecodeString(value); return err==nil }
 func decode(w http.ResponseWriter,r *http.Request,dst any) bool {
