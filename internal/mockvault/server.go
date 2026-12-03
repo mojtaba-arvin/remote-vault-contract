@@ -1,8 +1,9 @@
 package mockvault
 
 import (
-	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,6 +16,7 @@ import (
 
 type Server struct {
 	mu sync.Mutex
+	next uint64
 	devices map[string]map[string]any
 	recordings map[string]map[string]any
 	uploads map[string]map[string]any
@@ -43,7 +45,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case r.URL.Path == "/v1/session" && r.Method == http.MethodGet:
-		write(w, http.StatusOK, map[string]any{"session_id":"mock-session-"+subject,"device_id":nil,"expires_at":time.Now().UTC().Add(time.Hour),"active":true})
+		write(w, http.StatusOK, map[string]any{"session_id":"mock-session-"+subject,"device_id":nil,"expires_at":mockNow().Add(time.Hour),"active":true})
 	case r.URL.Path == "/v1/session" && r.Method == http.MethodDelete:
 		w.WriteHeader(http.StatusNoContent)
 	case r.URL.Path == "/v1/devices" && r.Method == http.MethodGet:
@@ -54,7 +56,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		var in struct { ClientDeviceID string `json:"client_device_id"`; DisplayName string `json:"display_name"`; Platform string `json:"platform"` }
 		if !decode(w,r,&in) || strings.TrimSpace(in.ClientDeviceID)=="" { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		for _,v:=range s.devices { if v["subject"]==subject && v["client_device_id"]==in.ClientDeviceID { write(w,http.StatusOK,public(v)); return } }
-		id:=newID()
+		id:=s.id()
 		v:=map[string]any{"id":id,"subject":subject,"client_device_id":in.ClientDeviceID,"display_name":in.DisplayName,"platform":in.Platform,"created_at":time.Now().UTC()}
 		s.devices[id]=v
 		write(w,http.StatusCreated,public(v))
@@ -156,4 +158,5 @@ func decode(w http.ResponseWriter,r *http.Request,dst any) bool {
 func public(v map[string]any) map[string]any { out:=map[string]any{}; for k,x:=range v { if k!="subject" { out[k]=x } }; return out }
 func write(w http.ResponseWriter,status int,v any) { w.Header().Set("Content-Type","application/json"); w.Header().Set("Cache-Control","no-store"); w.WriteHeader(status); _=json.NewEncoder(w).Encode(v) }
 func writeError(w http.ResponseWriter,status int,code string) { write(w,status,map[string]any{"error":map[string]string{"code":code,"message":code,"retryable":false}}) }
-func newID() string { var b [16]byte; if _,err:=rand.Read(b[:]); err!=nil { panic(err) }; return hex.EncodeToString(b[:]) }
+func (s *Server) id() string { s.next++; return fmt.Sprintf("mock-%08d",s.next) }
+func mockNow() time.Time { return time.Date(2026,1,1,0,0,0,0,time.UTC) }
