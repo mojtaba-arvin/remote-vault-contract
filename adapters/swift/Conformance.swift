@@ -143,9 +143,9 @@ struct SwiftConformance {
         let (mismatchPartStatus, _) = try await request("PUT", "/v1/uploads/" + mismatchUploadID + "/parts/1",
             token: "mock:adapter-swift-a", raw: abc, headers: rangeHeaders)
         try expect(mismatchPartStatus == 200, "valid part with mismatched whole-object declaration")
-        let (mismatchCompleteStatus, _) = try await request("POST", "/v1/uploads/" + mismatchUploadID + "/complete",
+        let (mismatchCompleteStatus, mismatchCompleteData) = try await request("POST", "/v1/uploads/" + mismatchUploadID + "/complete",
             token: "mock:adapter-swift-a", body: "{}", headers: ["Idempotency-Key": "adapter-swift-mismatch-complete-0001"])
-        try expect(mismatchCompleteStatus == 422, "UP-007 mismatched full-object digest must fail")
+        try expect(mismatchCompleteStatus == 422, "UP-007 mismatched full-object digest must fail: " + String(decoding: mismatchCompleteData, as: UTF8.self))
         let (mismatchGetStatus, mismatchGetData) = try await request("GET", "/v1/recordings/" + mismatchRecordingID, token: "mock:adapter-swift-a")
         try expect(mismatchGetStatus == 200 && String(decoding: mismatchGetData, as: UTF8.self).contains("uploading"),
                    "failed integrity check must not publish recording")
