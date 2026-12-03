@@ -1,0 +1,66 @@
+name: Governance
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  commit-message-audit:
+    name: commit-message-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate PR title and every commit subject
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          tmpdir=$(mktemp -d)
+          trap 'rm -rf "$tmpdir"' EXIT
+          printf '%s\n' "$PR_TITLE" > "$tmpdir/title"
+
+          # --paginate --slurp retains every API page; any API or JSON error fails closed.
+          gh api --paginate --slurp "repos/$GH_REPOSITORY/pulls/$PR_NUMBER/commits" > "$tmpdir/pages.json"
+          jq -r '.[][] | .commit.message | split("\n")[0]' "$tmpdir/pages.json" > "$tmpdir/subjects"
+          bash scripts/check-pr-commit-subjects.sh "$tmpdir/title" "$tmpdir/subjects"
+
+  branch-name-policy:
+    name: branch-name-policy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate PR head branch
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: bash scripts/check-branch-name.sh "$HEAD_BRANCH"
+
+  governance-tests:
+    name: governance-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run positive and negative policy tests
+        run: bash tests/test-governance.sh
+
+  governance:
+    name: governance
+    if: always()
+    needs: [commit-message-audit, branch-name-policy, governance-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Propagate all policy failures
+        env:
+          COMMIT_RESULT: ${{ needs.commit-message-audit.result }}
+          BRANCH_RESULT: ${{ needs.branch-name-policy.result }}
+          TEST_RESULT: ${{ needs.governance-tests.result }}
+        run: |
+          set -euo pipefail
+          printf 'commit-message-audit=%s\nbranch-name-policy=%s\ngovernance-tests=%s\n' "$COMMIT_RESULT" "$BRANCH_RESULT" "$TEST_RESULT"
+          [[ "$COMMIT_RESULT" == success && "$BRANCH_RESULT" == success && "$TEST_RESULT" == success ]]
