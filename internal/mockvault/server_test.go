@@ -223,6 +223,8 @@ func TestPaginationCursorIsSubjectBoundAndRecordingDeletionIsPollable(t *testing
 	deleted := request(t, h, http.MethodDelete, "/v1/recordings/"+secondID, "mock:user-a", "")
 	if deleted.Code != http.StatusAccepted { t.Fatalf("recording deletion must remain pending: %d", deleted.Code) }
 	deletionID := decodeBody(t, deleted)["deletion_id"].(string)
+	retried := request(t, h, http.MethodDelete, "/v1/recordings/"+secondID, "mock:user-a", "")
+	if retried.Code != http.StatusAccepted || decodeBody(t, retried)["deletion_id"] != deletionID { t.Fatalf("deletion retry must return same operation: %d %s", retried.Code, retried.Body) }
 	polled := request(t, h, http.MethodGet, "/v1/recording-deletions/"+deletionID, "mock:user-a", "")
 	if polled.Code != http.StatusOK { t.Fatalf("deletion status poll: %d", polled.Code) }
 }
