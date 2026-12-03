@@ -43,7 +43,7 @@ func field(_ data: Data, _ name: String) throws -> String {
 @main
 struct SwiftConformance {
     static func main() async throws {
-        let compatibilityFixture = Data(#"{"session_id":"fixture-session-001","device_id":null,"expires_at":"2026-12-04T00:00:00Z","active":true,"future_optional":{"revision":2}}"#.utf8)
+        let compatibilityFixture = try Data(contentsOf: URL(fileURLWithPath: "fixtures/compat-unknown-response-field.json"))
         let compatibilityObject = try JSONSerialization.jsonObject(with: compatibilityFixture) as? [String: Any]
         try expect(compatibilityObject?["session_id"] as? String == "fixture-session-001" &&
                    compatibilityObject?["active"] as? Bool == true,
