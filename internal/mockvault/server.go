@@ -3,8 +3,8 @@ package mockvault
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"encoding/json"
+	"fmt"
 	"errors"
 	"io"
 	"net/http"
@@ -57,7 +57,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		if !decode(w,r,&in) || strings.TrimSpace(in.ClientDeviceID)=="" { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		for _,v:=range s.devices { if v["subject"]==subject && v["client_device_id"]==in.ClientDeviceID { write(w,http.StatusOK,public(v)); return } }
 		id:=s.id()
-		v:=map[string]any{"id":id,"subject":subject,"client_device_id":in.ClientDeviceID,"display_name":in.DisplayName,"platform":in.Platform,"created_at":time.Now().UTC()}
+		v:=map[string]any{"id":id,"subject":subject,"client_device_id":in.ClientDeviceID,"display_name":in.DisplayName,"platform":in.Platform,"created_at":mockNow()}
 		s.devices[id]=v
 		write(w,http.StatusCreated,public(v))
 	case strings.HasPrefix(r.URL.Path,"/v1/devices/") && r.Method==http.MethodDelete:
@@ -68,8 +68,8 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path=="/v1/recordings" && r.Method==http.MethodPost:
 		var in map[string]any
 		if !decode(w,r,&in) { return }
-		id:=newID()
-		v:=map[string]any{"recording_id":id,"subject":subject,"state":"created","recorded_at":in["recorded_at"],"duration_ms":in["duration_ms"],"content_type_hint":in["content_type_hint"],"created_at":time.Now().UTC()}
+		id:=s.id()
+		v:=map[string]any{"recording_id":id,"subject":subject,"state":"created","recorded_at":in["recorded_at"],"duration_ms":in["duration_ms"],"content_type_hint":in["content_type_hint"],"created_at":mockNow()}
 		s.recordings[id]=v
 		write(w,http.StatusCreated,public(v))
 	case r.URL.Path=="/v1/recordings" && r.Method==http.MethodGet:
@@ -94,8 +94,8 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		if rec==nil || rec["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
 		var in map[string]any
 		if !decode(w,r,&in) { return }
-		id:=newID()
-		v:=map[string]any{"upload_id":id,"recording_id":recordingID,"subject":subject,"state":"open","part_size_bytes":524288,"part_count":1,"expires_at":time.Now().UTC().Add(time.Hour),"received_parts":[]any{},"expected_size_bytes":in["expected_size_bytes"],"expected_sha256":in["expected_sha256"]}
+		id:=s.id()
+		v:=map[string]any{"upload_id":id,"recording_id":recordingID,"subject":subject,"state":"open","part_size_bytes":524288,"part_count":1,"expires_at":mockNow().Add(time.Hour),"received_parts":[]any{},"expected_size_bytes":in["expected_size_bytes"],"expected_sha256":in["expected_sha256"]}
 		s.uploads[id]=v
 		rec["state"]="uploading"
 		write(w,http.StatusCreated,public(v))
@@ -107,15 +107,15 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		if v==nil || v["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
 		write(w,http.StatusOK,public(v))
 	case r.URL.Path=="/v1/account/deletions" && r.Method==http.MethodPost:
-		id:=newID(); receipt:=r.Header.Get("X-Deletion-Receipt")
+		id:=s.id(); receipt:=r.Header.Get("X-Deletion-Receipt")
 		if len(receipt)!=43 { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
-		v:=map[string]any{"deletion_id":id,"state":"provider_pending","requested_at":time.Now().UTC(),"local_cleanup_remaining":0,"provider_erasure_pending":1,"subject":subject}
+		v:=map[string]any{"deletion_id":id,"state":"provider_pending","requested_at":mockNow(),"local_cleanup_remaining":0,"provider_erasure_pending":1,"subject":subject}
 		s.deletions[id]=v
 		write(w,http.StatusAccepted,public(v))
 	case r.URL.Path=="/v1/account/deletions/status" && r.Method==http.MethodGet:
 		receipt:=r.Header.Get("X-Deletion-Receipt")
 		if receipt=="" { writeError(w,http.StatusUnauthorized,"INVALID_RECEIPT"); return }
-		write(w,http.StatusOK,map[string]any{"state":"provider_pending","requested_at":time.Now().UTC(),"local_cleanup_remaining":0,"provider_erasure_pending":1})
+		write(w,http.StatusOK,map[string]any{"state":"provider_pending","requested_at":mockNow(),"local_cleanup_remaining":0,"provider_erasure_pending":1})
 	default:
 		writeError(w,http.StatusNotFound,"NOT_FOUND")
 	}
@@ -131,7 +131,7 @@ func (s *Server) handleUpload(w http.ResponseWriter,r *http.Request,subject stri
 	if len(parts)==3 && parts[1]=="parts" && r.Method==http.MethodPut {
 		n,err:=strconv.Atoi(parts[2]); if err!=nil || n<1 { writeError(w,http.StatusBadRequest,"INVALID_PART"); return }
 		data,readErr:=io.ReadAll(http.MaxBytesReader(w,r.Body,8<<20)); if readErr!=nil { writeError(w,http.StatusRequestEntityTooLarge,"PAYLOAD_TOO_LARGE"); return }
-		v["received_parts"]=append(v["received_parts"].([]any),map[string]any{"part_number":n,"size_bytes":len(data),"sha256":hex.EncodeToString([]byte(newID()))})
+		v["received_parts"]=append(v["received_parts"].([]any),map[string]any{"part_number":n,"size_bytes":len(data),"sha256":digestHex(data)})
 		write(w,http.StatusOK,map[string]any{"part_number":n,"durable":true}); return
 	}
 	if len(parts)==2 && parts[1]=="complete" && r.Method==http.MethodPost {
@@ -159,4 +159,5 @@ func public(v map[string]any) map[string]any { out:=map[string]any{}; for k,x:=r
 func write(w http.ResponseWriter,status int,v any) { w.Header().Set("Content-Type","application/json"); w.Header().Set("Cache-Control","no-store"); w.WriteHeader(status); _=json.NewEncoder(w).Encode(v) }
 func writeError(w http.ResponseWriter,status int,code string) { write(w,status,map[string]any{"error":map[string]string{"code":code,"message":code,"retryable":false}}) }
 func (s *Server) id() string { s.next++; return fmt.Sprintf("mock-%08d",s.next) }
+func digestHex(data []byte) string { sum:=sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
 func mockNow() time.Time { return time.Date(2026,1,1,0,0,0,0,time.UTC) }
