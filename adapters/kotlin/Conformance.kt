@@ -104,6 +104,16 @@ fun main() {
     val complete = call("POST", "/v1/uploads/$uploadID/complete", tokenA, json("{}"))
     expect(complete.statusCode() == 200 && complete.body().contains("\"state\":\"available\""), "UP-007 independently verified full-object digest")
 
+    val mismatchRecording = call("POST", "/v1/recordings", tokenA, json("{}"), mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-recording-0001"))
+    val mismatchRecordingID = field(mismatchRecording.body(), "recording_id") ?: error("missing mismatch recording ID")
+    val mismatchUpload = call("POST", "/v1/recordings/$mismatchRecordingID/uploads", tokenA,
+        json("""{"expected_size_bytes":3,"expected_sha256":"3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282"}"""),
+        mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-upload-0001"))
+    val mismatchUploadID = field(mismatchUpload.body(), "upload_id") ?: error("missing mismatch upload ID")
+    expect(call("PUT", "/v1/uploads/$mismatchUploadID/parts/1", tokenA, data, range).statusCode() == 200, "valid part with mismatched whole-object declaration")
+    expect(call("POST", "/v1/uploads/$mismatchUploadID/complete", tokenA, json("{}")).statusCode() == 422, "UP-007 mismatched full-object digest must fail")
+    expect(call("GET", "/v1/recordings/$mismatchRecordingID", tokenA).body().contains("uploading"), "failed integrity check must not publish recording")
+
     val otherRecording = call("GET", "/v1/recordings/$recordingID", tokenB)
     expect(otherRecording.statusCode() == 404, "recording ownership isolation")
 
