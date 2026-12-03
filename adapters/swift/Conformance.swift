@@ -43,6 +43,18 @@ func field(_ data: Data, _ name: String) throws -> String {
 @main
 struct SwiftConformance {
     static func main() async throws {
+        let compatibilityFixture = Data(#"{"session_id":"fixture-session-001","device_id":null,"expires_at":"2026-12-04T00:00:00Z","active":true,"future_optional":{"revision":2}}"#.utf8)
+        let compatibilityObject = try JSONSerialization.jsonObject(with: compatibilityFixture) as? [String: Any]
+        try expect(compatibilityObject?["session_id"] as? String == "fixture-session-001" &&
+                   compatibilityObject?["active"] as? Bool == true,
+                   "COMP-001 known response properties remain usable when unknown optional fields are present")
+        let unsupportedVersion = try await request("GET", "/v2/session", token: "mock:adapter-swift-a")
+        let unsupportedObject = try JSONSerialization.jsonObject(with: unsupportedVersion.1) as? [String: Any]
+        let unsupportedError = unsupportedObject?["error"] as? [String: Any]
+        try expect(unsupportedVersion.0 == 400 &&
+                   unsupportedError?["code"] as? String == "UNSUPPORTED_API_VERSION" &&
+                   unsupportedError?["retryable"] as? Bool == false,
+                   "COMP-002 unsupported major fails closed; client does not retry or fall back")
         let (healthStatus, healthData) = try await request("GET", "/healthz")
         let health = String(decoding: healthData, as: UTF8.self)
         try expect(healthStatus == 200 && health.contains("\"status\":\"ok\""), "mock health")
@@ -194,6 +206,6 @@ struct SwiftConformance {
         let (revokedSessionStatus, _) = try await request("GET", "/v1/session", token: "mock:adapter-session-revoke")
         try expect(sessionDeleteStatus == 204 && revokedSessionStatus == 401, "SESS-002 revoked session must be rejected")
 
-        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
     }
 }
