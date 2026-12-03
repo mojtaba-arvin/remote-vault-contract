@@ -21,10 +21,12 @@ type Server struct {
 	recordings map[string]map[string]any
 	uploads map[string]map[string]any
 	deletions map[string]map[string]any
+	deletionByReceipt map[string]map[string]any
+	revokedSubjects map[string]bool
 }
 
 func New() *Server {
-	return &Server{devices: map[string]map[string]any{}, recordings: map[string]map[string]any{}, uploads: map[string]map[string]any{}, deletions: map[string]map[string]any{}}
+	return &Server{devices: map[string]map[string]any{}, recordings: map[string]map[string]any{}, uploads: map[string]map[string]any{}, deletions: map[string]map[string]any{}, deletionByReceipt: map[string]map[string]any{}, revokedSubjects: map[string]bool{}}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -35,24 +37,34 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) route(w http.ResponseWriter, r *http.Request) {
-	subject, ok := principal(r)
-	if !ok {
-		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
-		return
+	subject := ""
+	if r.URL.Path != "/v1/account/deletions/status" {
+		var ok bool
+		subject, ok = principal(r)
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
+			return
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if subject != "" && s.revokedSubjects[subject] {
+		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
+		return
+	}
 
 	switch {
 	case r.URL.Path == "/v1/session" && r.Method == http.MethodGet:
 		write(w, http.StatusOK, map[string]any{"session_id":"mock-session-"+subject,"device_id":nil,"expires_at":mockNow().Add(time.Hour),"active":true})
 	case r.URL.Path == "/v1/session" && r.Method == http.MethodDelete:
+		s.revokedSubjects[subject] = true
 		w.WriteHeader(http.StatusNoContent)
 	case r.URL.Path == "/v1/devices" && r.Method == http.MethodGet:
 		items:=make([]map[string]any,0)
 		for _,v:=range s.devices { if v["subject"]==subject { items=append(items,public(v)) } }
 		write(w,http.StatusOK,map[string]any{"items":items})
 	case r.URL.Path == "/v1/devices" && r.Method == http.MethodPost:
+		if !validIdempotencyKey(r) { writeError(w,http.StatusBadRequest,"IDEMPOTENCY_KEY_REQUIRED"); return }
 		var in struct { ClientDeviceID string `json:"client_device_id"`; DisplayName string `json:"display_name"`; Platform string `json:"platform"` }
 		if !decode(w,r,&in) || strings.TrimSpace(in.ClientDeviceID)=="" { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		for _,v:=range s.devices { if v["subject"]==subject && v["client_device_id"]==in.ClientDeviceID { write(w,http.StatusOK,public(v)); return } }
