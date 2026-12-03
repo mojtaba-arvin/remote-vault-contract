@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"strings"
 )
 
 const testReceipt = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
@@ -82,6 +83,54 @@ func TestIdempotencyKeyRejectsChangedRequest(t *testing.T) {
 	}
 }
 
+func TestIdempotencySameRequestReturnsSameResource(t *testing.T) {
+	h := New().Handler()
+	body := `{"duration_ms":1000}`
+	first := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", body)
+	replay := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", body)
+	if first.Code != http.StatusCreated || replay.Code != http.StatusOK {
+		t.Fatalf("same request replay: %d / %d", first.Code, replay.Code)
+	}
+	if decodeBody(t, first)["recording_id"] != decodeBody(t, replay)["recording_id"] {
+		t.Fatal("IDEM-001 must return the same resource for an identical replay")
+	}
+}
+
+func TestAccountDeletionReplayAndReceiptConflictAfterRevocation(t *testing.T) {
+	h := New().Handler()
+	first := request(t, h, http.MethodPost, "/v1/account/deletions", "mock:user-a", `{"confirm":true}`)
+	if first.Code != http.StatusAccepted {
+		t.Fatalf("first deletion: %d %s", first.Code, first.Body)
+	}
+	firstID := decodeBody(t, first)["deletion_id"]
+	replay := request(t, h, http.MethodPost, "/v1/account/deletions", "mock:user-a", `{"confirm":true}`)
+	if replay.Code != http.StatusAccepted || decodeBody(t, replay)["deletion_id"] != firstID {
+		t.Fatalf("ACCDEL-004 exact replay after revocation: %d %s", replay.Code, replay.Body)
+	}
+
+	different := httptest.NewRequest(http.MethodPost, "/v1/account/deletions", bytes.NewBufferString(`{"confirm":true}`))
+	different.Header.Set("Authorization", "Bearer mock:user-a")
+	different.Header.Set("Idempotency-Key", "different-account-delete-key-0002")
+	different.Header.Set("X-Deletion-Receipt", "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE")
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, different)
+	if response.Code != http.StatusConflict || decodeBody(t, response)["error"].(map[string]any)["code"] != "IDEMPOTENCY_CONFLICT" {
+		t.Fatalf("ACCDEL-005 different receipt must conflict: %d %s", response.Code, response.Body)
+	}
+}
+
+func TestOversizedJSONRequestReturnsSizeLimit(t *testing.T) {
+	h := New().Handler()
+	body := `{"client_reference":"` + strings.Repeat("x", maxJSONBytes) + `"}`
+	response := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", body)
+	if response.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("SIZE-001 oversized JSON must return 413, got %d: %s", response.Code, response.Body)
+	}
+	if decodeBody(t, response)["error"].(map[string]any)["code"] != "SIZE_LIMIT" {
+		t.Fatal("SIZE-001 must return stable SIZE_LIMIT code")
+	}
+}
+
 func TestRecordingUploadRequiresVerifiedPartsBeforeAvailable(t *testing.T) {
 	h := New().Handler()
 	created := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", `{"duration_ms":1000,"content_type_hint":"audio/wav"}`)
@@ -138,6 +187,34 @@ func TestRecordingUploadRequiresVerifiedPartsBeforeAvailable(t *testing.T) {
 	final := decodeBody(t, finished)
 	if final["state"] != "available" || final["sha256"] != digestHex || final["size_bytes"] != float64(10) {
 		t.Fatalf("recording not independently verified: %#v", final)
+	}
+}
+
+func TestUploadCanBeRecoveredAfterLostPartResponse(t *testing.T) {
+	h := New().Handler()
+	created := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", `{}`)
+	recordingID := decodeBody(t, created)["recording_id"].(string)
+	data := []byte("recoverable")
+	sum := sha256.Sum256(data)
+	uploadBody := `{"expected_size_bytes":11,"expected_sha256":"` + hex.EncodeToString(sum[:]) + `"}`
+	uploadResponse := request(t, h, http.MethodPost, "/v1/recordings/"+recordingID+"/uploads", "mock:user-a", uploadBody)
+	uploadID := decodeBody(t, uploadResponse)["upload_id"].(string)
+
+	// The server accepts and stores the part, but the client discards the response.
+	put := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
+	put.Header.Set("Authorization", "Bearer mock:user-a")
+	put.Header.Set("Content-Range", "bytes 0-10/11")
+	put.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	ignored := httptest.NewRecorder()
+	h.ServeHTTP(ignored, put)
+
+	recovered := request(t, h, http.MethodGet, "/v1/uploads/"+uploadID, "mock:user-a", "")
+	if recovered.Code != http.StatusOK {
+		t.Fatalf("UP-008 upload state must be recoverable: %d %s", recovered.Code, recovered.Body)
+	}
+	parts, ok := decodeBody(t, recovered)["received_parts"].([]any)
+	if !ok || len(parts) != 1 || parts[0].(map[string]any)["part_number"] != float64(1) {
+		t.Fatalf("UP-008 lost response must not make client guess: %#v", decodeBody(t, recovered))
 	}
 }
 
@@ -213,12 +290,20 @@ func TestPaginationCursorIsSubjectBoundAndRecordingDeletionIsPollable(t *testing
 
 	page := request(t, h, http.MethodGet, "/v1/recordings?limit=1", "mock:user-a", "")
 	if page.Code != http.StatusOK { t.Fatalf("first page: %d", page.Code) }
+	firstItems, ok := decodeBody(t, page)["items"].([]any)
+	if !ok || len(firstItems) != 1 || firstItems[0].(map[string]any)["recording_id"] != decodeBody(t, first)["recording_id"] {
+		t.Fatalf("PAGE-001 first page must contain the first recording exactly once: %#v", decodeBody(t, page))
+	}
 	cursor, ok := decodeBody(t, page)["next_cursor"].(string)
 	if !ok || cursor == "" { t.Fatal("expected opaque next cursor") }
 	crossTenant := request(t, h, http.MethodGet, "/v1/recordings?limit=1&cursor="+cursor, "mock:user-b", "")
 	if crossTenant.Code != http.StatusBadRequest { t.Fatalf("cross-subject cursor must be rejected: %d", crossTenant.Code) }
 	secondPage := request(t, h, http.MethodGet, "/v1/recordings?limit=1&cursor="+cursor, "mock:user-a", "")
 	if secondPage.Code != http.StatusOK { t.Fatalf("second page: %d", secondPage.Code) }
+	secondItems, ok := decodeBody(t, secondPage)["items"].([]any)
+	if !ok || len(secondItems) != 1 || secondItems[0].(map[string]any)["recording_id"] != secondID {
+		t.Fatalf("PAGE-001 second page must contain the second recording without omission or duplication: %#v", decodeBody(t, secondPage))
+	}
 
 	deleted := request(t, h, http.MethodDelete, "/v1/recordings/"+secondID, "mock:user-a", "")
 	if deleted.Code != http.StatusAccepted { t.Fatalf("recording deletion must remain pending: %d", deleted.Code) }

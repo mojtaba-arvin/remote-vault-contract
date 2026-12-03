@@ -42,6 +42,7 @@ type Server struct {
 	uploads map[string]*upload
 	deletions map[string]map[string]any
 	deletionByReceipt map[string]map[string]any
+	accountDeletionReceiptBySubject map[string]string
 	receiptHashes map[string]string
 	revokedSubjects map[string]bool
 	idempotency map[string]idempotencyEntry
@@ -51,8 +52,8 @@ func New() *Server {
 	return &Server{
 		devices: map[string]map[string]any{}, recordings: map[string]map[string]any{},
 		uploads: map[string]*upload{}, deletions: map[string]map[string]any{},
-		deletionByReceipt: map[string]map[string]any{}, receiptHashes: map[string]string{},
-		revokedSubjects: map[string]bool{}, idempotency: map[string]idempotencyEntry{},
+		deletionByReceipt: map[string]map[string]any{}, accountDeletionReceiptBySubject: map[string]string{},
+		receiptHashes: map[string]string{}, revokedSubjects: map[string]bool{}, idempotency: map[string]idempotencyEntry{},
 	}
 }
 
@@ -73,8 +74,28 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if subject != "" && s.revokedSubjects[subject] {
-		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
-		return
+		// A deletion receipt permits only an exact retry of the already accepted
+		// account-deletion request. It cannot authorize a second deletion request.
+		if r.URL.Path == "/v1/account/deletions" && r.Method == http.MethodPost {
+			hash, valid := receiptHash(r.Header.Get("X-Deletion-Receipt"))
+			if !valid {
+				writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
+				return
+			}
+			priorHash := s.accountDeletionReceiptBySubject[subject]
+			if priorHash == hash && priorHash != "" {
+				// Continue to the idempotency ledger below.
+			} else if priorHash != "" {
+				writeError(w, http.StatusConflict, "IDEMPOTENCY_CONFLICT")
+				return
+			} else {
+				writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
+				return
+			}
+		} else {
+			writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
+			return
+		}
 	}
 
 	switch {
@@ -254,12 +275,16 @@ func (s *Server) accountDelete(w http.ResponseWriter,r *http.Request,subject str
 	if !ok { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 	fingerprint:=map[string]any{"confirm":true,"receipt_hash":hash}
 	if s.replay(w,subject,"account.delete",r.Header.Get("Idempotency-Key"),fingerprint) { return }
+	if priorHash:=s.accountDeletionReceiptBySubject[subject]; priorHash!="" && priorHash!=hash {
+		writeError(w,http.StatusConflict,"IDEMPOTENCY_CONFLICT"); return
+	}
 	if prior:=s.deletionByReceipt[hash]; prior!=nil {
 		if prior["subject"]!=subject { writeError(w,http.StatusConflict,"IDEMPOTENCY_CONFLICT"); return }
 		body:=public(prior); s.remember(subject,"account.delete",r.Header.Get("Idempotency-Key"),fingerprint,http.StatusAccepted,body); write(w,http.StatusAccepted,body); return
 	}
 	id:=s.id(); v:=map[string]any{"deletion_id":id,"state":"provider_pending","requested_at":mockNow(),"local_cleanup_remaining":0,"provider_erasure_pending":1,"subject":subject}
-	s.deletions[id]=v; s.deletionByReceipt[hash]=v; s.receiptHashes[hash]=id; s.revokedSubjects[subject]=true
+	s.deletions[id]=v; s.deletionByReceipt[hash]=v; s.accountDeletionReceiptBySubject[subject]=hash
+	s.receiptHashes[hash]=id; s.revokedSubjects[subject]=true
 	body:=public(v); s.remember(subject,"account.delete",r.Header.Get("Idempotency-Key"),fingerprint,http.StatusAccepted,body); write(w,http.StatusAccepted,body)
 }
 
@@ -293,8 +318,17 @@ func validSHA(value string) bool { if len(value)!=64 { return false }; _,err:=he
 func decode(w http.ResponseWriter,r *http.Request,dst any) bool {
 	r.Body=http.MaxBytesReader(w,r.Body,maxJSONBytes)
 	dec:=json.NewDecoder(r.Body); dec.DisallowUnknownFields()
-	if err:=dec.Decode(dst); err!=nil { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return false }
-	var extra any; if err:=dec.Decode(&extra); !errors.Is(err,io.EOF) { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return false }
+	if err:=dec.Decode(dst); err!=nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err,&maxErr) { writeError(w,http.StatusRequestEntityTooLarge,"SIZE_LIMIT") } else { writeError(w,http.StatusBadRequest,"INVALID_REQUEST") }
+		return false
+	}
+	var extra any
+	if err:=dec.Decode(&extra); !errors.Is(err,io.EOF) {
+		var maxErr *http.MaxBytesError
+		if errors.As(err,&maxErr) { writeError(w,http.StatusRequestEntityTooLarge,"SIZE_LIMIT") } else { writeError(w,http.StatusBadRequest,"INVALID_REQUEST") }
+		return false
+	}
 	return true
 }
 func public(v map[string]any) map[string]any { out:=map[string]any{}; for k,x:=range v { if k!="subject" { out[k]=x } }; return out }
