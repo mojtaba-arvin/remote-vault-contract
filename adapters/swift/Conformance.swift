@@ -167,18 +167,18 @@ struct SwiftConformance {
             headers: ["Idempotency-Key": "adapter-swift-account-delete-0001", "X-Deletion-Receipt": receipt])
         let deletionBody = String(decoding: deletionData, as: UTF8.self)
         try expect(deletionStatus == 202 && deletionBody.contains("\"provider_pending\""), "ACCDEL-001 deletion remains provider_pending")
-        let deletionID = try field(deletionData, "deletion_id")
-        let (replayStatus, replayData) = try await request("POST", "/v1/account/deletions", token: "mock:adapter-swift-b",
+        let accountDeletionID = try field(deletionData, "deletion_id")
+        let (accountReplayStatus, accountReplayData) = try await request("POST", "/v1/account/deletions", token: "mock:adapter-swift-b",
             body: #"{"confirm":true}"#,
             headers: ["Idempotency-Key": "adapter-swift-account-delete-0001", "X-Deletion-Receipt": receipt])
-        let replayedDeletionID = try field(replayData, "deletion_id")
-        try expect(replayStatus == 202 && replayedDeletionID == deletionID,
+        let replayedAccountDeletionID = try field(accountReplayData, "deletion_id")
+        try expect(accountReplayStatus == 202 && replayedAccountDeletionID == accountDeletionID,
                    "ACCDEL-004 same receipt and key replay after revocation")
-        let (conflictReceiptStatus, _) = try await request("POST", "/v1/account/deletions", token: "mock:adapter-swift-b",
+        let (accountConflictReceiptStatus, _) = try await request("POST", "/v1/account/deletions", token: "mock:adapter-swift-b",
             body: #"{"confirm":true}"#,
             headers: ["Idempotency-Key": "adapter-swift-account-delete-0002",
                       "X-Deletion-Receipt": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"])
-        try expect(conflictReceiptStatus == 409, "ACCDEL-005 different receipt cannot create a second deletion")
+        try expect(accountConflictReceiptStatus == 409, "ACCDEL-005 different receipt cannot create a second deletion")
         let (statusCode, _) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": receipt])
         try expect(statusCode == 200, "ACCDEL-002 receipt polling after session revocation")
         let (invalidReceiptStatus, _) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": "invalid"])
