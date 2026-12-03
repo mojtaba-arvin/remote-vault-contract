@@ -87,6 +87,8 @@ struct SwiftConformance {
         let (recordingDeleteStatus, recordingDeleteData) = try await request("DELETE", "/v1/recordings/" + secondRecordingID, token: "mock:adapter-swift-a")
         try expect(recordingDeleteStatus == 202, "DEL-001 deletion must remain pending")
         let deletionID = try field(recordingDeleteData, "deletion_id")
+        let (deletionRetryStatus, deletionRetryData) = try await request("DELETE", "/v1/recordings/" + secondRecordingID, token: "mock:adapter-swift-a")
+        try expect(deletionRetryStatus == 202 && (try field(deletionRetryData, "deletion_id")) == deletionID, "DEL-002 deletion retry returns same operation")
         let (deletionStatusPoll, _) = try await request("GET", "/v1/recording-deletions/" + deletionID, token: "mock:adapter-swift-a")
         try expect(deletionStatusPoll == 200, "DEL-002 deletion status can be polled")
         let expectedSHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
