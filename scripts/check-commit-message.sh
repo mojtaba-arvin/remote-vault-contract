@@ -7,13 +7,13 @@ if [[ $# -ne 1 || ! -f "$1" ]]; then
 fi
 
 message=$(cat "$1")
-header=${message%%$'\n'*}
+header=\${message%%$'\n'*}
 if [[ -z "$header" ]]; then
   echo "commit message header must not be empty" >&2
   exit 1
 fi
-if (( ${#header} > 100 )); then
-  echo "commit message header exceeds 100 characters" >&2
+if (( \${#header} > 72 )); then
+  echo "commit message header exceeds 72 characters" >&2
   exit 1
 fi
 if [[ "$header" == *. ]]; then
@@ -25,10 +25,10 @@ if [[ ! "$header" =~ ^([a-z]+)(\(([a-z0-9]+(-[a-z0-9]+)*)\))?(!)?:[[:space:]]+[^
   exit 1
 fi
 
-type=${BASH_REMATCH[1]}
-breaking=${BASH_REMATCH[5]:-}
+type=\${BASH_REMATCH[1]}
+breaking=\${BASH_REMATCH[5]:-}
 case "$type" in
-  feat|fix|docs|test|refactor|perf|ci|build|chore|revert|ops|security) ;;
+  feat|fix|test|refactor|docs|chore|ci|perf|build|revert) ;;
   *) echo "unsupported commit type: $type" >&2; exit 1 ;;
 esac
 
