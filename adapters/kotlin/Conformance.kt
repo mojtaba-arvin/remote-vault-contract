@@ -43,11 +43,11 @@ private fun expect(condition: Boolean, message: String) {
 fun main() {
     val compatibilityFixture = java.nio.file.Files.readString(java.nio.file.Path.of("fixtures/compat-unknown-response-field.json"))
     expect(field(compatibilityFixture, "session_id") == "fixture-session-001" &&
-        compatibilityFixture.contains("\\"active\\":true"), "COMP-001 known response properties remain usable when unknown optional fields are present")
+        compatibilityFixture.contains("\"active\":true"), "COMP-001 known response properties remain usable when unknown optional fields are present")
     val unsupportedVersion = call("GET", "/v2/session", tokenA)
     expect(unsupportedVersion.statusCode() == 400 &&
-        Regex("\\"code\\":\\"UNSUPPORTED_API_VERSION\\"").containsMatchIn(unsupportedVersion.body()) &&
-        Regex("\\"retryable\\":false").containsMatchIn(unsupportedVersion.body()),
+        Regex("\"code\":\"UNSUPPORTED_API_VERSION\"").containsMatchIn(unsupportedVersion.body()) &&
+        Regex("\"retryable\":false").containsMatchIn(unsupportedVersion.body()),
         "COMP-002 unsupported major fails closed; client does not retry or fall back") 
     val health = call("GET", "/healthz")
     expect(health.statusCode() == 200 && health.body().contains("\"status\":\"ok\""), "mock health")
