@@ -187,8 +187,8 @@ func TestCallerCannotChooseTenantAndRevokedSessionIsRejected(t *testing.T) {
 	h := New().Handler()
 	spoof := request(t, h, http.MethodPost, "/v1/devices", "mock:user-a",
 		`{"client_device_id":"spoof","platform":"ios","subject":"user-b"}`)
-	if spoof.Code != http.StatusBadRequest {
-		t.Fatalf("caller-supplied tenant identity must be rejected: %d", spoof.Code)
+	if spoof.Code != http.StatusCreated || bytes.Contains(spoof.Body.Bytes(), []byte("user-b")) {
+		t.Fatalf("caller-supplied tenant identity must be ignored: %d %s", spoof.Code, spoof.Body)
 	}
 	if got := request(t, h, http.MethodDelete, "/v1/session", "mock:session-user", "").Code; got != http.StatusNoContent {
 		t.Fatalf("session revocation: %d", got)
