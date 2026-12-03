@@ -9,7 +9,7 @@ import (
 )
 
 func request(t *testing.T,h http.Handler,method,path,token,body string)*httptest.ResponseRecorder {
-	t.Helper(); req:=httptest.NewRequest(method,path,bytes.NewBufferString(body)); if token!="" { req.Header.Set("Authorization","Bearer "+token) }; rec:=httptest.NewRecorder(); h.ServeHTTP(rec,req); return rec
+	t.Helper(); req:=httptest.NewRequest(method,path,bytes.NewBufferString(body)); if method==http.MethodPost { req.Header.Set("Idempotency-Key","mock-idempotency-key-0001") }; if token!="" { req.Header.Set("Authorization","Bearer "+token) }; rec:=httptest.NewRecorder(); h.ServeHTTP(rec,req); return rec
 }
 
 func TestProtectedRoutesRejectMissingIdentity(t *testing.T) {
