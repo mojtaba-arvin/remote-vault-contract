@@ -78,6 +78,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		if v==nil || v["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
 		delete(s.devices,id); w.WriteHeader(http.StatusNoContent)
 	case r.URL.Path=="/v1/recordings" && r.Method==http.MethodPost:
+		if !validIdempotencyKey(r) { writeError(w,http.StatusBadRequest,"IDEMPOTENCY_KEY_REQUIRED"); return }
 		var in map[string]any
 		if !decode(w,r,&in) { return }
 		id:=s.id()
@@ -98,8 +99,12 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		v:=s.recordings[id]
 		if v==nil || v["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
 		v["state"]="deletion_pending"
-		write(w,http.StatusAccepted,map[string]any{"deletion_id":"mock-delete-"+id,"state":"deletion_pending","local_cleanup_remaining":1,"provider_erasure_pending":0})
+		deletionID:="mock-delete-"+id
+		deletion:=map[string]any{"deletion_id":deletionID,"state":"deletion_pending","local_cleanup_remaining":1,"provider_erasure_pending":0,"subject":subject}
+		s.deletions[deletionID]=deletion
+		write(w,http.StatusAccepted,public(deletion))
 	case strings.HasPrefix(r.URL.Path,"/v1/recordings/") && strings.HasSuffix(r.URL.Path,"/uploads") && r.Method==http.MethodPost:
+		if !validIdempotencyKey(r) { writeError(w,http.StatusBadRequest,"IDEMPOTENCY_KEY_REQUIRED"); return }
 		parts:=strings.Split(strings.Trim(r.URL.Path,"/"),"/")
 		if len(parts)!=4 { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
 		recordingID:=parts[2]; rec:=s.recordings[recordingID]
@@ -119,15 +124,20 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		if v==nil || v["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
 		write(w,http.StatusOK,public(v))
 	case r.URL.Path=="/v1/account/deletions" && r.Method==http.MethodPost:
-		id:=s.id(); receipt:=r.Header.Get("X-Deletion-Receipt")
+		if !validIdempotencyKey(r) { writeError(w,http.StatusBadRequest,"IDEMPOTENCY_KEY_REQUIRED"); return }
+		var in struct { Confirm bool `json:"confirm"` }
+		if !decode(w,r,&in) || !in.Confirm { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
+		receipt:=r.Header.Get("X-Deletion-Receipt")
 		if len(receipt)!=43 { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
+		if existing:=s.deletionByReceipt[receipt]; existing!=nil { write(w,http.StatusAccepted,public(existing)); return }
+		id:=s.id()
 		v:=map[string]any{"deletion_id":id,"state":"provider_pending","requested_at":mockNow(),"local_cleanup_remaining":0,"provider_erasure_pending":1,"subject":subject}
-		s.deletions[id]=v
+		s.deletions[id]=v; s.deletionByReceipt[receipt]=v; s.revokedSubjects[subject]=true
 		write(w,http.StatusAccepted,public(v))
 	case r.URL.Path=="/v1/account/deletions/status" && r.Method==http.MethodGet:
-		receipt:=r.Header.Get("X-Deletion-Receipt")
-		if receipt=="" { writeError(w,http.StatusUnauthorized,"INVALID_RECEIPT"); return }
-		write(w,http.StatusOK,map[string]any{"state":"provider_pending","requested_at":mockNow(),"local_cleanup_remaining":0,"provider_erasure_pending":1})
+		receipt:=r.Header.Get("X-Deletion-Receipt"); v:=s.deletionByReceipt[receipt]
+		if receipt=="" || v==nil { writeError(w,http.StatusUnauthorized,"INVALID_RECEIPT"); return }
+		write(w,http.StatusOK,public(v))
 	default:
 		writeError(w,http.StatusNotFound,"NOT_FOUND")
 	}
@@ -147,6 +157,7 @@ func (s *Server) handleUpload(w http.ResponseWriter,r *http.Request,subject stri
 		write(w,http.StatusOK,map[string]any{"part_number":n,"durable":true}); return
 	}
 	if len(parts)==2 && parts[1]=="complete" && r.Method==http.MethodPost {
+		if !validIdempotencyKey(r) { writeError(w,http.StatusBadRequest,"IDEMPOTENCY_KEY_REQUIRED"); return }
 		v["state"]="completed"
 		rec:=s.recordings[v["recording_id"].(string)]; rec["state"]="available"
 		write(w,http.StatusOK,public(rec)); return
