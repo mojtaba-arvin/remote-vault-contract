@@ -34,6 +34,10 @@ BREAKING CHANGE: clients must use the replacement field
 
 The validator checks deterministic syntax, type, scope, length, punctuation, and breaking-footer structure. It cannot reliably prove imperative mood or semantic quality; those remain contributor/reviewer responsibilities.
 
+## Command attribution
+
+When a real commands Command ID is explicitly supplied and the suffix fits within the 72-character limit, append ` [CMD-<id>]` to the subject. If the ID is unavailable, do not invent one; record available command/session provenance in the pull-request body's Internal trace section instead. Add `Cmd-Id`, `Cmd-Session`, `Cmd-Revision`, and `Cmd-Tracking-Issue` trailers only when the target policy permits them and the exact values are known.
+
 ## Local validation
 
 Install the repository's local hook:
