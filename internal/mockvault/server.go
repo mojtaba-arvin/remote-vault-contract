@@ -148,25 +148,26 @@ func (s *Server) recordingRoute(w http.ResponseWriter,r *http.Request,subject st
 	if len(parts)==3 && parts[2]=="uploads" && r.Method==http.MethodPost {
 		recordingID:=parts[1]; rec:=s.recordings[recordingID]
 		if rec==nil || rec["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
-		var in struct { ExpectedSize int64 `json:"expected_size_bytes"`; ExpectedSHA string `json:"expected_sha256"` }
+		var in map[string]any
 		if !decode(w,r,&in) { return }
-		if in.ExpectedSize<1 || in.ExpectedSize>maxObjectBytes || !validSHA(in.ExpectedSHA) { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
-		fingerprint:=map[string]any{"recording_id":recordingID,"expected_size_bytes":in.ExpectedSize,"expected_sha256":strings.ToLower(in.ExpectedSHA)}
+		expectedSize, sizeOK := numberInt64(in["expected_size_bytes"]); expectedSHA, _ := in["expected_sha256"].(string)
+		if !sizeOK || expectedSize<1 || expectedSize>maxObjectBytes || !validSHA(expectedSHA) { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
+		fingerprint:=map[string]any{"recording_id":recordingID,"expected_size_bytes":expectedSize,"expected_sha256":strings.ToLower(expectedSHA)}
 		if s.replay(w,subject,"upload.create",r.Header.Get("Idempotency-Key"),fingerprint) { return }
-		id:=s.id(); count:=int((in.ExpectedSize+partSizeBytes-1)/partSizeBytes)
+		id:=s.id(); count:=int((expectedSize+partSizeBytes-1)/partSizeBytes)
 		v:=map[string]any{"upload_id":id,"recording_id":recordingID,"state":"open","part_size_bytes":partSizeBytes,"part_count":count,"expires_at":mockNow().Add(time.Hour),"received_parts":[]any{}}
-		s.uploads[id]=&upload{value:v,subject:subject,recordingID:recordingID,expectedSize:in.ExpectedSize,expectedSHA:strings.ToLower(in.ExpectedSHA),parts:map[int][]byte{},receipts:map[int]map[string]any{}}
-		rec["expected_size_bytes"]=in.ExpectedSize; rec["state"]="uploading"
+		s.uploads[id]=&upload{value:v,subject:subject,recordingID:recordingID,expectedSize:expectedSize,expectedSHA:strings.ToLower(expectedSHA),parts:map[int][]byte{},receipts:map[int]map[string]any{}}
+		rec["expected_size_bytes"]=expectedSize; rec["state"]="uploading"
 		body:=public(v); s.remember(subject,"upload.create",r.Header.Get("Idempotency-Key"),fingerprint,http.StatusCreated,body)
 		write(w,http.StatusCreated,body); return
 	}
-	if len(parts)==2 && r.Method==http.MethodGet {
-		id:=parts[1]; v:=s.recordings[id]
+	if len(parts)==3 && parts[1]=="recordings" && r.Method==http.MethodGet {
+		id:=parts[2]; v:=s.recordings[id]
 		if v==nil || v["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
 		write(w,http.StatusOK,public(v)); return
 	}
-	if len(parts)==2 && r.Method==http.MethodDelete {
-		id:=parts[1]; v:=s.recordings[id]
+	if len(parts)==3 && parts[1]=="recordings" && r.Method==http.MethodDelete {
+		id:=parts[2]; v:=s.recordings[id]
 		if v==nil || v["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
 		if v["state"]=="deletion_pending" { write(w,http.StatusAccepted,map[string]any{"deletion_id":"mock-delete-"+id,"state":"deletion_pending","local_cleanup_remaining":1,"provider_erasure_pending":0}); return }
 		v["state"]="deletion_pending"; deletionID:="mock-delete-"+id
@@ -192,7 +193,7 @@ func (s *Server) uploadRoute(w http.ResponseWriter,r *http.Request,subject strin
 		start:=(int64(n)-1)*partSizeBytes; end:=start+int64(len(data))-1
 		expectedEnd:=start+partSizeBytes-1; if expectedEnd>=up.expectedSize { expectedEnd=up.expectedSize-1 }
 		rangeValue:=fmt.Sprintf("bytes %d-%d/%d",start,end,up.expectedSize)
-		if len(data)==0 || int64(len(data))>partSizeBytes || end!=expectedEnd || r.Header.Get("Content-Range")!=rangeValue {
+		if len(data)==0 || int64(len(data))>partSizeBytes || (r.ContentLength>=0 && r.ContentLength!=int64(len(data))) || end!=expectedEnd || r.Header.Get("Content-Range")!=rangeValue {
 			writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return
 		}
 		digest:=sha256.Sum256(data); gotDigest:="sha-256="+base64.StdEncoding.EncodeToString(digest[:])
@@ -282,6 +283,7 @@ func receiptHash(receipt string) (string,bool) {
 	if err!=nil || len(decoded)!=32 || base64.RawURLEncoding.EncodeToString(decoded)!=receipt { return "",false }
 	sum:=sha256.Sum256(decoded); return hex.EncodeToString(sum[:]),true
 }
+func numberInt64(value any) (int64,bool) { switch v:=value.(type) { case float64: if v<0 || v!=float64(int64(v)) { return 0,false }; return int64(v),true; case int: return int64(v),true; case int64: return v,true }; return 0,false }
 func validSHA(value string) bool { if len(value)!=64 { return false }; _,err:=hex.DecodeString(value); return err==nil }
 func decode(w http.ResponseWriter,r *http.Request,dst any) bool {
 	r.Body=http.MaxBytesReader(w,r.Body,maxJSONBytes)
