@@ -9,7 +9,7 @@ import (
 )
 
 func request(t *testing.T,h http.Handler,method,path,token,body string)*httptest.ResponseRecorder {
-	t.Helper(); req:=httptest.NewRequest(method,path,bytes.NewBufferString(body)); if method==http.MethodPost { req.Header.Set("Idempotency-Key","mock-idempotency-key-0001") }; if token!="" { req.Header.Set("Authorization","Bearer "+token) }; rec:=httptest.NewRecorder(); h.ServeHTTP(rec,req); return rec
+	t.Helper(); req:=httptest.NewRequest(method,path,bytes.NewBufferString(body)); if method==http.MethodPost { req.Header.Set("Idempotency-Key","mock-idempotency-key-0001") }; req.Header.Set("X-Deletion-Receipt","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"); if token!="" { req.Header.Set("Authorization","Bearer "+token) }; rec:=httptest.NewRecorder(); h.ServeHTTP(rec,req); return rec
 }
 
 func TestProtectedRoutesRejectMissingIdentity(t *testing.T) {
@@ -45,4 +45,14 @@ func TestRecordingUploadLifecycle(t *testing.T) {
 	if finished.Code!=http.StatusOK { t.Fatalf("complete: %d %s",finished.Code,finished.Body) }
 	var final map[string]any; _=json.Unmarshal(finished.Body.Bytes(),&final)
 	if final["state"]!="available" { t.Fatalf("recording not available after mock completion: %#v",final) }
+}
+
+func TestAccountDeletionReceiptRemainsUsableAfterRevocation(t *testing.T) {
+	h:=New().Handler()
+	accepted:=request(t,h,http.MethodPost,"/v1/account/deletions","mock:user-a",`{"confirm":true}`)
+	if accepted.Code!=http.StatusAccepted { t.Fatalf("deletion request: %d %s",accepted.Code,accepted.Body) }
+	devices:=request(t,h,http.MethodGet,"/v1/devices","mock:user-a","")
+	if devices.Code!=http.StatusUnauthorized { t.Fatalf("account access must be revoked: %d",devices.Code) }
+	status:=request(t,h,http.MethodGet,"/v1/account/deletions/status","","")
+	if status.Code!=http.StatusOK { t.Fatalf("receipt polling must work without the revoked session: %d %s",status.Code,status.Body) }
 }
