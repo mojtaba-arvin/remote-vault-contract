@@ -73,6 +73,8 @@ fun main() {
     val pageOne = call("GET", "/v1/recordings?limit=1", tokenA)
     val cursor = field(pageOne.body(), "next_cursor") ?: error("missing next cursor")
     expect(call("GET", "/v1/recordings?limit=1&cursor=$cursor", tokenB).statusCode() == 400, "PAGE-002 cursor must be subject-bound")
+    val pageTwo = call("GET", "/v1/recordings?limit=1&cursor=$cursor", tokenA)
+    expect(pageTwo.statusCode() == 200 && !pageTwo.body().contains(recordingID), "PAGE-001 pages must not repeat prior resources")
     val recordingDeletion = call("DELETE", "/v1/recordings/$secondRecordingID", tokenA)
     expect(recordingDeletion.statusCode() == 202 && recordingDeletion.body().contains("deletion_pending"), "DEL-001 deletion must remain pending")
     val deletionID = field(recordingDeletion.body(), "deletion_id") ?: error("missing deletion ID")
