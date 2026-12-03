@@ -4,7 +4,7 @@ An independently versioned, provider-neutral HTTP contract for user-owned record
 
 ## Status
 
-**Draft: `1.0.0-draft.1`. Not a stable v1 release.** The repository is public and MIT-licensed. The normative draft, OpenAPI description, synthetic fixtures, and initial conformance cases are published here for review. The Go mock server and Kotlin/Swift HTTP adapters are executable in CI. A stable release still requires completion of the normative vectors, production identity/storage/provider integrations, compatibility policy, and security review.
+**Draft: `1.0.0-draft.1`. Not a stable v1 release.** The repository is public and MIT-licensed. The normative draft, OpenAPI description, synthetic fixtures, and initial conformance cases are published here for review. The Go mock server and Kotlin/Swift HTTP adapters are executable in CI. A stable release still requires production identity/storage/provider integrations, durable recovery evidence, and security review. COMP-001/002 now have normative draft semantics and executable Go/Kotlin/Swift mock vectors; this is not production conformance evidence.
 
 ## Repository layout
 
