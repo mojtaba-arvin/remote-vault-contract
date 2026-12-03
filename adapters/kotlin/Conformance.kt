@@ -133,10 +133,10 @@ fun main() {
         .POST(HttpRequest.BodyPublishers.ofString("{\"confirm\":true}")).build()
     val accountDeletionResponse = client.send(accountDelete, HttpResponse.BodyHandlers.ofString())
     expect(accountDeletionResponse.statusCode() == 202 && accountDeletionResponse.body().contains("provider_pending"), "ACCDEL-001 deletion remains provider_pending")
-    val deletionID = field(accountDeletionResponse.body(), "deletion_id") ?: error("missing account deletion ID")
+    val accountDeletionID = field(accountDeletionResponse.body(), "deletion_id") ?: error("missing account deletion ID")
     val replayDeletion = call("POST", "/v1/account/deletions", tokenB, json("""{"confirm":true}"""),
         mapOf("Idempotency-Key" to "adapter-kotlin-account-delete-0001", "X-Deletion-Receipt" to receipt))
-    expect(replayDeletion.statusCode() == 202 && field(replayDeletion.body(), "deletion_id") == deletionID, "ACCDEL-004 same receipt and key replay after revocation")
+    expect(replayDeletion.statusCode() == 202 && field(replayDeletion.body(), "deletion_id") == accountDeletionID, "ACCDEL-004 same receipt and key replay after revocation")
     val conflictingReceipt = call("POST", "/v1/account/deletions", tokenB, json("""{"confirm":true}"""),
         mapOf("Idempotency-Key" to "adapter-kotlin-account-delete-0002", "X-Deletion-Receipt" to "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"))
     expect(conflictingReceipt.statusCode() == 409, "ACCDEL-005 different receipt cannot create a second deletion")
