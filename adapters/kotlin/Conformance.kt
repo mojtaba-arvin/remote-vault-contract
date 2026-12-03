@@ -43,7 +43,7 @@ private fun expect(condition: Boolean, message: String) {
 fun main() {
     val compatibilityFixture = java.io.File("fixtures/compat-unknown-response-field.json").readText()
     expect(field(compatibilityFixture, "session_id") == "fixture-session-001" &&
-        compatibilityFixture.contains("\"active\":true"), "COMP-001 known response properties remain usable when unknown optional fields are present")
+        Regex("\"active\"\\s*:\\s*true").containsMatchIn(compatibilityFixture), "COMP-001 known response properties remain usable when unknown optional fields are present")
     val unsupportedVersion = call("GET", "/v2/session", tokenA)
     expect(unsupportedVersion.statusCode() == 400 &&
         Regex("\"code\":\"UNSUPPORTED_API_VERSION\"").containsMatchIn(unsupportedVersion.body()) &&
