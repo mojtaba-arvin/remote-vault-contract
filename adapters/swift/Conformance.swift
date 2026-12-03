@@ -127,6 +127,26 @@ struct SwiftConformance {
         let completeBody = String(decoding: completeData, as: UTF8.self)
         try expect(completeStatus == 200 && completeBody.contains("\"state\":\"available\""), "UP-007 independently verified full-object digest")
 
+        let (mismatchRecordingStatus, mismatchRecordingData) = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a", body: "{}",
+            headers: ["Idempotency-Key": "adapter-swift-mismatch-recording-0001"])
+        try expect(mismatchRecordingStatus == 201, "mismatch recording create")
+        let mismatchRecordingID = try field(mismatchRecordingData, "recording_id")
+        let mismatchUploadBody = #"{"expected_size_bytes":3,"expected_sha256":"3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282"}"#
+        let (mismatchUploadStatus, mismatchUploadData) = try await request("POST", "/v1/recordings/" + mismatchRecordingID + "/uploads",
+            token: "mock:adapter-swift-a", body: mismatchUploadBody,
+            headers: ["Idempotency-Key": "adapter-swift-mismatch-upload-0001"])
+        try expect(mismatchUploadStatus == 201, "mismatch upload create")
+        let mismatchUploadID = try field(mismatchUploadData, "upload_id")
+        let (mismatchPartStatus, _) = try await request("PUT", "/v1/uploads/" + mismatchUploadID + "/parts/1",
+            token: "mock:adapter-swift-a", raw: abc, headers: rangeHeaders)
+        try expect(mismatchPartStatus == 200, "valid part with mismatched whole-object declaration")
+        let (mismatchCompleteStatus, _) = try await request("POST", "/v1/uploads/" + mismatchUploadID + "/complete",
+            token: "mock:adapter-swift-a", body: "{}")
+        try expect(mismatchCompleteStatus == 422, "UP-007 mismatched full-object digest must fail")
+        let (mismatchGetStatus, mismatchGetData) = try await request("GET", "/v1/recordings/" + mismatchRecordingID, token: "mock:adapter-swift-a")
+        try expect(mismatchGetStatus == 200 && String(decoding: mismatchGetData, as: UTF8.self).contains("uploading"),
+                   "failed integrity check must not publish recording")
+
         let (crossRecordingStatus, _) = try await request("GET", "/v1/recordings/" + recordingID, token: "mock:adapter-swift-b")
         try expect(crossRecordingStatus == 404, "recording ownership isolation")
 
