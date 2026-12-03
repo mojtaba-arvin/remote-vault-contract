@@ -98,6 +98,14 @@ func TestRecordingUploadRequiresVerifiedPartsBeforeAvailable(t *testing.T) {
 		t.Fatalf("incomplete upload must not finalize: %d", incomplete.Code)
 	}
 
+	badRange := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
+	badRange.Header.Set("Authorization", "Bearer mock:user-a")
+	badRange.Header.Set("Content-Range", "bytes 1-3/3")
+	badRange.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	badRangeResponse := httptest.NewRecorder()
+	h.ServeHTTP(badRangeResponse, badRange)
+	if badRangeResponse.Code != http.StatusBadRequest { t.Fatalf("invalid range must fail: %d", badRangeResponse.Code) }
+
 	put := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
 	put.Header.Set("Authorization", "Bearer mock:user-a")
 	put.Header.Set("Content-Range", "bytes 0-9/10")
@@ -167,4 +175,57 @@ func TestAccountDeletionReceiptRemainsUsableAfterRevocation(t *testing.T) {
 	if status.Code != http.StatusOK {
 		t.Fatalf("receipt polling must work without the revoked session: %d %s", status.Code, status.Body)
 	}
+}
+
+func TestCallerCannotChooseTenantAndRevokedSessionIsRejected(t *testing.T) {
+	h := New().Handler()
+	spoof := request(t, h, http.MethodPost, "/v1/devices", "mock:user-a",
+		`{"client_device_id":"spoof","platform":"ios","subject":"user-b"}`)
+	if spoof.Code != http.StatusBadRequest {
+		t.Fatalf("caller-supplied tenant identity must be rejected: %d", spoof.Code)
+	}
+	if got := request(t, h, http.MethodDelete, "/v1/session", "mock:session-user", "").Code; got != http.StatusNoContent {
+		t.Fatalf("session revocation: %d", got)
+	}
+	if got := request(t, h, http.MethodGet, "/v1/session", "mock:session-user", "").Code; got != http.StatusUnauthorized {
+		t.Fatalf("revoked session must be rejected: %d", got)
+	}
+}
+
+func TestPaginationCursorIsSubjectBoundAndRecordingDeletionIsPollable(t *testing.T) {
+	h := New().Handler()
+	first := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", `{}`)
+	if first.Code != http.StatusCreated { t.Fatalf("first recording: %d", first.Code) }
+
+	secondRequest := httptest.NewRequest(http.MethodPost, "/v1/recordings", bytes.NewBufferString(`{"duration_ms":1000}`))
+	secondRequest.Header.Set("Authorization", "Bearer mock:user-a")
+	secondRequest.Header.Set("Idempotency-Key", "pagination-second-recording-0001")
+	secondResponse := httptest.NewRecorder()
+	h.ServeHTTP(secondResponse, secondRequest)
+	if secondResponse.Code != http.StatusCreated { t.Fatalf("second recording: %d %s", secondResponse.Code, secondResponse.Body) }
+	secondID := decodeBody(t, secondResponse)["recording_id"].(string)
+
+	page := request(t, h, http.MethodGet, "/v1/recordings?limit=1", "mock:user-a", "")
+	if page.Code != http.StatusOK { t.Fatalf("first page: %d", page.Code) }
+	cursor, ok := decodeBody(t, page)["next_cursor"].(string)
+	if !ok || cursor == "" { t.Fatal("expected opaque next cursor") }
+	crossTenant := request(t, h, http.MethodGet, "/v1/recordings?limit=1&cursor="+cursor, "mock:user-b", "")
+	if crossTenant.Code != http.StatusBadRequest { t.Fatalf("cross-subject cursor must be rejected: %d", crossTenant.Code) }
+	secondPage := request(t, h, http.MethodGet, "/v1/recordings?limit=1&cursor="+cursor, "mock:user-a", "")
+	if secondPage.Code != http.StatusOK { t.Fatalf("second page: %d", secondPage.Code) }
+
+	deleted := request(t, h, http.MethodDelete, "/v1/recordings/"+secondID, "mock:user-a", "")
+	if deleted.Code != http.StatusAccepted { t.Fatalf("recording deletion must remain pending: %d", deleted.Code) }
+	deletionID := decodeBody(t, deleted)["deletion_id"].(string)
+	polled := request(t, h, http.MethodGet, "/v1/recording-deletions/"+deletionID, "mock:user-a", "")
+	if polled.Code != http.StatusOK { t.Fatalf("deletion status poll: %d", polled.Code) }
+}
+
+func TestInvalidAccountDeletionReceiptIsRejected(t *testing.T) {
+	h := New().Handler()
+	req := httptest.NewRequest(http.MethodGet, "/v1/account/deletions/status", nil)
+	req.Header.Set("X-Deletion-Receipt", "not-a-receipt")
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, req)
+	if response.Code != http.StatusUnauthorized { t.Fatalf("invalid receipt must be rejected: %d", response.Code) }
 }
