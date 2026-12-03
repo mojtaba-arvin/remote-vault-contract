@@ -264,7 +264,7 @@ func (s *Server) replay(w http.ResponseWriter,subject,operation,key string,paylo
 	fingerprint,_:=json.Marshal(payload); entry,ok:=s.idempotency[subject+"\x00"+operation+"\x00"+key]
 	if !ok { return false }
 	if entry.fingerprint!=string(fingerprint) { writeError(w,http.StatusConflict,"IDEMPOTENCY_CONFLICT"); return true }
-	write(w,entry.status,entry.body); return true
+	status:=entry.status; if status==http.StatusCreated { status=http.StatusOK }; write(w,status,entry.body); return true
 }
 func (s *Server) remember(subject,operation,key string,payload any,status int,body map[string]any) {
 	fingerprint,_:=json.Marshal(payload)
