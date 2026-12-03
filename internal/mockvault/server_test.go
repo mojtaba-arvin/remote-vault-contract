@@ -55,10 +55,10 @@ func TestDeviceOwnershipAndIdempotentRegistration(t *testing.T) {
 		t.Fatalf("device create/replay: %d / %d", first.Code, second.Code)
 	}
 	a, b := decodeBody(t, first), decodeBody(t, second)
-	if a["id"] != b["id"] {
+	if a["device_id"] != b["device_id"] {
 		t.Fatal("same subject/device registration must replay the original resource")
 	}
-	other := request(t, h, http.MethodDelete, "/v1/devices/"+a["id"].(string), "mock:user-b", "")
+	other := request(t, h, http.MethodDelete, "/v1/devices/"+a["device_id"].(string), "mock:user-b", "")
 	if other.Code != http.StatusNotFound {
 		t.Fatalf("cross-subject lookup must be hidden: %d", other.Code)
 	}
