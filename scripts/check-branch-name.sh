@@ -12,10 +12,10 @@ if [[ "$branch" == "main" ]]; then
   exit 0
 fi
 
-if [[ "$branch" =~ ^(work|feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+if [[ "$branch" =~ ^(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
   echo "branch name is valid"
   exit 0
 fi
 
-echo "invalid branch name: use work/<issue>-<lowercase-kebab-slug> (or a repository-approved semantic prefix); do not use agent/ or automation identifiers" >&2
+echo "invalid branch name: use <feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality>/issue-<number>-<lowercase-kebab-slug>; only main is exempt" >&2
 exit 1
