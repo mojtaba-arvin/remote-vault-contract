@@ -20,7 +20,7 @@ private fun call(method: String, path: String, token: String? = null, body: Byte
         .header("Accept", "application/json")
     if (token != null) builder.header("Authorization", "Bearer $token")
     if (method == "POST") builder.header("Idempotency-Key", idem)
-    headers.forEach { (key, value) -> builder.header(key, value) }
+    headers.forEach { (key, value) -> builder.setHeader(key, value) }
     if (body != null && method != "PUT") builder.header("Content-Type", "application/json")
     val publisher = body?.let { HttpRequest.BodyPublishers.ofByteArray(it) } ?: HttpRequest.BodyPublishers.noBody()
     val request = when (method) {
