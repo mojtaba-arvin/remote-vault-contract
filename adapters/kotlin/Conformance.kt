@@ -35,7 +35,7 @@ private fun call(method: String, path: String, token: String? = null, body: Byte
 
 private fun json(value: String) = value.toByteArray(Charsets.UTF_8)
 private fun field(body: String, name: String): String? =
-    Regex("\""+Regex.escape(name)+"\":\"([^\"]+)\"").find(body)?.groupValues?.get(1)
+    Regex("\"" + Regex.escape(name) + "\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)
 private fun expect(condition: Boolean, message: String) {
     check(condition) { "CONFORMANCE FAILURE: $message" }
 }
