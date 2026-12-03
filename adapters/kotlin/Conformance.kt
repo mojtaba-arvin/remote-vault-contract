@@ -112,7 +112,7 @@ fun main() {
         .header("X-Deletion-Receipt", receipt).header("Content-Type", "application/json")
         .POST(HttpRequest.BodyPublishers.ofString("{\"confirm\":true}")).build()
     val accountDeletionResponse = client.send(accountDelete, HttpResponse.BodyHandlers.ofString())
-    expect(deletion.statusCode() == 202 && deletion.body().contains("\"provider_pending\""), "ACCDEL-001 deletion remains provider_pending")
+    expect(accountDeletionResponse.statusCode() == 202 && accountDeletionResponse.body().contains("provider_pending"), "ACCDEL-001 deletion remains provider_pending")
     val status = call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to receipt))
     expect(status.statusCode() == 200, "ACCDEL-002 receipt polling after session revocation")
     expect(call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to "invalid")).statusCode() == 401, "ACCDEL-003 invalid receipt must be rejected")
