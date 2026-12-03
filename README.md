@@ -41,6 +41,6 @@ The in-memory mock server is a development/conformance aid, not a production ser
 go run ./cmd/mock-server
 ```
 
-The default listen address is `:8090`; override it with `REMOTE_VAULT_MOCK_ADDR`. Health check: `GET /healthz`.
+The default listen address is `127.0.0.1:8090`. `REMOTE_VAULT_MOCK_ADDR` may override the port or select another loopback address only; the server rejects wildcard and non-loopback binds. Health check: `GET /healthz`.
 
 Run the current Go tests with `go test ./...`. The mock intentionally does not prove stable v1 conformance; the language-neutral cases and executable Kotlin/Swift adapters remain under development.
