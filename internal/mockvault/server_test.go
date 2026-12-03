@@ -111,7 +111,7 @@ func TestAccountDeletionReplayAndReceiptConflictAfterRevocation(t *testing.T) {
 	different := httptest.NewRequest(http.MethodPost, "/v1/account/deletions", bytes.NewBufferString(`{"confirm":true}`))
 	different.Header.Set("Authorization", "Bearer mock:user-a")
 	different.Header.Set("Idempotency-Key", "different-account-delete-key-0002")
-	different.Header.Set("X-Deletion-Receipt", "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB")
+	different.Header.Set("X-Deletion-Receipt", "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE")
 	response := httptest.NewRecorder()
 	h.ServeHTTP(response, different)
 	if response.Code != http.StatusConflict || decodeBody(t, response)["error"].(map[string]any)["code"] != "IDEMPOTENCY_CONFLICT" {
