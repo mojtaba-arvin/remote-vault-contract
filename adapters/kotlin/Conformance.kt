@@ -56,7 +56,7 @@ fun main() {
     val payload = json("""{"client_device_id":"kotlin-device-1","display_name":"Kotlin conformance","platform":"android"}""")
     val first = call("POST", "/v1/devices", tokenA, payload)
     val replay = call("POST", "/v1/devices", tokenA, payload)
-    expect(first.statusCode() == 201 && replay.statusCode() == 200, "DEV-001 idempotent device registration")
+    expect(first.statusCode() == 201 && replay.statusCode() == 200, "DEV-001 idempotent device registration: first="+first.statusCode()+" replay="+replay.statusCode()+" firstBody="+first.body()+" replayBody="+replay.body())
     val deviceID = field(first.body(), "device_id")
     expect(deviceID != null && deviceID == field(replay.body(), "device_id"), "device replay must return the same opaque ID")
     expect(call("DELETE", "/v1/devices/$deviceID", tokenB).statusCode() == 404, "AUTH-003 cross-subject device must be hidden")
