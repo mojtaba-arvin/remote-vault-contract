@@ -59,7 +59,8 @@ struct SwiftConformance {
         let (replayStatus, replayData) = try await request("POST", "/v1/devices", token: "mock:adapter-swift-a", body: payload)
         try expect(firstStatus == 201 && replayStatus == 200, "DEV-001 idempotent device registration")
         let deviceID = try field(firstData, "device_id")
-        try expect(deviceID == (try field(replayData, "device_id")), "device replay must return the same opaque ID")
+        let replayDeviceID = try field(replayData, "device_id")
+        try expect(deviceID == replayDeviceID, "device replay must return the same opaque ID")
         let (crossDeviceStatus, _) = try await request("DELETE", "/v1/devices/" + deviceID, token: "mock:adapter-swift-b")
         try expect(crossDeviceStatus == 404, "AUTH-003 cross-subject device must be hidden")
 
@@ -67,7 +68,7 @@ struct SwiftConformance {
         try expect(recordingStatus == 201, "recording metadata create")
         let recordingID = try field(recordingData, "recording_id")
         let expectedSHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        let uploadBody = #"{"expected_size_bytes":3,"expected_sha256":"#(expectedSHA)"}"#
+        let uploadBody = "{\"expected_size_bytes\":3,\"expected_sha256\":\"" + expectedSHA + "\"}"
         let (uploadStatus, uploadData) = try await request("POST", "/v1/recordings/" + recordingID + "/uploads",
                                                             token: "mock:adapter-swift-a", body: uploadBody)
         try expect(uploadStatus == 201, "upload session create")
