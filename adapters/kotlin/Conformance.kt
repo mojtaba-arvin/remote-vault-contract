@@ -113,7 +113,7 @@ fun main() {
         mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-upload-0001"))
     val mismatchUploadID = field(mismatchUpload.body(), "upload_id") ?: error("missing mismatch upload ID")
     expect(call("PUT", "/v1/uploads/$mismatchUploadID/parts/1", tokenA, data, range).statusCode() == 200, "valid part with mismatched whole-object declaration")
-    expect(call("POST", "/v1/uploads/$mismatchUploadID/complete", tokenA, json("{}")).statusCode() == 422, "UP-007 mismatched full-object digest must fail")
+    expect(call("POST", "/v1/uploads/$mismatchUploadID/complete", tokenA, json("{}"), mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-complete-0001")).statusCode() == 422, "UP-007 mismatched full-object digest must fail")
     expect(call("GET", "/v1/recordings/$mismatchRecordingID", tokenA).body().contains("uploading"), "failed integrity check must not publish recording")
 
     val otherRecording = call("GET", "/v1/recordings/$recordingID", tokenB)
