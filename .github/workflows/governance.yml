@@ -25,23 +25,11 @@ jobs:
           tmpdir=$(mktemp -d)
           trap 'rm -rf "$tmpdir"' EXIT
           printf '%s\n' "$PR_TITLE" > "$tmpdir/title"
-          bash scripts/check-commit-message.sh "$tmpdir/title"
 
           # --paginate --slurp retains every API page; any API or JSON error fails closed.
           gh api --paginate --slurp "repos/$GH_REPOSITORY/pulls/$PR_NUMBER/commits" > "$tmpdir/pages.json"
-          jq -r '.[][] | .commit.message | split("\n")[0]' "$tmpdir/pages.json" > "$tmpdir/subjects"
-          if [[ ! -s "$tmpdir/subjects" ]]; then
-            echo "GitHub returned no PR commits; refusing to treat incomplete data as success" >&2
-            exit 1
-          fi
-          count=0
-          while IFS= read -r subject; do
-            count=$((count + 1))
-            printf '%s\n' "$subject" > "$tmpdir/subject"
-            echo "Validating PR commit subject $count: $subject"
-            bash scripts/check-commit-message.sh "$tmpdir/subject"
-          done < "$tmpdir/subjects"
-          echo "Validated $count PR commit subjects."
+          jq -r '.[][] | .commit.message | split("\\n")[0]' "$tmpdir/pages.json" > "$tmpdir/subjects"
+          bash scripts/check-pr-commit-subjects.sh "$tmpdir/title" "$tmpdir/subjects"
 
   branch-name-policy:
     name: branch-name-policy
