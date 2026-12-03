@@ -67,7 +67,7 @@ fun main() {
     val recordingID = field(recording.body(), "recording_id") ?: error("missing recording ID")
     val changedReplay = call("POST", "/v1/recordings", tokenA, json("""{"duration_ms":2000}"""))
     expect(changedReplay.statusCode() == 409, "IDEM-002 changed payload with reused key must conflict")
-    val secondRecording = call("POST", "/v1/recordings", tokenA, json("{\\"duration_ms\\":2000}"), mapOf("Idempotency-Key" to "adapter-kotlin-page-0002"))
+    val secondRecording = call("POST", "/v1/recordings", tokenA, json("""{"duration_ms":2000}"""), mapOf("Idempotency-Key" to "adapter-kotlin-page-0002"))
     expect(secondRecording.statusCode() == 201, "second recording for pagination")
     val secondRecordingID = field(secondRecording.body(), "recording_id") ?: error("missing second recording ID")
     val pageOne = call("GET", "/v1/recordings?limit=1", tokenA)
