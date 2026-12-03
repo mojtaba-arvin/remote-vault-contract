@@ -41,7 +41,7 @@ private fun expect(condition: Boolean, message: String) {
 }
 
 fun main() {
-    val compatibilityFixture = """{"session_id":"fixture-session-001","device_id":null,"expires_at":"2026-12-04T00:00:00Z","active":true,"future_optional":{"revision":2}}"""
+    val compatibilityFixture = java.nio.file.Files.readString(java.nio.file.Path.of("fixtures/compat-unknown-response-field.json"))
     expect(field(compatibilityFixture, "session_id") == "fixture-session-001" &&
         compatibilityFixture.contains("\\"active\\":true"), "COMP-001 known response properties remain usable when unknown optional fields are present")
     val unsupportedVersion = call("GET", "/v2/session", tokenA)
