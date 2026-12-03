@@ -46,3 +46,30 @@ Until every box is checked, publish only draft versions and do not advertise sta
 PR #13 hardened deterministic mock behavior for upload integrity, idempotency, receipt decoding, subject-bound cursors and request IDs. PR #16 adds and tests a loopback-only listener boundary for the forgeable mock identity scheme. Neither change closes production identity, durable storage, cryptographic cursor, keyed receipt digest/rate-limit or crash-recovery requirements.
 
 The in-memory mock has now closed part of RV-SEC-002 through RV-SEC-005 and RV-SEC-007 for deterministic test behavior: strict upload range/digest/full-object verification, subject/operation/request-scoped idempotency, canonical deletion receipt decoding with digest-only lookup, subject-bound cursors, and request IDs on errors. These changes do not close the corresponding production findings because the mock has no durable storage, cryptographic cursor, keyed receipt digest/rate limit, production identity verification or crash-recovery proof. See `conformance/ADAPTER_MATRIX.md`, #11 and #12.
+
+
+## Production implementation inventory — 2026-12-04
+
+This repository-level review distinguishes deterministic mock coverage from production evidence. The current repository does **not** contain a deployable production Remote Vault API implementation.
+
+| Security surface | Current repository evidence | Production disposition |
+|---|---|---|
+| Runtime/server | `cmd/mock-server/main.go` starts the deterministic mock only. | No production API runtime to review. |
+| Identity | `internal/mockvault/server.go` uses `principal()` to accept `Bearer mock:<subject>`; it does not verify issuer, audience, signature, expiry, revocation or scopes. | Test-only identity. Loopback binding limits exposure but does not make the credential trustworthy. |
+| Metadata and idempotency | `Server` stores devices, recordings, uploads, deletions and idempotency entries in process-local Go maps. | No durable transactions, persistence, retention or restart replay evidence. |
+| Upload bytes | Parts are held in memory; the mock reads bounded request bodies and assembles the object in process memory. | No durable object-store adapter, streaming-to-storage proof, quota accounting or crash-safe finalization. |
+| Deletion | The mock creates synthetic deletion states; there is no cleanup worker or provider adapter. | No proof of local object erasure, provider erasure, backup expiry or retry after worker/process failure. |
+| Deletion receipts | Mock lookup uses an unkeyed SHA-256 digest of the synthetic receipt. | No production keyed digest, key rotation, abuse/rate-limit or monitoring evidence. |
+| Pagination cursors | Mock cursor is base64url-encoded subject/offset data without authentication, encryption or expiry. | Not safe as a production cursor; tampering and replay protections remain required. |
+| Operations | No production deployment configuration, incident runbook, key lifecycle procedure or backup/restore evidence is included. | Operational security acceptance remains unassessed. |
+
+### Required production evidence workstreams
+
+- **#18 — verified identity and tenant authorization:** issuer/audience/signature/JWKS policy, expiry/revocation/scopes, subject derivation, tenant isolation and negative credential vectors against a deployable identity-enabled implementation.
+- **#19 — durable upload and idempotency:** persistent ledgers, transactional ownership, durable part receipts, bounded streaming, quotas, finalization and restart/crash-recovery vectors against supported metadata/object-storage adapters.
+- **#20 — receipt and cursor cryptography:** keyed receipt digests, cursor integrity/expiry/scope binding, key rotation, constant-time comparison, rate limits and abuse monitoring.
+- **#21 — provider erasure and operations:** provider/backup retention states, legal exceptions, incident response, safe logging, operational ownership and tested recovery procedures.
+
+### Release decision
+
+The in-memory mock remains useful for deterministic contract tests only. Passing mock tests, including the loopback listener boundary and COMP-001/002 vectors, MUST NOT be presented as production security evidence. #12 remains open until the production implementation and supported storage/provider adapters are available for review, all Critical/High findings have evidence-backed closure, and the release owner explicitly approves the stable tag. No stable-v1 approval is granted by this audit.
