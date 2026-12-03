@@ -4,7 +4,7 @@ An independently versioned, provider-neutral HTTP contract for user-owned record
 
 ## Status
 
-**Draft: `1.0.0-draft.1`. Not a stable v1 release.** The repository is public and MIT-licensed. The normative draft, OpenAPI description, synthetic fixtures, and initial conformance cases are published here for review. A stable release requires review of identity/session lifecycle, resumable upload edge cases, retention/deletion semantics, pagination, errors, compatibility, security, and executable conformance adapters.
+**Draft: `1.0.0-draft.1`. Not a stable v1 release.** The repository is public and MIT-licensed. The normative draft, OpenAPI description, synthetic fixtures, and initial conformance cases are published here for review. The Go mock server and Kotlin/Swift HTTP adapters are executable in CI. A stable release still requires completion of the normative vectors, production identity/storage/provider integrations, compatibility policy, and security review.
 
 ## Repository layout
 
@@ -22,7 +22,7 @@ An independently versioned, provider-neutral HTTP contract for user-owned record
 
 ## Conformance
 
-The cases are currently a language-neutral draft. Kotlin, Swift, and Go executable adapters plus a deterministic mock server are still required before claiming implementation conformance. Until then, implementations must not advertise stable v1 compatibility.
+The Go deterministic mock server and Kotlin/Swift HTTP adapters run in CI against synthetic data. See `conformance/ADAPTER_MATRIX.md` for exact implemented and deferred case IDs. The in-memory mock is not production evidence; do not advertise stable v1 compatibility until all conformance, security, durability, deletion, and compatibility gates are closed.
 
 ## Versioning
 
@@ -43,4 +43,4 @@ go run ./cmd/mock-server
 
 The default listen address is `:8090`; override it with `REMOTE_VAULT_MOCK_ADDR`. Health check: `GET /healthz`.
 
-Run the current Go tests with `go test ./...`. The mock intentionally does not prove stable v1 conformance; the language-neutral cases and executable Kotlin/Swift adapters remain under development.
+Run the current Go tests with `go test ./...`. The mock intentionally does not prove stable v1 conformance. The executable adapter matrix distinguishes tested mock behavior from deferred production-only and compatibility cases.
