@@ -43,6 +43,6 @@ Until every box is checked, publish only draft versions and do not advertise sta
 
 ## Mitigation update — PR #13 and loopback hardening
 
-PR #13 hardened deterministic mock behavior for upload integrity, idempotency, receipt decoding, subject-bound cursors and request IDs. The loopback listener restriction is implemented separately under #12. Neither change closes production identity, durable storage, cryptographic cursor, keyed receipt digest/rate-limit or crash-recovery requirements.
+PR #13 hardened deterministic mock behavior for upload integrity, idempotency, receipt decoding, subject-bound cursors and request IDs. PR #16 adds and tests a loopback-only listener boundary for the forgeable mock identity scheme. Neither change closes production identity, durable storage, cryptographic cursor, keyed receipt digest/rate-limit or crash-recovery requirements.
 
 The in-memory mock has now closed part of RV-SEC-002 through RV-SEC-005 and RV-SEC-007 for deterministic test behavior: strict upload range/digest/full-object verification, subject/operation/request-scoped idempotency, canonical deletion receipt decoding with digest-only lookup, subject-bound cursors, and request IDs on errors. These changes do not close the corresponding production findings because the mock has no durable storage, cryptographic cursor, keyed receipt digest/rate limit, production identity verification or crash-recovery proof. See `conformance/ADAPTER_MATRIX.md`, #11 and #12.
