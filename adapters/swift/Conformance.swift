@@ -177,7 +177,7 @@ struct SwiftConformance {
         let (conflictReceiptStatus, _) = try await request("POST", "/v1/account/deletions", token: "mock:adapter-swift-b",
             body: #"{"confirm":true}"#,
             headers: ["Idempotency-Key": "adapter-swift-account-delete-0002",
-                      "X-Deletion-Receipt": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"])
+                      "X-Deletion-Receipt": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"])
         try expect(conflictReceiptStatus == 409, "ACCDEL-005 different receipt cannot create a second deletion")
         let (statusCode, _) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": receipt])
         try expect(statusCode == 200, "ACCDEL-002 receipt polling after session revocation")
