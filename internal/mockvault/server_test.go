@@ -190,6 +190,34 @@ func TestRecordingUploadRequiresVerifiedPartsBeforeAvailable(t *testing.T) {
 	}
 }
 
+func TestUploadCanBeRecoveredAfterLostPartResponse(t *testing.T) {
+	h := New().Handler()
+	created := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", `{}`)
+	recordingID := decodeBody(t, created)["recording_id"].(string)
+	data := []byte("recoverable")
+	sum := sha256.Sum256(data)
+	uploadBody := `{"expected_size_bytes":11,"expected_sha256":"` + hex.EncodeToString(sum[:]) + `"}`
+	uploadResponse := request(t, h, http.MethodPost, "/v1/recordings/"+recordingID+"/uploads", "mock:user-a", uploadBody)
+	uploadID := decodeBody(t, uploadResponse)["upload_id"].(string)
+
+	// The server accepts and stores the part, but the client discards the response.
+	put := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
+	put.Header.Set("Authorization", "Bearer mock:user-a")
+	put.Header.Set("Content-Range", "bytes 0-10/11")
+	put.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	ignored := httptest.NewRecorder()
+	h.ServeHTTP(ignored, put)
+
+	recovered := request(t, h, http.MethodGet, "/v1/uploads/"+uploadID, "mock:user-a", "")
+	if recovered.Code != http.StatusOK {
+		t.Fatalf("UP-008 upload state must be recoverable: %d %s", recovered.Code, recovered.Body)
+	}
+	parts, ok := decodeBody(t, recovered)["received_parts"].([]any)
+	if !ok || len(parts) != 1 || parts[0].(map[string]any)["part_number"] != float64(1) {
+		t.Fatalf("UP-008 lost response must not make client guess: %#v", decodeBody(t, recovered))
+	}
+}
+
 func TestUploadRejectsBadDigestAndCrossTenantAccess(t *testing.T) {
 	h := New().Handler()
 	created := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", `{}`)
