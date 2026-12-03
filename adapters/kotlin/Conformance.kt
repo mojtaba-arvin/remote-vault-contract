@@ -138,7 +138,7 @@ fun main() {
         mapOf("Idempotency-Key" to "adapter-kotlin-account-delete-0001", "X-Deletion-Receipt" to receipt))
     expect(replayDeletion.statusCode() == 202 && field(replayDeletion.body(), "deletion_id") == deletionID, "ACCDEL-004 same receipt and key replay after revocation")
     val conflictingReceipt = call("POST", "/v1/account/deletions", tokenB, json("""{"confirm":true}"""),
-        mapOf("Idempotency-Key" to "adapter-kotlin-account-delete-0002", "X-Deletion-Receipt" to "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"))
+        mapOf("Idempotency-Key" to "adapter-kotlin-account-delete-0002", "X-Deletion-Receipt" to "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"))
     expect(conflictingReceipt.statusCode() == 409, "ACCDEL-005 different receipt cannot create a second deletion")
     val status = call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to receipt))
     expect(status.statusCode() == 200, "ACCDEL-002 receipt polling after session revocation")
