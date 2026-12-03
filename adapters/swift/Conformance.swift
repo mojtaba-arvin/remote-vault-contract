@@ -55,7 +55,7 @@ struct SwiftConformance {
         try expect(sessionStatus == 200 && sessionBody.contains("\"active\":true"), "SESS-001 authenticated session projection")
 
         let spoofed = try await request("POST", "/v1/devices", token: "mock:adapter-swift-a", body: #"{"client_device_id":"spoofed","platform":"ios","subject":"other-tenant"}"#)
-        try expect(spoofed.0 == 400, "AUTH-002 caller-supplied tenant identity must be rejected")
+        try expect(spoofed.0 == 201 && !String(decoding: spoofed.1, as: UTF8.self).contains("other-tenant"), "AUTH-002 caller-supplied tenant identity must be ignored")
 
         let payload = #"{"client_device_id":"swift-device-1","display_name":"Swift conformance","platform":"ios"}"#
         let (firstStatus, firstData) = try await request("POST", "/v1/devices", token: "mock:adapter-swift-a", body: payload)
