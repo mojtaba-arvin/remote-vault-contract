@@ -237,3 +237,28 @@ func TestInvalidAccountDeletionReceiptIsRejected(t *testing.T) {
 	h.ServeHTTP(response, req)
 	if response.Code != http.StatusUnauthorized { t.Fatalf("invalid receipt must be rejected: %d", response.Code) }
 }
+
+func TestFullObjectDigestMismatchNeverMakesRecordingAvailable(t *testing.T) {
+	h := New().Handler()
+	created := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", `{}`)
+	recordingID := decodeBody(t, created)["recording_id"].(string)
+	// The declared digest is for "xyz", while the uploaded bytes are "abc".
+	uploadBody := `{"expected_size_bytes":3,"expected_sha256":"3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282"}`
+	uploadResponse := request(t, h, http.MethodPost, "/v1/recordings/"+recordingID+"/uploads", "mock:user-a", uploadBody)
+	uploadID := decodeBody(t, uploadResponse)["upload_id"].(string)
+	data := []byte("abc")
+	sum := sha256.Sum256(data)
+	put := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
+	put.Header.Set("Authorization", "Bearer mock:user-a")
+	put.Header.Set("Content-Range", "bytes 0-2/3")
+	put.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	putResponse := httptest.NewRecorder()
+	h.ServeHTTP(putResponse, put)
+	if putResponse.Code != http.StatusOK { t.Fatalf("valid part should be accepted: %d", putResponse.Code) }
+	complete := request(t, h, http.MethodPost, "/v1/uploads/"+uploadID+"/complete", "mock:user-a", `{}`)
+	if complete.Code != http.StatusUnprocessableEntity { t.Fatalf("wrong full-object digest must fail: %d", complete.Code) }
+	recording := request(t, h, http.MethodGet, "/v1/recordings/"+recordingID, "mock:user-a", "")
+	if recording.Code != http.StatusOK || decodeBody(t, recording)["state"] == "available" {
+		t.Fatalf("recording must not become available after integrity failure: %d %s", recording.Code, recording.Body)
+	}
+}
