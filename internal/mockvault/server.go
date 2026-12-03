@@ -145,8 +145,8 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) recordingRoute(w http.ResponseWriter,r *http.Request,subject string) {
 	parts:=strings.Split(strings.Trim(r.URL.Path,"/"),"/")
-	if len(parts)==3 && parts[2]=="uploads" && r.Method==http.MethodPost {
-		recordingID:=parts[1]; rec:=s.recordings[recordingID]
+	if len(parts)==4 && parts[1]=="recordings" && parts[3]=="uploads" && r.Method==http.MethodPost {
+		recordingID:=parts[2]; rec:=s.recordings[recordingID]
 		if rec==nil || rec["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
 		var in map[string]any
 		if !decode(w,r,&in) { return }
