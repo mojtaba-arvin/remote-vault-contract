@@ -44,6 +44,10 @@ func TestProtectedRoutesRejectMissingIdentity(t *testing.T) {
 			t.Fatalf("%s: got %d", path, got)
 		}
 	}
+	session := request(t, h, http.MethodGet, "/v1/session", "mock:session-user", "")
+	if session.Code != http.StatusOK || !bytes.Contains(session.Body.Bytes(), []byte(`"active":true`)) {
+		t.Fatalf("authenticated session projection: %d %s", session.Code, session.Body)
+	}
 }
 
 func TestDeviceOwnershipAndIdempotentRegistration(t *testing.T) {
@@ -62,6 +66,8 @@ func TestDeviceOwnershipAndIdempotentRegistration(t *testing.T) {
 	if other.Code != http.StatusNotFound {
 		t.Fatalf("cross-subject lookup must be hidden: %d", other.Code)
 	}
+	owner := request(t, h, http.MethodDelete, "/v1/devices/"+a["device_id"].(string), "mock:user-a", "")
+	if owner.Code != http.StatusNoContent { t.Fatalf("device owner must be able to revoke: %d", owner.Code) }
 }
 
 func TestIdempotencyKeyRejectsChangedRequest(t *testing.T) {
