@@ -35,12 +35,20 @@ private fun call(method: String, path: String, token: String? = null, body: Byte
 
 private fun json(value: String) = value.toByteArray(Charsets.UTF_8)
 private fun field(body: String, name: String): String? =
-    Regex("\""+Regex.escape(name)+"\":\"([^\"]+)\"").find(body)?.groupValues?.get(1)
+    Regex("\"" + Regex.escape(name) + "\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)
 private fun expect(condition: Boolean, message: String) {
     check(condition) { "CONFORMANCE FAILURE: $message" }
 }
 
 fun main() {
+    val compatibilityFixture = java.io.File("fixtures/compat-unknown-response-field.json").readText()
+    expect(field(compatibilityFixture, "session_id") == "fixture-session-001" &&
+        Regex("\"active\"\\s*:\\s*true").containsMatchIn(compatibilityFixture), "COMP-001 known response properties remain usable when unknown optional fields are present")
+    val unsupportedVersion = call("GET", "/v2/session", tokenA)
+    expect(unsupportedVersion.statusCode() == 400 &&
+        Regex("\"code\":\"UNSUPPORTED_API_VERSION\"").containsMatchIn(unsupportedVersion.body()) &&
+        Regex("\"retryable\":false").containsMatchIn(unsupportedVersion.body()),
+        "COMP-002 unsupported major fails closed; client does not retry or fall back") 
     val health = call("GET", "/healthz")
     expect(health.statusCode() == 200 && health.body().contains("\"status\":\"ok\""), "mock health")
 
@@ -151,5 +159,5 @@ fun main() {
     val sessionDelete = call("DELETE", "/v1/session", "mock:adapter-session-revoke")
     expect(sessionDelete.statusCode() == 204 && call("GET", "/v1/session", "mock:adapter-session-revoke").statusCode() == 401, "SESS-002 revoked session must be rejected")
 
-    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
 }

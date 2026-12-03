@@ -26,8 +26,8 @@ A conforming implementation MUST pass these cases for every supported language a
 | DEL-002 | Retry deletion request | Same deletion operation; no duplicate cleanup |
 | DEL-003 | Cleanup worker crashes after object deletion | Retry is safe; absence is verified before `deleted` |
 | DEL-004 | External provider copy remains | Deletion stays pending or returns explicit retention exception |
-| COMP-001 | Unknown optional response field | Client ignores it |
-| COMP-002 | Unsupported major version | Client fails closed with a clear compatibility error |
+| COMP-001 | A supported-version response contains an unknown optional property at the top level or nested object | Client parses required/known properties and continues; it does not reject or round-trip the unknown property. Missing required or malformed known properties still fail. |
+| COMP-002 | Request targets a syntactically valid but unsupported path major (for example `/v2/session`) | Server returns 400 with `UNSUPPORTED_API_VERSION` and `retryable:false` before lookup/mutation; client surfaces a terminal compatibility failure and never retries/falls back to `/v1`. |
 | SIZE-001 | Oversized request or part | 413 before unbounded buffering |
 
 Each test MUST assert status, stable error code, ownership behavior and idempotency. Tests MUST NOT depend on a specific database schema, object-store product, mobile framework or cloud provider.
@@ -39,3 +39,10 @@ Each test MUST assert status, stable error code, ownership behavior and idempote
 | ACCDEL-003 | Provider erasure is outstanding | State remains `provider_pending`; no false completion |
 | ACCDEL-004 | Repeat same idempotency key and receipt | Same deletion operation is returned |
 | ACCDEL-005 | Use a different receipt for an existing operation | 409 conflict; no second deletion operation |
+
+
+## Compatibility vector details
+
+- **COMP-001 fixture:** `fixtures/compat-unknown-response-field.json`. The known session projection remains valid while `future_optional` is unknown. The same tolerance applies recursively to response objects, but not to malformed JSON or invalid known fields. Request schemas declaring `additionalProperties: false` remain strict.
+- **COMP-002 request:** `GET /v2/session` with an otherwise valid bearer token against a server that currently supports only `/v1`. Assert HTTP 400, error code `UNSUPPORTED_API_VERSION`, and `retryable:false`. Do not issue a fallback request to `/v1/session`.
+- Version selection is path-only. No negotiation header, query parameter, payload property, or automatic fallback is part of this contract.

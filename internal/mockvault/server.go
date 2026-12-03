@@ -65,6 +65,10 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) route(w http.ResponseWriter, r *http.Request) {
+	if unsupportedMajorPath(r.URL.Path) {
+		writeError(w, http.StatusBadRequest, "UNSUPPORTED_API_VERSION")
+		return
+	}
 	subject := ""
 	if r.URL.Path != "/v1/account/deletions/status" {
 		var ok bool
@@ -336,3 +340,15 @@ func write(w http.ResponseWriter,status int,v any) { w.Header().Set("Content-Typ
 func writeError(w http.ResponseWriter,status int,code string) { write(w,status,map[string]any{"error":map[string]any{"code":code,"message":code,"retryable":false,"request_id":"mock-request"}}) }
 func (s *Server) id() string { s.next++; return fmt.Sprintf("mock-%08d",s.next) }
 func mockNow() time.Time { return time.Date(2026,1,1,0,0,0,0,time.UTC) }
+
+ 
+// unsupportedMajorPath recognizes a syntactically valid versioned API path
+// whose major version is not implemented by this draft server.
+func unsupportedMajorPath(path string) bool {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	if len(parts) == 0 || len(parts[0]) < 2 || parts[0][0] != 'v' {
+		return false
+	}
+	major, err := strconv.Atoi(parts[0][1:])
+	return err == nil && major > 0 && major != 1
+}

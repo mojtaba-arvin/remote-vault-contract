@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"strings"
 )
@@ -345,5 +346,33 @@ func TestFullObjectDigestMismatchNeverMakesRecordingAvailable(t *testing.T) {
 	recording := request(t, h, http.MethodGet, "/v1/recordings/"+recordingID, "mock:user-a", "")
 	if recording.Code != http.StatusOK || decodeBody(t, recording)["state"] == "available" {
 		t.Fatalf("recording must not become available after integrity failure: %d %s", recording.Code, recording.Body)
+	}
+}
+
+ 
+func TestCompatibilityVectors(t *testing.T) {
+	// Go's standard JSON decoder ignores unknown object properties while
+	// preserving the known projection, as required by COMP-001.
+	var session struct {
+		SessionID string `json:"session_id"`
+		Active bool `json:"active"`
+	}
+	fixture, err := os.ReadFile("../../fixtures/compat-unknown-response-field.json")
+	if err != nil {
+		t.Fatalf("read COMP-001 shared fixture: %v", err)
+	}
+	if err := json.Unmarshal(fixture, &session); err != nil {
+		t.Fatalf("COMP-001 unknown optional response property must be ignored: %v", err)
+	}
+	if session.SessionID != "fixture-session-001" || !session.Active {
+		t.Fatalf("COMP-001 known session properties must remain usable: %#v", session)
+	}
+
+	h := New().Handler()
+	unsupported := request(t, h, http.MethodGet, "/v2/session", "mock:compat-user", "")
+	body := decodeBody(t, unsupported)
+	errObject, ok := body["error"].(map[string]any)
+	if unsupported.Code != http.StatusBadRequest || !ok || errObject["code"] != "UNSUPPORTED_API_VERSION" || errObject["retryable"] != false {
+		t.Fatalf("COMP-002 unsupported major must fail closed with stable error: %d %#v", unsupported.Code, body)
 	}
 }

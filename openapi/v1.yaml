@@ -5,6 +5,20 @@ info:
   description: Draft-only independent user recording and resumable upload contract. Not stable or published.
 servers:
   - url: https://vault.example.invalid
+x-remote-vault-versioning:
+  version-source: first-path-segment
+  current-major: 1
+  forbidden-negotiation-sources: [header, media-type-parameter, query-parameter, request-body, response-body]
+  unsupported-major:
+    status: 400
+    error-code: UNSUPPORTED_API_VERSION
+    retryable: false
+    client-action: fail-closed-no-automatic-fallback
+  response-objects:
+    unknown-properties: ignore
+    applies-recursively: true
+  request-objects:
+    additional-properties: follow-each-request-schema
 security:
   - bearerAuth: []
 paths:
@@ -266,7 +280,7 @@ components:
   schemas:
     Session:
       type: object
-      additionalProperties: false
+      additionalProperties: true
       required: [session_id, expires_at, active]
       properties:
         session_id: {type: string}
@@ -283,7 +297,7 @@ components:
         client_reference: {type: string, maxLength: 128}
     AccountDeletionStatus:
       type: object
-      additionalProperties: false
+      additionalProperties: true
       required: [deletion_id, state, requested_at, local_cleanup_remaining, provider_erasure_pending]
       properties:
         deletion_id: {type: string}
@@ -294,7 +308,7 @@ components:
         completed_at: {type: [string, "null"], format: date-time}
     Device:
       type: object
-      additionalProperties: false
+      additionalProperties: true
       required: [device_id, client_device_id, platform, created_at, revoked]
       properties:
         device_id: {type: string}
@@ -305,7 +319,7 @@ components:
         revoked: {type: boolean}
     Recording:
       type: object
-      additionalProperties: false
+      additionalProperties: true
       required: [recording_id, state, created_at, expected_size_bytes]
       properties:
         recording_id: {type: string}
@@ -320,7 +334,7 @@ components:
         error_code: {type: [string, "null"]}
     UploadSession:
       type: object
-      additionalProperties: false
+      additionalProperties: true
       required: [upload_id, recording_id, state, part_size_bytes, part_count, expires_at, received_parts]
       properties:
         upload_id: {type: string}
@@ -333,7 +347,7 @@ components:
         error_code: {type: [string, "null"]}
     PartReceipt:
       type: object
-      additionalProperties: false
+      additionalProperties: true
       required: [part_number, size_bytes, sha256, received_at]
       properties:
         part_number: {type: integer}
@@ -342,7 +356,7 @@ components:
         received_at: {type: string, format: date-time}
     DeletionStatus:
       type: object
-      additionalProperties: false
+      additionalProperties: true
       required: [deletion_id, state, requested_at]
       properties:
         deletion_id: {type: string}
@@ -352,12 +366,12 @@ components:
         retention_exception_code: {type: [string, "null"]}
     Error:
       type: object
-      additionalProperties: false
+      additionalProperties: true
       required: [error]
       properties:
         error:
           type: object
-          additionalProperties: false
+          additionalProperties: true
           required: [code, message, retryable, request_id]
           properties:
             code: {type: string}
@@ -382,6 +396,11 @@ components:
           schema: {$ref: "#/components/schemas/Error"}
     IntegrityMismatch:
       description: Received bytes failed independent integrity verification
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    UnsupportedApiVersion:
+      description: Requested path major is not supported; clients must fail closed and must not retry against another major.
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}

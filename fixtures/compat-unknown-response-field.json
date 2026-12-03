@@ -1,0 +1,10 @@
+{
+  "session_id": "fixture-session-001",
+  "device_id": null,
+  "expires_at": "2026-12-04T00:00:00Z",
+  "active": true,
+  "future_optional": {
+    "introduced_in_major": 2,
+    "opaque_metadata": "clients must ignore this object"
+  }
+}
