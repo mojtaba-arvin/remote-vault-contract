@@ -18,9 +18,57 @@ jobs:
           go-version: '1.23'
           cache: true
       - name: test mock server
-        if: hashFiles('go.mod') != ''
         run: go test ./...
       - name: validate json fixtures
         run: python3 -c "import json,pathlib; [json.loads(p.read_text()) for p in pathlib.Path('fixtures').glob('*.json')]"
-      - name: parse openapi yaml
+      - name: parse OpenAPI YAML
         run: ruby -e "require 'yaml'; YAML.load_file('openapi/v1.yaml')"
+
+  kotlin-adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+      - name: install Kotlin compiler
+        run: sudo apt-get update && sudo apt-get install -y kotlin
+      - name: compile adapter
+        run: kotlinc adapters/kotlin/Conformance.kt -include-runtime -d /tmp/remote-vault-kotlin.jar
+      - name: start mock server
+        run: |
+          go run ./cmd/mock-server > /tmp/remote-vault-mock.log 2>&1 &
+          echo $! > /tmp/remote-vault-mock.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8090/healthz; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/remote-vault-mock.log
+          exit 1
+      - name: execute Kotlin conformance cases
+        run: java -jar /tmp/remote-vault-kotlin.jar
+
+  swift-adapter:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: '5.9'
+      - name: compile adapter
+        run: swiftc -parse-as-library adapters/swift/Conformance.swift -o /tmp/remote-vault-swift
+      - name: start mock server
+        run: |
+          go run ./cmd/mock-server > /tmp/remote-vault-mock.log 2>&1 &
+          echo $! > /tmp/remote-vault-mock.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8090/healthz; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/remote-vault-mock.log
+          exit 1
+      - name: execute Swift conformance cases
+        run: /tmp/remote-vault-swift
