@@ -73,6 +73,9 @@ struct SwiftConformance {
         let (recordingStatus, recordingData) = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a", body: "{}")
         try expect(recordingStatus == 201, "recording metadata create")
         let recordingID = try field(recordingData, "recording_id")
+        let recordingReplay = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a", body: "{}")
+        try expect(recordingReplay.0 == 200 && (try field(recordingReplay.1, "recording_id")) == recordingID,
+                   "IDEM-001 identical create replay returns same resource")
         let changedReplay = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a", body: #"{"duration_ms":2000}"#)
         try expect(changedReplay.0 == 409, "IDEM-002 changed payload with reused key must conflict")
         let secondRecording = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a", body: #"{"duration_ms":2000}"#,
@@ -117,6 +120,10 @@ struct SwiftConformance {
         let (partStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
                                                 token: "mock:adapter-swift-a", raw: abc, headers: rangeHeaders)
         try expect(partStatus == 200, "UP-001 valid part receipt")
+        // Deliberately ignore the PUT result as if the response were lost after the write.
+        let (recoveredStatus, recoveredData) = try await request("GET", "/v1/uploads/" + uploadID, token: "mock:adapter-swift-a")
+        try expect(recoveredStatus == 200 && String(decoding: recoveredData, as: UTF8.self).contains("\"part_number\":1"),
+                   "UP-008 GET recovers a part after a lost PUT response")
         let (duplicateStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
                                                      token: "mock:adapter-swift-a", raw: abc, headers: rangeHeaders)
         try expect(duplicateStatus == 200, "UP-002 identical part replay")
@@ -159,15 +166,32 @@ struct SwiftConformance {
             headers: ["Idempotency-Key": "adapter-swift-account-delete-0001", "X-Deletion-Receipt": receipt])
         let deletionBody = String(decoding: deletionData, as: UTF8.self)
         try expect(deletionStatus == 202 && deletionBody.contains("\"provider_pending\""), "ACCDEL-001 deletion remains provider_pending")
+        let deletionID = try field(deletionData, "deletion_id")
+        let (replayStatus, replayData) = try await request("POST", "/v1/account/deletions", token: "mock:adapter-swift-b",
+            body: #"{"confirm":true}"#,
+            headers: ["Idempotency-Key": "adapter-swift-account-delete-0001", "X-Deletion-Receipt": receipt])
+        try expect(replayStatus == 202 && (try field(replayData, "deletion_id")) == deletionID,
+                   "ACCDEL-004 same receipt and key replay after revocation")
+        let (conflictReceiptStatus, _) = try await request("POST", "/v1/account/deletions", token: "mock:adapter-swift-b",
+            body: #"{"confirm":true}"#,
+            headers: ["Idempotency-Key": "adapter-swift-account-delete-0002",
+                      "X-Deletion-Receipt": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"])
+        try expect(conflictReceiptStatus == 409, "ACCDEL-005 different receipt cannot create a second deletion")
         let (statusCode, _) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": receipt])
         try expect(statusCode == 200, "ACCDEL-002 receipt polling after session revocation")
         let (invalidReceiptStatus, _) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": "invalid"])
         try expect(invalidReceiptStatus == 401, "ACCDEL-003 invalid receipt must be rejected")
 
+        let oversizedBody = #"{"client_reference":""# + String(repeating: "x", count: 70_000) + #""}"#
+        let (oversizedStatus, oversizedData) = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a",
+            body: oversizedBody, headers: ["Idempotency-Key": "adapter-swift-size-limit-0001"])
+        try expect(oversizedStatus == 413 && String(decoding: oversizedData, as: UTF8.self).contains("SIZE_LIMIT"),
+                   "SIZE-001 oversized JSON is rejected before buffering")
+
         let (sessionDeleteStatus, _) = try await request("DELETE", "/v1/session", token: "mock:adapter-session-revoke")
         let (revokedSessionStatus, _) = try await request("GET", "/v1/session", token: "mock:adapter-session-revoke")
         try expect(sessionDeleteStatus == 204 && revokedSessionStatus == 401, "SESS-002 revoked session must be rejected")
 
-        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007, ACCDEL-001/002/003 passed")
+        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008, SIZE-001, ACCDEL-001/002/003/004/005 passed")
     }
 }
