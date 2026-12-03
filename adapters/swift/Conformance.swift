@@ -74,7 +74,8 @@ struct SwiftConformance {
         try expect(recordingStatus == 201, "recording metadata create")
         let recordingID = try field(recordingData, "recording_id")
         let recordingReplay = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a", body: "{}")
-        try expect(recordingReplay.0 == 200 && (try field(recordingReplay.1, "recording_id")) == recordingID,
+        let replayedRecordingID = try field(recordingReplay.1, "recording_id")
+        try expect(recordingReplay.0 == 200 && replayedRecordingID == recordingID,
                    "IDEM-001 identical create replay returns same resource")
         let changedReplay = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a", body: #"{"duration_ms":2000}"#)
         try expect(changedReplay.0 == 409, "IDEM-002 changed payload with reused key must conflict")
@@ -170,7 +171,8 @@ struct SwiftConformance {
         let (replayStatus, replayData) = try await request("POST", "/v1/account/deletions", token: "mock:adapter-swift-b",
             body: #"{"confirm":true}"#,
             headers: ["Idempotency-Key": "adapter-swift-account-delete-0001", "X-Deletion-Receipt": receipt])
-        try expect(replayStatus == 202 && (try field(replayData, "deletion_id")) == deletionID,
+        let replayedDeletionID = try field(replayData, "deletion_id")
+        try expect(replayStatus == 202 && replayedDeletionID == deletionID,
                    "ACCDEL-004 same receipt and key replay after revocation")
         let (conflictReceiptStatus, _) = try await request("POST", "/v1/account/deletions", token: "mock:adapter-swift-b",
             body: #"{"confirm":true}"#,
