@@ -76,6 +76,8 @@ fun main() {
     val recordingDeletion = call("DELETE", "/v1/recordings/$secondRecordingID", tokenA)
     expect(recordingDeletion.statusCode() == 202 && recordingDeletion.body().contains("deletion_pending"), "DEL-001 deletion must remain pending")
     val deletionID = field(recordingDeletion.body(), "deletion_id") ?: error("missing deletion ID")
+    val deletionRetry = call("DELETE", "/v1/recordings/$secondRecordingID", tokenA)
+    expect(deletionRetry.statusCode() == 202 && field(deletionRetry.body(), "deletion_id") == deletionID, "DEL-002 deletion retry returns same operation")
     expect(call("GET", "/v1/recording-deletions/$deletionID", tokenA).statusCode() == 200, "DEL-002 deletion status can be polled")
     val data = "abc".toByteArray(Charsets.UTF_8)
     val expectedSHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
