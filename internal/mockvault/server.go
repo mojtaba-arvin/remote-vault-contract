@@ -170,6 +170,7 @@ func principal(r *http.Request) (string,bool) {
 	if !strings.HasPrefix(token,"mock:") || len(token)<=5 { return "",false }
 	return strings.TrimPrefix(token,"mock:"),true
 }
+func validIdempotencyKey(r *http.Request) bool { key:=strings.TrimSpace(r.Header.Get("Idempotency-Key")); return len(key)>=16 && len(key)<=128 }
 func decode(w http.ResponseWriter,r *http.Request,dst any) bool {
 	r.Body=http.MaxBytesReader(w,r.Body,64<<10)
 	dec:=json.NewDecoder(r.Body); dec.DisallowUnknownFields()
