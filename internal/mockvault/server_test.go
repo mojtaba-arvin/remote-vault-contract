@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"strings"
 )
 
 const testReceipt = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
@@ -79,6 +80,54 @@ func TestIdempotencyKeyRejectsChangedRequest(t *testing.T) {
 	}
 	if decodeBody(t, conflict)["error"].(map[string]any)["code"] != "IDEMPOTENCY_CONFLICT" {
 		t.Fatal("conflicting key reuse must have stable IDEMPOTENCY_CONFLICT code")
+	}
+}
+
+func TestIdempotencySameRequestReturnsSameResource(t *testing.T) {
+	h := New().Handler()
+	body := `{"duration_ms":1000}`
+	first := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", body)
+	replay := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", body)
+	if first.Code != http.StatusCreated || replay.Code != http.StatusOK {
+		t.Fatalf("same request replay: %d / %d", first.Code, replay.Code)
+	}
+	if decodeBody(t, first)["recording_id"] != decodeBody(t, replay)["recording_id"] {
+		t.Fatal("IDEM-001 must return the same resource for an identical replay")
+	}
+}
+
+func TestAccountDeletionReplayAndReceiptConflictAfterRevocation(t *testing.T) {
+	h := New().Handler()
+	first := request(t, h, http.MethodPost, "/v1/account/deletions", "mock:user-a", `{"confirm":true}`)
+	if first.Code != http.StatusAccepted {
+		t.Fatalf("first deletion: %d %s", first.Code, first.Body)
+	}
+	firstID := decodeBody(t, first)["deletion_id"]
+	replay := request(t, h, http.MethodPost, "/v1/account/deletions", "mock:user-a", `{"confirm":true}`)
+	if replay.Code != http.StatusOK || decodeBody(t, replay)["deletion_id"] != firstID {
+		t.Fatalf("ACCDEL-004 exact replay after revocation: %d %s", replay.Code, replay.Body)
+	}
+
+	different := httptest.NewRequest(http.MethodPost, "/v1/account/deletions", bytes.NewBufferString(`{"confirm":true}`))
+	different.Header.Set("Authorization", "Bearer mock:user-a")
+	different.Header.Set("Idempotency-Key", "different-account-delete-key-0002")
+	different.Header.Set("X-Deletion-Receipt", "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB")
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, different)
+	if response.Code != http.StatusConflict || decodeBody(t, response)["error"].(map[string]any)["code"] != "IDEMPOTENCY_CONFLICT" {
+		t.Fatalf("ACCDEL-005 different receipt must conflict: %d %s", response.Code, response.Body)
+	}
+}
+
+func TestOversizedJSONRequestReturnsSizeLimit(t *testing.T) {
+	h := New().Handler()
+	body := `{"client_reference":"` + strings.Repeat("x", maxJSONBytes) + `"}`
+	response := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", body)
+	if response.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("SIZE-001 oversized JSON must return 413, got %d: %s", response.Code, response.Body)
+	}
+	if decodeBody(t, response)["error"].(map[string]any)["code"] != "SIZE_LIMIT" {
+		t.Fatal("SIZE-001 must return stable SIZE_LIMIT code")
 	}
 }
 
