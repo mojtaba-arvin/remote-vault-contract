@@ -84,6 +84,8 @@ struct SwiftConformance {
         let cursor = try field(pageData, "next_cursor")
         let (crossCursorStatus, _) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: "mock:adapter-swift-b")
         try expect(crossCursorStatus == 400, "PAGE-002 cursor must be subject-bound")
+        let (pageTwoStatus, pageTwoData) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: "mock:adapter-swift-a")
+        try expect(pageTwoStatus == 200 && !String(decoding: pageTwoData, as: UTF8.self).contains(recordingID), "PAGE-001 pages must not repeat prior resources")
         let (recordingDeleteStatus, recordingDeleteData) = try await request("DELETE", "/v1/recordings/" + secondRecordingID, token: "mock:adapter-swift-a")
         try expect(recordingDeleteStatus == 202, "DEL-001 deletion must remain pending")
         let deletionID = try field(recordingDeleteData, "deletion_id")
