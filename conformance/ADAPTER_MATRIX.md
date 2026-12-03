@@ -5,26 +5,36 @@ This matrix records only tests that are actually executed by the current adapter
 | Case IDs | Go mock-server tests | Kotlin adapter | Swift adapter |
 |---|---:|---:|---:|
 | AUTH-001 | yes | yes | yes |
+| AUTH-002 | yes | yes | yes |
 | AUTH-003 | yes | yes | yes |
-| SESS-001 | not yet | yes | yes |
+| SESS-001 | yes | yes | yes |
+| SESS-002 | yes | yes | yes |
 | DEV-001 | yes | yes | yes |
+| DEV-002 | yes | yes | yes |
 | IDEM-002 | yes | no | no |
 | UP-001 | yes | yes | yes |
 | UP-002 | yes | yes | yes |
 | UP-003 | yes | yes | yes |
+| UP-004 | yes | yes | yes |
+| UP-005 | yes | yes | yes |
 | UP-005 | yes | no | no |
 | UP-006 | yes | yes | yes |
+| PAGE-001 | yes | yes | yes |
+| PAGE-002 | yes | yes | yes |
+| DEL-001 | yes | yes | yes |
+| DEL-002 | yes | yes | yes |
 | UP-007 | yes | yes | yes |
 | ACCDEL-001 | yes | yes | yes |
 | ACCDEL-002 | yes | yes | yes |
+| ACCDEL-003 | yes | yes | yes |
 | ACCDEL-003 | yes | yes | yes |
 
 ## Not yet covered across all three adapters
 
 The following normative cases remain open for #11:
 
-- AUTH-002, DEV-002, SESS-002, IDEM-001.
-- UP-004, UP-008, UP-009.
+- IDEM-001.
+- UP-008, UP-009.
 - PAGE-001/002.
 - DEL-001..004.
 - COMP-001/002 and SIZE-001.
