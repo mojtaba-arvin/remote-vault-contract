@@ -31,3 +31,9 @@ The draft identifier is `remote-vault`; the current document version is `1.0.0-d
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Contributing and repository governance
+
+- [Contributing guide](CONTRIBUTING.md)
+- [Branch naming policy](docs/branch-naming-policy.md)
+- [Commit message policy](docs/commit-message-policy.md)
