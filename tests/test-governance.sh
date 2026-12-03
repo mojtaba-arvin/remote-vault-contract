@@ -22,9 +22,9 @@ fail_commit breaking-without-footer 'feat(api)!: remove legacy field'
 fail_commit empty-header ''
 
 # Subject length is exactly 72 characters at the boundary.
-length_72="docs: $(printf '%067d' 0)"
+length_72="docs: $(printf '%066d' 0)"
 pass_commit length-72 "$length_72"
-length_73="docs: $(printf '%068d' 0)"
+length_73="docs: $(printf '%067d' 0)"
 fail_commit length-73 "$length_73"
 
 # Every allowed human prefix accepts an issue-linked lowercase kebab slug.
