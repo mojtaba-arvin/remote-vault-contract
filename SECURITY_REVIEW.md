@@ -9,12 +9,12 @@ This review covers the published normative draft, OpenAPI document, deterministi
 | ID | Severity | Finding | Required disposition |
 |---|---|---|---|
 | RV-SEC-001 | Critical | The mock server accepts `Bearer mock:<subject>`; this is intentionally forgeable and has no issuer, audience, signature, expiry or revocation proof. | Keep mock listener loopback-only in examples and test-only. Production implementations MUST use verified bearer credentials and MUST NOT reuse this parser. Add a production-auth conformance profile before stable v1. |
-| RV-SEC-002 | High | Current mock upload handling accepts arbitrary part bytes without validating Content-Range, Digest, total size, part boundaries, duplicate-part conflicts or complete-object SHA-256. | Implement strict upload validation and add UP-001..UP-009 vectors before stable v1. |
-| RV-SEC-003 | High | The current mock idempotency check only checks header presence; it does not bind key to subject, operation and normalized request or reject changed-body reuse. | Implement an idempotency ledger and IDEM-001/002 tests. |
-| RV-SEC-004 | High | The current mock account-deletion receipt is checked by length only and stored in plaintext; the status route uses a fixed synthetic receipt in tests. | Mock-only fixture behavior must be clearly isolated. Production must validate canonical unpadded base64url 256-bit entropy, store only a keyed digest, and rate-limit receipt polling. |
-| RV-SEC-005 | High | Current list pagination is not cursor-backed and does not guarantee stable ordering. | Implement opaque subject-scoped cursors and PAGE-001/002 tests. |
+| RV-SEC-002 | High | The deterministic mock now validates Content-Range, part digest, total size, part boundaries, duplicate-part conflicts and complete-object SHA-256. Production durability, bounded streaming and crash recovery are not proven by this in-memory implementation. | Keep production upload streaming/durability tests as a stable-v1 gate; extend the shared adapters to all UP vectors (#11). |
+| RV-SEC-003 | High | The mock now binds idempotency keys to subject, operation and normalized request and rejects changed-payload reuse. Its ledger is in-memory and cannot prove durable replay after process restart. | Implement durable production idempotency storage and crash/restart replay tests before stable v1. |
+| RV-SEC-004 | High | The mock now validates canonical unpadded base64url 256-bit receipts and stores only a SHA-256 digest. The test receipt is intentionally synthetic. Production still requires a keyed digest, rate limiting, secret rotation and abuse monitoring. | Implement production receipt keying/rate limits and test invalid, replayed and cross-subject receipt use (#11/#12). |
+| RV-SEC-005 | High | The mock now returns opaque base64url cursors bound to the subject and stable ID ordering. The cursor is not signed, encrypted or expiring and is not suitable for production. | Add authenticated/expiring production cursors and PAGE-001/002 tests (#11/#12). |
 | RV-SEC-006 | High | Current in-memory mock cannot prove durability, crash recovery, transactional ownership boundaries or deletion completion. | State explicitly as mock-only; production acceptance requires durable adapter integration and crash/restart tests. |
-| RV-SEC-007 | Medium | Error envelopes omit required `request_id`; some error codes and response fields differ from OpenAPI. | Normalize every error response and validate response schemas. |
+| RV-SEC-007 | Medium | Mock errors now include `request_id`, but request/response schema parity and the full stable error-code matrix are not yet exhaustively validated. | Add OpenAPI schema validation and shared error-envelope vectors (#11). |
 | RV-SEC-008 | Medium | The contract has no formal threat model, rate-limit policy, abuse controls, key rotation profile or operational incident procedure. | Complete `docs/security/THREAT_MODEL.md` and security checklist before stable v1. |
 
 ## Threat model boundaries
@@ -39,3 +39,8 @@ Primary threats: cross-tenant IDOR, forged/expired/replayed credentials, receipt
 - [ ] Release owner explicitly approves the immutable stable tag.
 
 Until every box is checked, publish only draft versions and do not advertise stable v1 conformance.
+
+
+## Mitigation update — PR #10
+
+The in-memory mock has now closed part of RV-SEC-002 through RV-SEC-005 and RV-SEC-007 for deterministic test behavior: strict upload range/digest/full-object verification, subject/operation/request-scoped idempotency, canonical deletion receipt decoding with digest-only lookup, subject-bound cursors, and request IDs on errors. These changes do not close the corresponding production findings because the mock has no durable storage, cryptographic cursor, keyed receipt digest/rate limit, production identity verification or crash-recovery proof. See `conformance/ADAPTER_MATRIX.md`, #11 and #12.
