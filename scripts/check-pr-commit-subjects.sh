@@ -12,11 +12,12 @@ if [[ ! -s "$2" ]]; then
 fi
 
 bash "$(dirname "$0")/check-commit-message.sh" "$1"
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
 count=0
 while IFS= read -r subject; do
   count=$((count + 1))
-  printf '%s\n' "$subject" > "$2.subject.tmp"
-  bash "$(dirname "$0")/check-commit-message.sh" "$2.subject.tmp"
+  printf '%s\n' "$subject" > "$tmp"
+  bash "$(dirname "$0")/check-commit-message.sh" "$tmp"
 done < "$2"
-rm -f "$2.subject.tmp"
 echo "validated PR title and $count commit subjects"
