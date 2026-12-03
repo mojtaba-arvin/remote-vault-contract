@@ -1,22 +1,20 @@
-# Commit and Branch Naming Policy
+# Commit Message Policy
 
-This is the canonical source of truth for commit subjects and topic branch names in this repository. Contributor instructions and automation must link here rather than maintain competing rule lists.
+This repository uses a small Conventional Commits profile. This policy applies prospectively; historical merged messages are not rewritten.
 
-## Commit subjects
-
-Use Conventional Commits:
+## Header
 
 ```text
-<type>(<optional-scope>)<optional-breaking-marker>: <short description>
+<type>(<optional-scope>)<optional-breaking-marker>: <imperative summary>
 ```
 
-- Allowed types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `ci`, `build`, `chore`, `revert`, `ops`, and `security`.
-- Scope is optional. When present, use lowercase kebab-case.
-- Keep the header at 100 characters or fewer.
-- Use a specific, action-oriented summary; lowercase wording is preferred. Imperative quality and whether a change is meaningful remain editorial review responsibilities.
-- Do not end the header with a period. Avoid vague subjects such as `updates`, `work`, `misc`, `fix stuff`, and `WIP`.
-- Use `!` immediately before the colon for a breaking change and include a non-empty `BREAKING CHANGE:` footer describing incompatibility and migration impact.
-- Put explanatory details and trailers in the body/footer, not in the header.
+- Allowed types: `feat`, `fix`, `test`, `refactor`, `docs`, `chore`, `ci`, `perf`, `build`, and `revert`.
+- Scope is optional. When present, it must be lowercase kebab-case.
+- Keep the header at 72 characters or fewer.
+- Use a concise, specific, action-oriented summary; imperative wording is reviewed editorially.
+- Do not end the header with a period.
+- Avoid vague subjects such as `updates`, `work`, `misc`, `fix stuff`, and `WIP`.
+- Use `!` before the colon for a breaking change and include a non-empty `BREAKING CHANGE:` footer explaining incompatibility and migration impact.
 
 Examples:
 
@@ -25,37 +23,37 @@ feat(api): add version negotiation
 fix(schema): reject malformed contract versions
 docs(governance): define branch naming rules
 test(conformance): cover provider error responses
-security(auth): reject unsigned capability tokens
-ops(release): document compatibility publication
+ci(workflows): validate pull request metadata
+build(sdk): publish generated client package
+chore(git): document local hook setup
+revert(api): restore the previous response field
 feat(api)!: remove the legacy response field
 
 BREAKING CHANGE: clients must use the replacement field
 ```
 
-The validator checks deterministic syntax, type, scope, length, punctuation, and breaking-footer structure. It does not claim to prove imperative mood or semantic quality.
+The validator checks deterministic syntax, type, scope, length, punctuation, and breaking-footer structure. It cannot reliably prove imperative mood or semantic quality; those remain contributor/reviewer responsibilities.
 
-## Topic branches
+## Command attribution
 
-Use a real Issue number and a short lowercase kebab-case slug:
+When a real commands Command ID is explicitly supplied and the suffix fits within the 72-character limit, append ` [CMD-<id>]` to the subject. If the ID is unavailable, do not invent one; record available command/session provenance in the pull-request body's Internal trace section instead. Add `Cmd-Id`, `Cmd-Session`, `Cmd-Revision`, and `Cmd-Tracking-Issue` trailers only when the target policy permits them and the exact values are known.
 
-```text
-work/<issue>-<slug>
+## Local validation
+
+Install the repository's local hook:
+
+```bash
+bash scripts/install-git-hooks.sh
 ```
 
-Use a semantic prefix only when the repository later establishes a specific requirement for it; the shared fallback is `work/`. Valid semantic prefixes, when explicitly required, are `feat/`, `fix/`, `test/`, `docs/`, `refactor/`, `perf/`, `ci/`, `build/`, `chore/`, `audit/`, and `quality/`, followed by `<issue>-<slug>`.
+Run the policy tests:
 
-Examples: `work/12-versioned-contract`, `docs/13-provider-conformance-guide`.
+```bash
+bash tests/test-governance.sh
+```
 
-Do not use `agent/`, `cmd/`, opaque session suffixes, or automation identity in public branch names. Track command/session identity in PR metadata and permitted commit metadata instead. Do not invent an Issue number or use a command/session ID in its place.
+The hook is advisory and can be bypassed or omitted. PR CI validates the PR title and every commit subject; merge protection is only established when the aggregate check is required by GitHub branch protection/rulesets.
 
-The default branch is not a work branch. Existing public or shared history is not rewritten to retrofit this policy.
+## Historical messages
 
-## Enforcement boundaries
-
-- `scripts/check-commit-message.sh` is the deterministic validator used by the local hook and PR CI.
-- `scripts/check-branch-name.sh` validates topic branch names.
-- `scripts/install-git-hooks.sh` configures the repository-local `.githooks` directory.
-- The PR workflow validates the PR title and every commit subject using paginated GitHub API enumeration, and validates the head branch name.
-- CI is not a merge restriction unless the corresponding aggregate check is explicitly required by GitHub branch protection or rulesets. The current protection state must be verified separately.
-
-The existing initial commit predates this policy and is retained as historical legacy; this policy applies prospectively.
+Do not rewrite merged/default-branch history or shared commits to retrofit this policy. Existing historical messages are retained; all new commit subjects and applicable squash PR titles must comply.
