@@ -100,7 +100,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		id:=s.id()
-		v:=map[string]any{"id":id,"subject":subject,"client_device_id":clientID,"display_name":in["display_name"],"platform":in["platform"],"created_at":mockNow(),"revoked":false}
+		v:=map[string]any{"device_id":id,"subject":subject,"client_device_id":clientID,"display_name":in["display_name"],"platform":in["platform"],"created_at":mockNow(),"revoked":false}
 		s.devices[id]=v
 		body:=public(v); s.remember(subject,"device.create",r.Header.Get("Idempotency-Key"),in,http.StatusCreated,body)
 		write(w,http.StatusCreated,body)
