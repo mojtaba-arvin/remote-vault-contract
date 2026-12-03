@@ -1,0 +1,264 @@
+package mockvault
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+const testReceipt = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+func request(t *testing.T, h http.Handler, method, path, token, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, path, bytes.NewBufferString(body))
+	if method == http.MethodPost {
+		req.Header.Set("Idempotency-Key", "mock-idempotency-key-0001")
+	}
+	req.Header.Set("X-Deletion-Receipt", testReceipt)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func decodeBody(t *testing.T, response *httptest.ResponseRecorder) map[string]any {
+	t.Helper()
+	var value map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &value); err != nil {
+		t.Fatalf("decode response: %v: %s", err, response.Body.String())
+	}
+	return value
+}
+
+func TestProtectedRoutesRejectMissingIdentity(t *testing.T) {
+	h := New().Handler()
+	for _, path := range []string{"/v1/session", "/v1/devices", "/v1/recordings"} {
+		if got := request(t, h, http.MethodGet, path, "", "").Code; got != http.StatusUnauthorized {
+			t.Fatalf("%s: got %d", path, got)
+		}
+	}
+	session := request(t, h, http.MethodGet, "/v1/session", "mock:session-user", "")
+	if session.Code != http.StatusOK || !bytes.Contains(session.Body.Bytes(), []byte(`"active":true`)) {
+		t.Fatalf("authenticated session projection: %d %s", session.Code, session.Body)
+	}
+}
+
+func TestDeviceOwnershipAndIdempotentRegistration(t *testing.T) {
+	h := New().Handler()
+	body := `{"client_device_id":"phone-a","display_name":"test","platform":"ios"}`
+	first := request(t, h, http.MethodPost, "/v1/devices", "mock:user-a", body)
+	second := request(t, h, http.MethodPost, "/v1/devices", "mock:user-a", body)
+	if first.Code != http.StatusCreated || second.Code != http.StatusOK {
+		t.Fatalf("device create/replay: %d / %d", first.Code, second.Code)
+	}
+	a, b := decodeBody(t, first), decodeBody(t, second)
+	if a["device_id"] != b["device_id"] {
+		t.Fatal("same subject/device registration must replay the original resource")
+	}
+	other := request(t, h, http.MethodDelete, "/v1/devices/"+a["device_id"].(string), "mock:user-b", "")
+	if other.Code != http.StatusNotFound {
+		t.Fatalf("cross-subject lookup must be hidden: %d", other.Code)
+	}
+	owner := request(t, h, http.MethodDelete, "/v1/devices/"+a["device_id"].(string), "mock:user-a", "")
+	if owner.Code != http.StatusNoContent { t.Fatalf("device owner must be able to revoke: %d", owner.Code) }
+}
+
+func TestIdempotencyKeyRejectsChangedRequest(t *testing.T) {
+	h := New().Handler()
+	first := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", `{"duration_ms":1000}`)
+	conflict := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", `{"duration_ms":2000}`)
+	if first.Code != http.StatusCreated || conflict.Code != http.StatusConflict {
+		t.Fatalf("expected create then idempotency conflict, got %d / %d", first.Code, conflict.Code)
+	}
+	if decodeBody(t, conflict)["error"].(map[string]any)["code"] != "IDEMPOTENCY_CONFLICT" {
+		t.Fatal("conflicting key reuse must have stable IDEMPOTENCY_CONFLICT code")
+	}
+}
+
+func TestRecordingUploadRequiresVerifiedPartsBeforeAvailable(t *testing.T) {
+	h := New().Handler()
+	created := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", `{"duration_ms":1000,"content_type_hint":"audio/wav"}`)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("recording create: %d %s", created.Code, created.Body)
+	}
+	recordingID := decodeBody(t, created)["recording_id"].(string)
+	data := []byte("0123456789")
+	sum := sha256.Sum256(data)
+	digestHex := hex.EncodeToString(sum[:])
+	uploadBody := `{"expected_size_bytes":10,"expected_sha256":"` + digestHex + `"}`
+	uploadResponse := request(t, h, http.MethodPost, "/v1/recordings/"+recordingID+"/uploads", "mock:user-a", uploadBody)
+	if uploadResponse.Code != http.StatusCreated {
+		t.Fatalf("upload create: %d %s", uploadResponse.Code, uploadResponse.Body)
+	}
+	uploadID := decodeBody(t, uploadResponse)["upload_id"].(string)
+
+	incomplete := request(t, h, http.MethodPost, "/v1/uploads/"+uploadID+"/complete", "mock:user-a", `{}`)
+	if incomplete.Code != http.StatusConflict {
+		t.Fatalf("incomplete upload must not finalize: %d", incomplete.Code)
+	}
+
+	badRange := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
+	badRange.Header.Set("Authorization", "Bearer mock:user-a")
+	badRange.Header.Set("Content-Range", "bytes 1-3/3")
+	badRange.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	badRangeResponse := httptest.NewRecorder()
+	h.ServeHTTP(badRangeResponse, badRange)
+	if badRangeResponse.Code != http.StatusBadRequest { t.Fatalf("invalid range must fail: %d", badRangeResponse.Code) }
+
+	put := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
+	put.Header.Set("Authorization", "Bearer mock:user-a")
+	put.Header.Set("Content-Range", "bytes 0-9/10")
+	put.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	partResponse := httptest.NewRecorder()
+	h.ServeHTTP(partResponse, put)
+	if partResponse.Code != http.StatusOK {
+		t.Fatalf("valid part: %d %s", partResponse.Code, partResponse.Body)
+	}
+	duplicate := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
+	duplicate.Header.Set("Authorization", "Bearer mock:user-a")
+	duplicate.Header.Set("Content-Range", "bytes 0-9/10")
+	duplicate.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	duplicateResponse := httptest.NewRecorder()
+	h.ServeHTTP(duplicateResponse, duplicate)
+	if duplicateResponse.Code != http.StatusOK {
+		t.Fatalf("identical part replay: %d", duplicateResponse.Code)
+	}
+
+	finished := request(t, h, http.MethodPost, "/v1/uploads/"+uploadID+"/complete", "mock:user-a", `{}`)
+	if finished.Code != http.StatusOK {
+		t.Fatalf("complete: %d %s", finished.Code, finished.Body)
+	}
+	final := decodeBody(t, finished)
+	if final["state"] != "available" || final["sha256"] != digestHex || final["size_bytes"] != float64(10) {
+		t.Fatalf("recording not independently verified: %#v", final)
+	}
+}
+
+func TestUploadRejectsBadDigestAndCrossTenantAccess(t *testing.T) {
+	h := New().Handler()
+	created := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", `{}`)
+	recordingID := decodeBody(t, created)["recording_id"].(string)
+	sum := sha256.Sum256([]byte("abc"))
+	body := `{"expected_size_bytes":3,"expected_sha256":"` + hex.EncodeToString(sum[:]) + `"}`
+	upload := request(t, h, http.MethodPost, "/v1/recordings/"+recordingID+"/uploads", "mock:user-a", body)
+	uploadID := decodeBody(t, upload)["upload_id"].(string)
+	cross := request(t, h, http.MethodGet, "/v1/uploads/"+uploadID, "mock:user-b", "")
+	if cross.Code != http.StatusNotFound {
+		t.Fatalf("cross-subject upload must be hidden: %d", cross.Code)
+	}
+	bad := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewBufferString("abc"))
+	bad.Header.Set("Authorization", "Bearer mock:user-a")
+	bad.Header.Set("Content-Range", "bytes 0-2/3")
+	bad.Header.Set("Digest", "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, bad)
+	if response.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("bad digest must fail integrity validation: %d", response.Code)
+	}
+}
+
+func TestAccountDeletionReceiptRemainsUsableAfterRevocation(t *testing.T) {
+	h := New().Handler()
+	accepted := request(t, h, http.MethodPost, "/v1/account/deletions", "mock:user-a", `{"confirm":true}`)
+	if accepted.Code != http.StatusAccepted {
+		t.Fatalf("deletion request: %d %s", accepted.Code, accepted.Body)
+	}
+	if decodeBody(t, accepted)["state"] != "provider_pending" {
+		t.Fatal("account deletion must not claim provider deletion")
+	}
+	devices := request(t, h, http.MethodGet, "/v1/devices", "mock:user-a", "")
+	if devices.Code != http.StatusUnauthorized {
+		t.Fatalf("account access must be revoked: %d", devices.Code)
+	}
+	status := request(t, h, http.MethodGet, "/v1/account/deletions/status", "", "")
+	if status.Code != http.StatusOK {
+		t.Fatalf("receipt polling must work without the revoked session: %d %s", status.Code, status.Body)
+	}
+}
+
+func TestCallerCannotChooseTenantAndRevokedSessionIsRejected(t *testing.T) {
+	h := New().Handler()
+	spoof := request(t, h, http.MethodPost, "/v1/devices", "mock:user-a",
+		`{"client_device_id":"spoof","platform":"ios","subject":"user-b"}`)
+	if spoof.Code != http.StatusCreated || bytes.Contains(spoof.Body.Bytes(), []byte("user-b")) {
+		t.Fatalf("caller-supplied tenant identity must be ignored: %d %s", spoof.Code, spoof.Body)
+	}
+	if got := request(t, h, http.MethodDelete, "/v1/session", "mock:session-user", "").Code; got != http.StatusNoContent {
+		t.Fatalf("session revocation: %d", got)
+	}
+	if got := request(t, h, http.MethodGet, "/v1/session", "mock:session-user", "").Code; got != http.StatusUnauthorized {
+		t.Fatalf("revoked session must be rejected: %d", got)
+	}
+}
+
+func TestPaginationCursorIsSubjectBoundAndRecordingDeletionIsPollable(t *testing.T) {
+	h := New().Handler()
+	first := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", `{}`)
+	if first.Code != http.StatusCreated { t.Fatalf("first recording: %d", first.Code) }
+
+	secondRequest := httptest.NewRequest(http.MethodPost, "/v1/recordings", bytes.NewBufferString(`{"duration_ms":1000}`))
+	secondRequest.Header.Set("Authorization", "Bearer mock:user-a")
+	secondRequest.Header.Set("Idempotency-Key", "pagination-second-recording-0001")
+	secondResponse := httptest.NewRecorder()
+	h.ServeHTTP(secondResponse, secondRequest)
+	if secondResponse.Code != http.StatusCreated { t.Fatalf("second recording: %d %s", secondResponse.Code, secondResponse.Body) }
+	secondID := decodeBody(t, secondResponse)["recording_id"].(string)
+
+	page := request(t, h, http.MethodGet, "/v1/recordings?limit=1", "mock:user-a", "")
+	if page.Code != http.StatusOK { t.Fatalf("first page: %d", page.Code) }
+	cursor, ok := decodeBody(t, page)["next_cursor"].(string)
+	if !ok || cursor == "" { t.Fatal("expected opaque next cursor") }
+	crossTenant := request(t, h, http.MethodGet, "/v1/recordings?limit=1&cursor="+cursor, "mock:user-b", "")
+	if crossTenant.Code != http.StatusBadRequest { t.Fatalf("cross-subject cursor must be rejected: %d", crossTenant.Code) }
+	secondPage := request(t, h, http.MethodGet, "/v1/recordings?limit=1&cursor="+cursor, "mock:user-a", "")
+	if secondPage.Code != http.StatusOK { t.Fatalf("second page: %d", secondPage.Code) }
+
+	deleted := request(t, h, http.MethodDelete, "/v1/recordings/"+secondID, "mock:user-a", "")
+	if deleted.Code != http.StatusAccepted { t.Fatalf("recording deletion must remain pending: %d", deleted.Code) }
+	deletionID := decodeBody(t, deleted)["deletion_id"].(string)
+	retried := request(t, h, http.MethodDelete, "/v1/recordings/"+secondID, "mock:user-a", "")
+	if retried.Code != http.StatusAccepted || decodeBody(t, retried)["deletion_id"] != deletionID { t.Fatalf("deletion retry must return same operation: %d %s", retried.Code, retried.Body) }
+	polled := request(t, h, http.MethodGet, "/v1/recording-deletions/"+deletionID, "mock:user-a", "")
+	if polled.Code != http.StatusOK { t.Fatalf("deletion status poll: %d", polled.Code) }
+}
+
+func TestInvalidAccountDeletionReceiptIsRejected(t *testing.T) {
+	h := New().Handler()
+	req := httptest.NewRequest(http.MethodGet, "/v1/account/deletions/status", nil)
+	req.Header.Set("X-Deletion-Receipt", "not-a-receipt")
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, req)
+	if response.Code != http.StatusUnauthorized { t.Fatalf("invalid receipt must be rejected: %d", response.Code) }
+}
+
+func TestFullObjectDigestMismatchNeverMakesRecordingAvailable(t *testing.T) {
+	h := New().Handler()
+	created := request(t, h, http.MethodPost, "/v1/recordings", "mock:user-a", `{}`)
+	recordingID := decodeBody(t, created)["recording_id"].(string)
+	// The declared digest is for "xyz", while the uploaded bytes are "abc".
+	uploadBody := `{"expected_size_bytes":3,"expected_sha256":"3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282"}`
+	uploadResponse := request(t, h, http.MethodPost, "/v1/recordings/"+recordingID+"/uploads", "mock:user-a", uploadBody)
+	uploadID := decodeBody(t, uploadResponse)["upload_id"].(string)
+	data := []byte("abc")
+	sum := sha256.Sum256(data)
+	put := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
+	put.Header.Set("Authorization", "Bearer mock:user-a")
+	put.Header.Set("Content-Range", "bytes 0-2/3")
+	put.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	putResponse := httptest.NewRecorder()
+	h.ServeHTTP(putResponse, put)
+	if putResponse.Code != http.StatusOK { t.Fatalf("valid part should be accepted: %d", putResponse.Code) }
+	complete := request(t, h, http.MethodPost, "/v1/uploads/"+uploadID+"/complete", "mock:user-a", `{}`)
+	if complete.Code != http.StatusUnprocessableEntity { t.Fatalf("wrong full-object digest must fail: %d", complete.Code) }
+	recording := request(t, h, http.MethodGet, "/v1/recordings/"+recordingID, "mock:user-a", "")
+	if recording.Code != http.StatusOK || decodeBody(t, recording)["state"] == "available" {
+		t.Fatalf("recording must not become available after integrity failure: %d %s", recording.Code, recording.Body)
+	}
+}
