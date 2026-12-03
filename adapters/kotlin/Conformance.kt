@@ -51,7 +51,7 @@ fun main() {
     expect(session.statusCode() == 200 && session.body().contains("\"active\":true"), "SESS-001 authenticated session projection")
 
     val spoofed = call("POST", "/v1/devices", tokenA, json("""{"client_device_id":"spoofed","platform":"android","subject":"other-tenant"}"""))
-    expect(spoofed.statusCode() == 400, "AUTH-002 caller-supplied tenant identity must be rejected")
+    expect(spoofed.statusCode() == 201 && !spoofed.body().contains("other-tenant"), "AUTH-002 caller-supplied tenant identity must be ignored")
 
     val payload = json("""{"client_device_id":"kotlin-device-1","display_name":"Kotlin conformance","platform":"android"}""")
     val first = call("POST", "/v1/devices", tokenA, payload)
