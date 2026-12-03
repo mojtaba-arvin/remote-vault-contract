@@ -1,0 +1,26 @@
+name: contract checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: true
+      - name: test mock server
+        if: hashFiles('go.mod') != ''
+        run: go test ./...
+      - name: validate json fixtures
+        run: python3 -c "import json,pathlib; [json.loads(p.read_text()) for p in pathlib.Path('fixtures').glob('*.json')]"
+      - name: parse openapi yaml
+        run: ruby -e "require 'yaml'; YAML.load_file('openapi/v1.yaml')"
