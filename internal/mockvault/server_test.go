@@ -290,12 +290,20 @@ func TestPaginationCursorIsSubjectBoundAndRecordingDeletionIsPollable(t *testing
 
 	page := request(t, h, http.MethodGet, "/v1/recordings?limit=1", "mock:user-a", "")
 	if page.Code != http.StatusOK { t.Fatalf("first page: %d", page.Code) }
+	firstItems, ok := decodeBody(t, page)["items"].([]any)
+	if !ok || len(firstItems) != 1 || firstItems[0].(map[string]any)["recording_id"] != decodeBody(t, first)["recording_id"] {
+		t.Fatalf("PAGE-001 first page must contain the first recording exactly once: %#v", decodeBody(t, page))
+	}
 	cursor, ok := decodeBody(t, page)["next_cursor"].(string)
 	if !ok || cursor == "" { t.Fatal("expected opaque next cursor") }
 	crossTenant := request(t, h, http.MethodGet, "/v1/recordings?limit=1&cursor="+cursor, "mock:user-b", "")
 	if crossTenant.Code != http.StatusBadRequest { t.Fatalf("cross-subject cursor must be rejected: %d", crossTenant.Code) }
 	secondPage := request(t, h, http.MethodGet, "/v1/recordings?limit=1&cursor="+cursor, "mock:user-a", "")
 	if secondPage.Code != http.StatusOK { t.Fatalf("second page: %d", secondPage.Code) }
+	secondItems, ok := decodeBody(t, secondPage)["items"].([]any)
+	if !ok || len(secondItems) != 1 || secondItems[0].(map[string]any)["recording_id"] != secondID {
+		t.Fatalf("PAGE-001 second page must contain the second recording without omission or duplication: %#v", decodeBody(t, secondPage))
+	}
 
 	deleted := request(t, h, http.MethodDelete, "/v1/recordings/"+secondID, "mock:user-a", "")
 	if deleted.Code != http.StatusAccepted { t.Fatalf("recording deletion must remain pending: %d", deleted.Code) }
