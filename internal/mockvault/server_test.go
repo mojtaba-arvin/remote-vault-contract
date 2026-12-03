@@ -104,7 +104,7 @@ func TestAccountDeletionReplayAndReceiptConflictAfterRevocation(t *testing.T) {
 	}
 	firstID := decodeBody(t, first)["deletion_id"]
 	replay := request(t, h, http.MethodPost, "/v1/account/deletions", "mock:user-a", `{"confirm":true}`)
-	if replay.Code != http.StatusOK || decodeBody(t, replay)["deletion_id"] != firstID {
+	if replay.Code != http.StatusAccepted || decodeBody(t, replay)["deletion_id"] != firstID {
 		t.Fatalf("ACCDEL-004 exact replay after revocation: %d %s", replay.Code, replay.Body)
 	}
 
