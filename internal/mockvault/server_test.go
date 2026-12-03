@@ -51,7 +51,7 @@ func TestDeviceOwnershipAndIdempotentRegistration(t *testing.T) {
 	body := `{"client_device_id":"phone-a","display_name":"test","platform":"ios"}`
 	first := request(t, h, http.MethodPost, "/v1/devices", "mock:user-a", body)
 	second := request(t, h, http.MethodPost, "/v1/devices", "mock:user-a", body)
-	if first.Code != http.StatusCreated || second.Code != http.StatusCreated {
+	if first.Code != http.StatusCreated || second.Code != http.StatusOK {
 		t.Fatalf("device create/replay: %d / %d", first.Code, second.Code)
 	}
 	a, b := decodeBody(t, first), decodeBody(t, second)
