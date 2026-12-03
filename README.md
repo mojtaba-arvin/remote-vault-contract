@@ -31,3 +31,16 @@ The draft identifier is `remote-vault`; the current document version is `1.0.0-d
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+
+## Local mock server
+
+The in-memory mock server is a development/conformance aid, not a production service. It uses deterministic IDs and timestamps and accepts test credentials in the form `Bearer mock:<subject>`.
+
+```sh
+go run ./cmd/mock-server
+```
+
+The default listen address is `:8090`; override it with `REMOTE_VAULT_MOCK_ADDR`. Health check: `GET /healthz`.
+
+Run the current Go tests with `go test ./...`. The mock intentionally does not prove stable v1 conformance; the language-neutral cases and executable Kotlin/Swift adapters remain under development.
