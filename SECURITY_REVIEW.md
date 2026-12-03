@@ -8,7 +8,7 @@ This review covers the published normative draft, OpenAPI document, deterministi
 
 | ID | Severity | Finding | Required disposition |
 |---|---|---|---|
-| RV-SEC-001 | Critical | The mock server accepts `Bearer mock:<subject>`; this is intentionally forgeable and has no issuer, audience, signature, expiry or revocation proof. | Keep mock listener loopback-only in examples and test-only. Production implementations MUST use verified bearer credentials and MUST NOT reuse this parser. Add a production-auth conformance profile before stable v1. |
+| RV-SEC-001 | Critical | The mock server accepts `Bearer mock:<subject>`; this is intentionally forgeable and has no issuer, audience, signature or expiry proof. The listener is now restricted to loopback by default and rejects non-loopback binds. | Keep the mock test-only and loopback-only. Production implementations MUST use verified bearer credentials and MUST NOT reuse this parser. Add a production-auth conformance profile before stable v1. |
 | RV-SEC-002 | High | The deterministic mock now validates Content-Range, part digest, total size, part boundaries, duplicate-part conflicts and complete-object SHA-256. Production durability, bounded streaming and crash recovery are not proven by this in-memory implementation. | Keep production upload streaming/durability tests as a stable-v1 gate; extend the shared adapters to all UP vectors (#11). |
 | RV-SEC-003 | High | The mock now binds idempotency keys to subject, operation and normalized request and rejects changed-payload reuse. Its ledger is in-memory and cannot prove durable replay after process restart. | Implement durable production idempotency storage and crash/restart replay tests before stable v1. |
 | RV-SEC-004 | High | The mock now validates canonical unpadded base64url 256-bit receipts and stores only a SHA-256 digest. The test receipt is intentionally synthetic. Production still requires a keyed digest, rate limiting, secret rotation and abuse monitoring. | Implement production receipt keying/rate limits and test invalid, replayed and cross-subject receipt use (#11/#12). |
@@ -41,6 +41,8 @@ Primary threats: cross-tenant IDOR, forged/expired/replayed credentials, receipt
 Until every box is checked, publish only draft versions and do not advertise stable v1 conformance.
 
 
-## Mitigation update — PR #10
+## Mitigation update — PR #13 and loopback hardening
+
+PR #13 hardened deterministic mock behavior for upload integrity, idempotency, receipt decoding, subject-bound cursors and request IDs. The loopback listener restriction is implemented separately under #12. Neither change closes production identity, durable storage, cryptographic cursor, keyed receipt digest/rate-limit or crash-recovery requirements.
 
 The in-memory mock has now closed part of RV-SEC-002 through RV-SEC-005 and RV-SEC-007 for deterministic test behavior: strict upload range/digest/full-object verification, subject/operation/request-scoped idempotency, canonical deletion receipt decoding with digest-only lookup, subject-bound cursors, and request IDs on errors. These changes do not close the corresponding production findings because the mock has no durable storage, cryptographic cursor, keyed receipt digest/rate limit, production identity verification or crash-recovery proof. See `conformance/ADAPTER_MATRIX.md`, #11 and #12.
