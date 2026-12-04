@@ -30,7 +30,7 @@ The draft identifier is `remote-vault`; the current document version is `1.0.0-d
 
 ## Integration adapter configuration
 
-The Kotlin and Swift adapters accept `REMOTE_VAULT_BASE_URL`, `REMOTE_VAULT_TOKEN_A` and `REMOTE_VAULT_TOKEN_B`. When the base URL is loopback, the adapters retain their mock-token defaults for local conformance. When targeting any non-loopback host, both bearer tokens are mandatory; the adapters fail closed instead of sending mock credentials to a remote service.
+The Kotlin and Swift adapters accept `REMOTE_VAULT_BASE_URL`, `REMOTE_VAULT_TOKEN_A` and `REMOTE_VAULT_TOKEN_B`. When the base URL is loopback, the adapters retain their mock-token defaults for local conformance. When targeting any non-loopback host, both bearer tokens are mandatory; the adapters fail closed instead of sending mock credentials to a remote service. The full suite is mutating: it creates/revokes devices, uploads recordings and exercises account deletion. It also requires both `REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true` and `REMOTE_VAULT_DISPOSABLE_IDENTITIES=true` before it will target a non-loopback host.
 
 Run these adapters only against a disposable integration deployment with two isolated synthetic test identities. They create devices and recordings and are not safe to run against production user data. Supply bearer tokens through your CI secret manager; never put tokens in source control, fixtures or command history.
 
@@ -81,7 +81,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Local mock server
 
-The in-memory mock server is a development/conformance aid, not a production service. It uses deterministic IDs and timestamps and accepts test credentials in the form `Bearer mock:<subject>`.
+The in-memory mock server is a development/conformance aid, not a production service. It uses deterministic IDs and timestamps and accepts test credentials in the form `Bearer mock:<subject>`; the mock-only device-bound session vector uses `Bearer mock:<subject>:<device_id>`.
 
 ```sh
 go run ./cmd/mock-server
