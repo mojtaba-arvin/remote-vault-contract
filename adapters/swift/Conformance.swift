@@ -20,8 +20,11 @@ func configuredToken(_ name: String, _ fallback: String) -> String {
     return fallback
 }
 
-let tokenA = configuredToken("REMOTE_VAULT_TOKEN_A", "mock:adapter-swift-a")
-let tokenB = configuredToken("REMOTE_VAULT_TOKEN_B", "mock:adapter-swift-b")
+let sessionOnly = ProcessInfo.processInfo.environment["REMOTE_VAULT_SESSION_ONLY"]?.lowercased() == "true"
+let tokenA = sessionOnly ? "" : configuredToken("REMOTE_VAULT_TOKEN_A", "mock:adapter-swift-a")
+let tokenB = sessionOnly ? "" : configuredToken("REMOTE_VAULT_TOKEN_B", "mock:adapter-swift-b")
+let sessionTokenA = sessionOnly ? configuredToken("REMOTE_VAULT_SESSION_TOKEN_A", "mock:session-swift-a") : ""
+let sessionTokenB = sessionOnly ? configuredToken("REMOTE_VAULT_SESSION_TOKEN_B", "mock:session-swift-b") : ""
 let session = URLSession(configuration: .ephemeral)
 
 func request(_ method: String, _ path: String, token: String? = nil, body: String? = nil,
@@ -48,6 +51,41 @@ func expect(_ condition: Bool, _ message: String) throws {
     if !condition { throw AdapterFailure(description: "CONFORMANCE FAILURE: " + message) }
 }
 
+func runSessionOnly() async throws {
+    let (unauthStatus, _) = try await request("GET", "/v1/session")
+    try expect(unauthStatus == 401, "AUTH-001 missing bearer must be rejected")
+
+    let (firstStatus, firstData) = try await request("GET", "/v1/session", token: sessionTokenA)
+    try expect(firstStatus == 200, "SESS-001 first authenticated session projection")
+    let firstID = try field(firstData, "session_id")
+    let firstExpiry = try field(firstData, "expires_at")
+    let fractional = ISO8601DateFormatter()
+    fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    let standard = ISO8601DateFormatter()
+    try expect(fractional.date(from: firstExpiry) != nil || standard.date(from: firstExpiry) != nil,
+               "first expires_at must be RFC3339 date-time")
+    let firstObject = try JSONSerialization.jsonObject(with: firstData) as? [String: Any]
+    try expect(firstObject?["active"] as? Bool == true, "first session must be active")
+
+    let (secondStatus, secondData) = try await request("GET", "/v1/session", token: sessionTokenB)
+    try expect(secondStatus == 200, "SESS-001 second authenticated session projection")
+    let secondID = try field(secondData, "session_id")
+    let secondExpiry = try field(secondData, "expires_at")
+    try expect(fractional.date(from: secondExpiry) != nil || standard.date(from: secondExpiry) != nil,
+               "second expires_at must be RFC3339 date-time")
+    let secondObject = try JSONSerialization.jsonObject(with: secondData) as? [String: Any]
+    try expect(firstID != secondID, "session IDs must be isolated between identities")
+    try expect(secondObject?["active"] as? Bool == true, "second session must be active")
+
+    let (deleteStatus, _) = try await request("DELETE", "/v1/session", token: sessionTokenA)
+    try expect(deleteStatus == 204, "SESS-002 owner can revoke the current session")
+    let (revokedStatus, _) = try await request("GET", "/v1/session", token: sessionTokenA)
+    try expect(revokedStatus == 401, "revoked session must be rejected")
+    let (otherStatus, _) = try await request("GET", "/v1/session", token: sessionTokenB)
+    try expect(otherStatus == 200, "revoking one session must not revoke another identity")
+    print("Swift session-only adapter: AUTH-001, SESS-001/002 passed")
+}
+
 func field(_ data: Data, _ name: String) throws -> String {
     let value = try JSONSerialization.jsonObject(with: data) as? [String: Any]
     guard let result = value?[name] as? String else { throw AdapterFailure(description: "missing " + name) }
@@ -57,6 +95,10 @@ func field(_ data: Data, _ name: String) throws -> String {
 @main
 struct SwiftConformance {
     static func main() async throws {
+        if sessionOnly {
+            try await runSessionOnly()
+            return
+        }
         let compatibilityFixture = try Data(contentsOf: URL(fileURLWithPath: "fixtures/compat-unknown-response-field.json"))
         let compatibilityObject = try JSONSerialization.jsonObject(with: compatibilityFixture) as? [String: Any]
         try expect(compatibilityObject?["session_id"] as? String == "fixture-session-001" &&
@@ -216,8 +258,8 @@ struct SwiftConformance {
         try expect(oversizedStatus == 413 && String(decoding: oversizedData, as: UTF8.self).contains("SIZE_LIMIT"),
                    "SIZE-001 oversized JSON is rejected before buffering")
 
-        let (sessionDeleteStatus, _) = try await request("DELETE", "/v1/session", token: "mock:adapter-session-revoke")
-        let (revokedSessionStatus, _) = try await request("GET", "/v1/session", token: "mock:adapter-session-revoke")
+        let (sessionDeleteStatus, _) = try await request("DELETE", "/v1/session", token: tokenA)
+        let (revokedSessionStatus, _) = try await request("GET", "/v1/session", token: tokenA)
         try expect(sessionDeleteStatus == 204 && revokedSessionStatus == 401, "SESS-002 revoked session must be rejected")
 
         print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
