@@ -35,6 +35,12 @@ private fun field(item: String, name: String): String =
     Regex("\"" + Regex.escape(name) + "\"\\s*:\\s*\"([^\"]+)\"")
         .find(item)?.groupValues?.get(1) ?: error("device item is missing $name")
 
+private fun revoked(item: String): Boolean {
+    val match = Regex("\"revoked\"\\s*:\\s*(true|false)").find(item)
+        ?: error("device item is missing revoked")
+    return match.groupValues[1] == "true"
+}
+
 fun main() {
     val tokenA = required("REMOTE_VAULT_SESSION_TOKEN_A", "mock:device-list-a")
     val tokenB = required("REMOTE_VAULT_SESSION_TOKEN_B", "mock:device-list-b")
@@ -70,6 +76,7 @@ fun main() {
         field(item, "client_device_id")
         field(item, "platform")
         OffsetDateTime.parse(field(item, "created_at"))
+        check(!revoked(item)) { "active device list must not include revoked devices" }
         check(!item.contains("\"subject\"")) { "device projection must not expose subject" }
     }
 
