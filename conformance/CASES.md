@@ -39,6 +39,11 @@ Each test MUST assert status, stable error code, ownership behavior and idempote
 | ACCDEL-003 | Provider erasure is outstanding | State remains `provider_pending`; no false completion |
 | ACCDEL-004 | Repeat same idempotency key and receipt | Same deletion operation is returned |
 | ACCDEL-005 | Use a different receipt for an existing operation | 409 conflict; no second deletion operation |
+| DEL-005 | Local copy is deleted but a required backup snapshot remains | Account deletion reports backup_retention_pending with a non-zero backup count; not completed |
+| DEL-006 | A documented legal hold prevents deletion of a required copy | Account deletion reports retention_exception with a non-zero exception count; not completed |
+| DEL-007 | Backup retention expires or legal hold is released | Durable cleanup is scheduled; completed is reported only after absence is verified |
+| DEL-008 | Provider and backup copies remain simultaneously | Aggregate counts report both categories; summary state follows the documented precedence |
+| DEL-009 | A backup is restored after deletion was accepted | Tombstone/deletion state is reapplied; deleted data is not resurrected |
 
 
 ## Compatibility vector details
