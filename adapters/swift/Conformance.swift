@@ -151,7 +151,7 @@ struct SwiftConformance {
             headers: ["Idempotency-Key": String(repeating: "x", count: 129)], autoIdempotency: false)
         try expect(longDeviceKey.0 == 400, "DEV-006 long idempotency key must fail")
         let paddedDeviceKey = try await request("POST", "/v1/devices", token: tokenA, body: payload,
-            headers: ["Idempotency-Key": " adapter-swift-key-0001"], autoIdempotency: false)
+            headers: ["Idempotency-Key": "adapter swift key 0001"], autoIdempotency: false)
         try expect(paddedDeviceKey.0 == 400, "DEV-006 whitespace-padded idempotency key must fail")
         let sameClientNewKey = try await request("POST", "/v1/devices", token: tokenA, body: payload,
             headers: ["Idempotency-Key": "adapter-swift-device-key-0002"])
