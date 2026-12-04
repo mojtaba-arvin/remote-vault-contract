@@ -188,6 +188,9 @@ struct SwiftConformance {
         let (malformedDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
             headers: ["Content-Range": "bytes 0-2/3", "Content-Digest": "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="])
         try expect(malformedDigestStatus == 400, "UP-011 malformed Content-Digest must fail")
+        let (legacyDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
+            headers: ["Content-Range": "bytes 0-2/3", "Digest": digest])
+        try expect(legacyDigestStatus == 400, "UP-011 legacy Digest header must fail")
         let (badDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
             headers: ["Content-Range": "bytes 0-2/3", "Content-Digest": "sha-256=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:"])
         try expect(badDigestStatus == 422, "UP-005 invalid part digest must fail")
