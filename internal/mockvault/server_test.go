@@ -157,7 +157,7 @@ func TestRecordingUploadRequiresVerifiedPartsBeforeAvailable(t *testing.T) {
 	badRange := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
 	badRange.Header.Set("Authorization", "Bearer mock:user-a")
 	badRange.Header.Set("Content-Range", "bytes 1-3/3")
-	badRange.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	badRange.Header.Set("Content-Digest", "sha-256=:"+base64.StdEncoding.EncodeToString(sum[:])+":")
 	badRangeResponse := httptest.NewRecorder()
 	h.ServeHTTP(badRangeResponse, badRange)
 	if badRangeResponse.Code != http.StatusBadRequest { t.Fatalf("invalid range must fail: %d", badRangeResponse.Code) }
@@ -165,7 +165,7 @@ func TestRecordingUploadRequiresVerifiedPartsBeforeAvailable(t *testing.T) {
 	put := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
 	put.Header.Set("Authorization", "Bearer mock:user-a")
 	put.Header.Set("Content-Range", "bytes 0-9/10")
-	put.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	put.Header.Set("Content-Digest", "sha-256=:"+base64.StdEncoding.EncodeToString(sum[:])+":")
 	partResponse := httptest.NewRecorder()
 	h.ServeHTTP(partResponse, put)
 	if partResponse.Code != http.StatusOK {
@@ -174,7 +174,7 @@ func TestRecordingUploadRequiresVerifiedPartsBeforeAvailable(t *testing.T) {
 	duplicate := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
 	duplicate.Header.Set("Authorization", "Bearer mock:user-a")
 	duplicate.Header.Set("Content-Range", "bytes 0-9/10")
-	duplicate.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	duplicate.Header.Set("Content-Digest", "sha-256=:"+base64.StdEncoding.EncodeToString(sum[:])+":")
 	duplicateResponse := httptest.NewRecorder()
 	h.ServeHTTP(duplicateResponse, duplicate)
 	if duplicateResponse.Code != http.StatusOK {
@@ -205,7 +205,7 @@ func TestUploadCanBeRecoveredAfterLostPartResponse(t *testing.T) {
 	put := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
 	put.Header.Set("Authorization", "Bearer mock:user-a")
 	put.Header.Set("Content-Range", "bytes 0-10/11")
-	put.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	put.Header.Set("Content-Digest", "sha-256=:"+base64.StdEncoding.EncodeToString(sum[:])+":")
 	ignored := httptest.NewRecorder()
 	h.ServeHTTP(ignored, put)
 
@@ -231,14 +231,43 @@ func TestUploadRejectsBadDigestAndCrossTenantAccess(t *testing.T) {
 	if cross.Code != http.StatusNotFound {
 		t.Fatalf("cross-subject upload must be hidden: %d", cross.Code)
 	}
+	missing := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewBufferString("abc"))
+	missing.Header.Set("Authorization", "Bearer mock:user-a")
+	missing.Header.Set("Content-Range", "bytes 0-2/3")
+	missingResponse := httptest.NewRecorder()
+	h.ServeHTTP(missingResponse, missing)
+	if missingResponse.Code != http.StatusBadRequest {
+		t.Fatalf("missing Content-Digest must be invalid request: %d", missingResponse.Code)
+	}
+
+	malformed := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewBufferString("abc"))
+	malformed.Header.Set("Authorization", "Bearer mock:user-a")
+	malformed.Header.Set("Content-Range", "bytes 0-2/3")
+	malformed.Header.Set("Content-Digest", "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+	malformedResponse := httptest.NewRecorder()
+	h.ServeHTTP(malformedResponse, malformed)
+	if malformedResponse.Code != http.StatusBadRequest {
+		t.Fatalf("malformed Content-Digest must be invalid request: %d", malformedResponse.Code)
+	}
+
+	legacy := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewBufferString("abc"))
+	legacy.Header.Set("Authorization", "Bearer mock:user-a")
+	legacy.Header.Set("Content-Range", "bytes 0-2/3")
+	legacy.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	legacyResponse := httptest.NewRecorder()
+	h.ServeHTTP(legacyResponse, legacy)
+	if legacyResponse.Code != http.StatusBadRequest {
+		t.Fatalf("legacy Digest header must not be accepted: %d", legacyResponse.Code)
+	}
+
 	bad := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewBufferString("abc"))
 	bad.Header.Set("Authorization", "Bearer mock:user-a")
 	bad.Header.Set("Content-Range", "bytes 0-2/3")
-	bad.Header.Set("Digest", "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+	bad.Header.Set("Content-Digest", "sha-256=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:")
 	response := httptest.NewRecorder()
 	h.ServeHTTP(response, bad)
 	if response.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("bad digest must fail integrity validation: %d", response.Code)
+		t.Fatalf("validly encoded wrong digest must fail integrity validation: %d", response.Code)
 	}
 }
 
@@ -337,7 +366,7 @@ func TestFullObjectDigestMismatchNeverMakesRecordingAvailable(t *testing.T) {
 	put := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(data))
 	put.Header.Set("Authorization", "Bearer mock:user-a")
 	put.Header.Set("Content-Range", "bytes 0-2/3")
-	put.Header.Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum[:]))
+	put.Header.Set("Content-Digest", "sha-256=:"+base64.StdEncoding.EncodeToString(sum[:])+":")
 	putResponse := httptest.NewRecorder()
 	h.ServeHTTP(putResponse, put)
 	if putResponse.Code != http.StatusOK { t.Fatalf("valid part should be accepted: %d", putResponse.Code) }

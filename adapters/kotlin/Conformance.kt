@@ -26,7 +26,7 @@ private const val idem = "adapter-kotlin-key-0001"
 
 private fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
-private fun digestHeader(bytes: ByteArray): String = "sha-256=" + Base64.getEncoder().encodeToString(sha256(bytes))
+private fun digestHeader(bytes: ByteArray): String = "sha-256=:" + Base64.getEncoder().encodeToString(sha256(bytes)) + ":"
 private fun call(method: String, path: String, token: String? = null, body: ByteArray? = null, headers: Map<String, String> = emptyMap()): HttpResponse<String> {
     val builder = HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(5))
         .header("Accept", "application/json")
@@ -142,11 +142,19 @@ fun main() {
     val incomplete = call("POST", "/v1/uploads/$uploadID/complete", tokenA, json("{}"))
     expect(incomplete.statusCode() == 409, "UP-006 incomplete upload must not finalize")
 
-    val badRange = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, mapOf("Content-Range" to "bytes 1-3/3", "Digest" to digestHeader(data)))
+    val badRange = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, mapOf("Content-Range" to "bytes 1-3/3", "Content-Digest" to digestHeader(data)))
     expect(badRange.statusCode() == 400, "UP-004 invalid content range must fail")
-    val badDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, mapOf("Content-Range" to "bytes 0-2/3", "Digest" to "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="))
+    val missingDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, mapOf("Content-Range" to "bytes 0-2/3"))
+    expect(missingDigest.statusCode() == 400, "UP-010 missing Content-Digest must fail")
+    val malformedDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data,
+        mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="))
+    expect(malformedDigest.statusCode() == 400, "UP-011 malformed Content-Digest must fail")
+    val legacyDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data,
+        mapOf("Content-Range" to "bytes 0-2/3", "Digest" to digestHeader(data)))
+    expect(legacyDigest.statusCode() == 400, "UP-011 legacy Digest header must fail")
+    val badDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to "sha-256=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:"))
     expect(badDigest.statusCode() == 422, "UP-005 invalid part digest must fail")
-    val range = mapOf("Content-Range" to "bytes 0-2/3", "Digest" to digestHeader(data))
+    val range = mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to digestHeader(data))
     val part = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, range)
     expect(part.statusCode() == 200, "UP-001 valid part receipt")
     // Deliberately ignore the PUT result as if the response were lost after the write.
@@ -155,7 +163,7 @@ fun main() {
     expect(call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, range).statusCode() == 200, "UP-002 identical part replay")
     val different = "abd".toByteArray(Charsets.UTF_8)
     val conflict = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, different,
-        mapOf("Content-Range" to "bytes 0-2/3", "Digest" to digestHeader(different)))
+        mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to digestHeader(different)))
     expect(conflict.statusCode() == 409, "UP-003 conflicting bytes for a received part")
     val complete = call("POST", "/v1/uploads/$uploadID/complete", tokenA, json("{}"))
     expect(complete.statusCode() == 200 && complete.body().contains("\"state\":\"available\""), "UP-007 independently verified full-object digest")
@@ -200,5 +208,5 @@ fun main() {
     val sessionDelete = call("DELETE", "/v1/session", tokenA)
     expect(sessionDelete.statusCode() == 204 && call("GET", "/v1/session", tokenA).statusCode() == 401, "SESS-002 revoked session must be rejected")
 
-    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/010/011, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
 }
