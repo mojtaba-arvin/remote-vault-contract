@@ -37,6 +37,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y kotlin
       - name: compile adapter
         run: kotlinc adapters/kotlin/Conformance.kt -include-runtime -d /tmp/remote-vault-kotlin.jar
+      - name: compile isolated device-list adapter
+        run: kotlinc adapters/kotlin/DeviceListOnly.kt -include-runtime -d /tmp/remote-vault-kotlin-device-list.jar
       - name: start mock server
         run: |
           go run ./cmd/mock-server > /tmp/remote-vault-mock.log 2>&1 &
@@ -51,6 +53,13 @@ jobs:
           REMOTE_VAULT_SESSION_TOKEN_A: "mock:session-kotlin-a"
           REMOTE_VAULT_SESSION_TOKEN_B: "mock:session-kotlin-b"
         run: java -jar /tmp/remote-vault-kotlin.jar
+      - name: execute Kotlin device-list-only vectors
+        env:
+          REMOTE_VAULT_SESSION_TOKEN_A: "mock:device-list-a"
+          REMOTE_VAULT_SESSION_TOKEN_B: "mock:device-list-b"
+          REMOTE_VAULT_DEVICE_LIST_CLIENT_DEVICE_ID_A: "device-list-a-active"
+          REMOTE_VAULT_DEVICE_LIST_CLIENT_DEVICE_ID_B: "device-list-b-active"
+        run: java -jar /tmp/remote-vault-kotlin-device-list.jar
       - name: execute Kotlin conformance cases
         run: java -jar /tmp/remote-vault-kotlin.jar
 
@@ -65,6 +74,8 @@ jobs:
           go-version: '1.23'
       - name: compile adapter
         run: swiftc -parse-as-library adapters/swift/Conformance.swift -o /tmp/remote-vault-swift
+      - name: compile isolated device-list adapter
+        run: swiftc -parse-as-library adapters/swift/DeviceListOnly.swift -o /tmp/remote-vault-swift-device-list
       - name: start mock server
         run: |
           go run ./cmd/mock-server > /tmp/remote-vault-mock.log 2>&1 &
@@ -79,5 +90,12 @@ jobs:
           REMOTE_VAULT_SESSION_TOKEN_A: "mock:session-swift-a"
           REMOTE_VAULT_SESSION_TOKEN_B: "mock:session-swift-b"
         run: /tmp/remote-vault-swift
+      - name: execute Swift device-list-only vectors
+        env:
+          REMOTE_VAULT_SESSION_TOKEN_A: "mock:device-list-a"
+          REMOTE_VAULT_SESSION_TOKEN_B: "mock:device-list-b"
+          REMOTE_VAULT_DEVICE_LIST_CLIENT_DEVICE_ID_A: "device-list-a-active"
+          REMOTE_VAULT_DEVICE_LIST_CLIENT_DEVICE_ID_B: "device-list-b-active"
+        run: /tmp/remote-vault-swift-device-list
       - name: execute Swift conformance cases
         run: /tmp/remote-vault-swift

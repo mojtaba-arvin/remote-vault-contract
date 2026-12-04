@@ -3,10 +3,10 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
-	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
@@ -17,22 +17,38 @@ import (
 
 func main() {
 	address := os.Getenv("REMOTE_VAULT_MOCK_ADDR")
-	if address == "" { address = "127.0.0.1:8090" }
+	if address == "" {
+		address = "127.0.0.1:8090"
+	}
 	if err := validateLoopbackAddress(address); err != nil {
 		log.Fatal(err)
 	}
-	server := &http.Server{Addr: address, Handler: mockvault.New().Handler(), ReadHeaderTimeout: 5*time.Second, IdleTimeout: 30*time.Second}
+	mock := mockvault.New()
+	mock.SeedDeviceListFixtures()
+	server := &http.Server{
+		Addr:              address,
+		Handler:           mock.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       30 * time.Second,
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	done := make(chan error,1)
-	go func(){ done <- server.ListenAndServe() }()
+	done := make(chan error, 1)
+	go func() { done <- server.ListenAndServe() }()
 	select {
-	case err:=<-done:
-		if err!=nil && !errors.Is(err,http.ErrServerClosed) { log.Fatal(err) }
+	case err := <-done:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal(err)
+		}
 	case <-ctx.Done():
-		shutdown,cancel:=context.WithTimeout(context.Background(),5*time.Second); defer cancel()
-		if err:=server.Shutdown(shutdown); err!=nil { log.Fatal(err) }
-		if err:=<-done; err!=nil && !errors.Is(err,http.ErrServerClosed) { log.Fatal(err) }
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdown); err != nil {
+			log.Fatal(err)
+		}
+		if err := <-done; err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal(err)
+		}
 	}
 }
 
