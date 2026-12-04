@@ -178,14 +178,20 @@ struct SwiftConformance {
         try expect(incompleteStatus == 409, "UP-006 incomplete upload must not finalize")
 
         let abc = Data("abc".utf8)
-        let digest = "sha-256=ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
+        let digest = "sha-256=:ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=:"
         let (badRangeStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
-            headers: ["Content-Range": "bytes 1-3/3", "Digest": digest])
+            headers: ["Content-Range": "bytes 1-3/3", "Content-Digest": digest])
         try expect(badRangeStatus == 400, "UP-004 invalid content range must fail")
+        let (missingDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
+            headers: ["Content-Range": "bytes 0-2/3"])
+        try expect(missingDigestStatus == 400, "UP-010 missing Content-Digest must fail")
+        let (malformedDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
+            headers: ["Content-Range": "bytes 0-2/3", "Content-Digest": "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="])
+        try expect(malformedDigestStatus == 400, "UP-011 malformed Content-Digest must fail")
         let (badDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
-            headers: ["Content-Range": "bytes 0-2/3", "Digest": "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="])
+            headers: ["Content-Range": "bytes 0-2/3", "Content-Digest": "sha-256=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:"])
         try expect(badDigestStatus == 422, "UP-005 invalid part digest must fail")
-        let rangeHeaders = ["Content-Range": "bytes 0-2/3", "Digest": digest]
+        let rangeHeaders = ["Content-Range": "bytes 0-2/3", "Content-Digest": digest]
         let (partStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
                                                 token: tokenA, raw: abc, headers: rangeHeaders)
         try expect(partStatus == 200, "UP-001 valid part receipt")
@@ -199,7 +205,7 @@ struct SwiftConformance {
         let (conflictStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
                                                     token: tokenA, raw: Data("abd".utf8),
                                                     headers: ["Content-Range": "bytes 0-2/3",
-                                                              "Digest": "sha-256=pS0VnyYrLG3bckphhAvvw26zDIiHekAwtly+himESck="])
+                                                              "Content-Digest": "sha-256=:pS0VnyYrLG3bckphhAvvw26zDIiHekAwtly+himESck=:"])
         try expect(conflictStatus == 409, "UP-003 conflicting bytes for a received part")
         let (completeStatus, completeData) = try await request("POST", "/v1/uploads/" + uploadID + "/complete",
                                                                 token: tokenA, body: "{}")
@@ -262,6 +268,6 @@ struct SwiftConformance {
         let (revokedSessionStatus, _) = try await request("GET", "/v1/session", token: tokenA)
         try expect(sessionDeleteStatus == 204 && revokedSessionStatus == 401, "SESS-002 revoked session must be rejected")
 
-        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/010/011, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
     }
 }
