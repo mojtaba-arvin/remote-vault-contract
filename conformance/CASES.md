@@ -15,7 +15,9 @@ A conforming implementation MUST pass these cases for every supported language a
 | UP-002 | Repeat identical part PUT | Idempotent success; no duplicate object |
 | UP-003 | Repeat part number with different bytes | 409 `PART_CONFLICT` |
 | UP-004 | Wrong Content-Range or total size | 400 `INVALID_REQUEST` |
-| UP-005 | Wrong part Digest | 422 `INTEGRITY_MISMATCH`; part not accepted |
+| UP-005 | Validly encoded `Content-Digest` with the wrong SHA-256 value | 422 `INTEGRITY_MISMATCH`; part not accepted |
+| UP-010 | Missing `Content-Digest` | 400 `INVALID_REQUEST`; part not accepted |
+| UP-011 | Malformed `Content-Digest` or legacy `Digest` header only | 400 `INVALID_REQUEST`; part not accepted |
 | UP-006 | Omit a part then finalize | Finalization remains incomplete; recording not available |
 | UP-007 | Full-object digest differs from declared digest | 422 `INTEGRITY_MISMATCH`; recording not available |
 | UP-008 | Timeout after durable part write | GET upload reports the part; client does not need to guess |
