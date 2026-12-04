@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Remote Vault Contract
-  version: 1.0.0-draft.2
+  version: 1.0.0-draft.3
   description: Draft-only independent user recording and resumable upload contract. Not stable or published.
 servers:
   - url: https://vault.example.invalid
