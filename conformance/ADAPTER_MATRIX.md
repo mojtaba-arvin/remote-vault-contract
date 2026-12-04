@@ -1,6 +1,6 @@
 # Executable adapter coverage matrix
 
-This matrix records only case IDs exercised by the current Go mock tests and Kotlin/Swift HTTP adapters. A `yes` means the case is executed and asserted in that language. This is not a stable-v1 conformance claim.
+This matrix records only case IDs exercised by the current Go mock tests and Kotlin/Swift HTTP adapters. A `yes` means the case is executed and asserted in that language. This is not a stable-v1 or production-conformance claim.
 
 | Case IDs | Go mock-server tests | Kotlin adapter | Swift adapter |
 |---|---:|---:|---:|
@@ -12,7 +12,7 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 | UP-009 | no | no | no |
 | PAGE-001..002 | yes | yes | yes |
 | DEL-001..002 | yes | yes | yes |
-| DEL-003..004 | no | no | no |
+| DEL-003..009 | no | no | no |
 | COMP-001..002 | yes | yes | yes |
 | SIZE-001 | yes | yes | yes |
 | ACCDEL-001..005 | yes | yes | yes |
@@ -21,10 +21,13 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 
 The following cases are not represented as passing because the current in-memory mock cannot establish their required semantics:
 
-- **UP-009:** expiry and durable cleanup scheduling need an injectable clock and a cleanup lifecycle; the current mock uses a fixed clock and has no cleanup worker.
-- **DEL-003:** crash/retry safety after object deletion requires a durable storage adapter and a restartable cleanup worker.
-- **DEL-004:** provider retention exceptions require a real provider adapter and evidence-backed retention state.
+- **UP-009:** expiry and durable cleanup scheduling need an injectable clock and a cleanup lifecycle; the current mock uses a fixed clock and has no cleanup worker. Production expiry, persistence and recovery acceptance belong to #19.
+- **DEL-003:** crash/retry safety after object deletion requires a durable storage adapter and a restartable cleanup worker; tracked by #19.
+- **DEL-004:** provider retention exceptions require a real provider adapter and evidence-backed retention state; tracked by #21.
+- **DEL-005..009:** backup retention, legal holds, concurrent external-copy state and restore-time tombstone replay require production backup/provider adapters and operational evidence; tracked by #21.
 
-UP-009 and DEL-003/004 remain production/runtime release gates tracked by #12. COMP-001/002 are implemented in the draft compatibility harness. Production behavior still requires the production implementation and security gates in #12. None of the mock results may be reported as production acceptance. The Go server is an in-memory deterministic fixture; it cannot prove durable object storage, production authentication, worker crash recovery, backup expiry or provider-side erasure. Kotlin and Swift adapters use the same local mock service and synthetic values.
+The production security profiles and evidence gates are split across #18 (identity/tenant authorization), #19 (durability/recovery), #20 (receipt/cursor cryptography and abuse controls) and #21 (provider erasure, retention and incident operations), under umbrella #12. COMP-001/002 are implemented in the draft compatibility harness and tracked by #15. None of these mock results may be reported as production acceptance.
+
+The Go server is an in-memory deterministic fixture; it cannot prove durable object storage, production authentication, worker crash recovery, backup expiry or provider-side erasure. Kotlin and Swift adapters use the same local mock service and synthetic values.
 
 The mock-specific UP-008 test simulates a client losing the PUT response after the server accepted the part, then verifies that GET upload state exposes the received part. It does not claim process-crash durability.
