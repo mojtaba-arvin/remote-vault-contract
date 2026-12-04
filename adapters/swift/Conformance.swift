@@ -8,6 +8,20 @@ struct AdapterFailure: Error, CustomStringConvertible {
 }
 
 let base = ProcessInfo.processInfo.environment["REMOTE_VAULT_BASE_URL"] ?? "http://127.0.0.1:8090"
+
+func configuredToken(_ name: String, _ fallback: String) -> String {
+    if let value = ProcessInfo.processInfo.environment[name], !value.isEmpty {
+        return value
+    }
+    let host = URL(string: base)?.host?.lowercased()
+    guard ["127.0.0.1", "localhost", "::1"].contains(host ?? "") else {
+        fatalError(name + " is required when REMOTE_VAULT_BASE_URL is not loopback")
+    }
+    return fallback
+}
+
+let tokenA = configuredToken("REMOTE_VAULT_TOKEN_A", "mock:adapter-swift-a")
+let tokenB = configuredToken("REMOTE_VAULT_TOKEN_B", "mock:adapter-swift-b")
 let session = URLSession(configuration: .ephemeral)
 
 func request(_ method: String, _ path: String, token: String? = nil, body: String? = nil,
@@ -48,7 +62,7 @@ struct SwiftConformance {
         try expect(compatibilityObject?["session_id"] as? String == "fixture-session-001" &&
                    compatibilityObject?["active"] as? Bool == true,
                    "COMP-001 known response properties remain usable when unknown optional fields are present")
-        let unsupportedVersion = try await request("GET", "/v2/session", token: "mock:adapter-swift-a")
+        let unsupportedVersion = try await request("GET", "/v2/session", token: tokenA)
         let unsupportedObject = try JSONSerialization.jsonObject(with: unsupportedVersion.1) as? [String: Any]
         let unsupportedError = unsupportedObject?["error"] as? [String: Any]
         try expect(unsupportedVersion.0 == 400 &&
@@ -62,131 +76,131 @@ struct SwiftConformance {
         let (unauthStatus, _) = try await request("GET", "/v1/session")
         try expect(unauthStatus == 401, "AUTH-001 missing bearer must be rejected")
 
-        let (sessionStatus, sessionData) = try await request("GET", "/v1/session", token: "mock:adapter-swift-a")
+        let (sessionStatus, sessionData) = try await request("GET", "/v1/session", token: tokenA)
         let sessionBody = String(decoding: sessionData, as: UTF8.self)
         try expect(sessionStatus == 200 && sessionBody.contains("\"active\":true"), "SESS-001 authenticated session projection")
 
-        let spoofed = try await request("POST", "/v1/devices", token: "mock:adapter-swift-a", body: #"{"client_device_id":"spoofed","platform":"ios","subject":"other-tenant"}"#,
+        let spoofed = try await request("POST", "/v1/devices", token: tokenA, body: #"{"client_device_id":"spoofed","platform":"ios","subject":"other-tenant"}"#,
             headers: ["Idempotency-Key": "adapter-swift-spoof-key-0001"])
         try expect(spoofed.0 == 201 && !String(decoding: spoofed.1, as: UTF8.self).contains("other-tenant"), "AUTH-002 caller-supplied tenant identity must be ignored")
 
         let payload = #"{"client_device_id":"swift-device-1","display_name":"Swift conformance","platform":"ios"}"#
-        let (firstStatus, firstData) = try await request("POST", "/v1/devices", token: "mock:adapter-swift-a", body: payload)
-        let (replayStatus, replayData) = try await request("POST", "/v1/devices", token: "mock:adapter-swift-a", body: payload)
+        let (firstStatus, firstData) = try await request("POST", "/v1/devices", token: tokenA, body: payload)
+        let (replayStatus, replayData) = try await request("POST", "/v1/devices", token: tokenA, body: payload)
         try expect(firstStatus == 201 && replayStatus == 200, "DEV-001 idempotent device registration")
         let deviceID = try field(firstData, "device_id")
         let replayDeviceID = try field(replayData, "device_id")
         try expect(deviceID == replayDeviceID, "device replay must return the same opaque ID")
-        let (crossDeviceStatus, _) = try await request("DELETE", "/v1/devices/" + deviceID, token: "mock:adapter-swift-b")
+        let (crossDeviceStatus, _) = try await request("DELETE", "/v1/devices/" + deviceID, token: tokenB)
         try expect(crossDeviceStatus == 404, "AUTH-003 cross-subject device must be hidden")
-        let (ownerRevokeStatus, _) = try await request("DELETE", "/v1/devices/" + deviceID, token: "mock:adapter-swift-a")
+        let (ownerRevokeStatus, _) = try await request("DELETE", "/v1/devices/" + deviceID, token: tokenA)
         try expect(ownerRevokeStatus == 204, "DEV-002 owner can revoke device")
 
-        let (recordingStatus, recordingData) = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a", body: "{}")
+        let (recordingStatus, recordingData) = try await request("POST", "/v1/recordings", token: tokenA, body: "{}")
         try expect(recordingStatus == 201, "recording metadata create")
         let recordingID = try field(recordingData, "recording_id")
-        let recordingReplay = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a", body: "{}")
+        let recordingReplay = try await request("POST", "/v1/recordings", token: tokenA, body: "{}")
         let replayedRecordingID = try field(recordingReplay.1, "recording_id")
         try expect(recordingReplay.0 == 200 && replayedRecordingID == recordingID,
                    "IDEM-001 identical create replay returns same resource")
-        let changedReplay = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a", body: #"{"duration_ms":2000}"#)
+        let changedReplay = try await request("POST", "/v1/recordings", token: tokenA, body: #"{"duration_ms":2000}"#)
         try expect(changedReplay.0 == 409, "IDEM-002 changed payload with reused key must conflict")
-        let secondRecording = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a", body: #"{"duration_ms":2000}"#,
+        let secondRecording = try await request("POST", "/v1/recordings", token: tokenA, body: #"{"duration_ms":2000}"#,
             headers: ["Idempotency-Key": "adapter-swift-page-key-0002"])
         try expect(secondRecording.0 == 201, "second recording for pagination")
         let secondRecordingID = try field(secondRecording.1, "recording_id")
-        let (pageStatus, pageData) = try await request("GET", "/v1/recordings?limit=1", token: "mock:adapter-swift-a")
+        let (pageStatus, pageData) = try await request("GET", "/v1/recordings?limit=1", token: tokenA)
         try expect(pageStatus == 200, "PAGE-001 first page")
         let cursor = try field(pageData, "next_cursor")
-        let (crossCursorStatus, _) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: "mock:adapter-swift-b")
+        let (crossCursorStatus, _) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: tokenB)
         try expect(crossCursorStatus == 400, "PAGE-002 cursor must be subject-bound")
-        let (pageTwoStatus, pageTwoData) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: "mock:adapter-swift-a")
+        let (pageTwoStatus, pageTwoData) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: tokenA)
         try expect(pageTwoStatus == 200 && !String(decoding: pageTwoData, as: UTF8.self).contains(recordingID), "PAGE-001 pages must not repeat prior resources")
-        let (recordingDeleteStatus, recordingDeleteData) = try await request("DELETE", "/v1/recordings/" + secondRecordingID, token: "mock:adapter-swift-a")
+        let (recordingDeleteStatus, recordingDeleteData) = try await request("DELETE", "/v1/recordings/" + secondRecordingID, token: tokenA)
         try expect(recordingDeleteStatus == 202, "DEL-001 deletion must remain pending")
         let deletionID = try field(recordingDeleteData, "deletion_id")
-        let (deletionRetryStatus, deletionRetryData) = try await request("DELETE", "/v1/recordings/" + secondRecordingID, token: "mock:adapter-swift-a")
+        let (deletionRetryStatus, deletionRetryData) = try await request("DELETE", "/v1/recordings/" + secondRecordingID, token: tokenA)
         let retryDeletionID = try field(deletionRetryData, "deletion_id")
         try expect(deletionRetryStatus == 202 && retryDeletionID == deletionID, "DEL-002 deletion retry returns same operation")
-        let (deletionStatusPoll, _) = try await request("GET", "/v1/recording-deletions/" + deletionID, token: "mock:adapter-swift-a")
+        let (deletionStatusPoll, _) = try await request("GET", "/v1/recording-deletions/" + deletionID, token: tokenA)
         try expect(deletionStatusPoll == 200, "DEL-002 deletion status can be polled")
         let expectedSHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         let uploadBody = "{\"expected_size_bytes\":3,\"expected_sha256\":\"" + expectedSHA + "\"}"
         let (uploadStatus, uploadData) = try await request("POST", "/v1/recordings/" + recordingID + "/uploads",
-                                                            token: "mock:adapter-swift-a", body: uploadBody)
+                                                            token: tokenA, body: uploadBody)
         try expect(uploadStatus == 201, "upload session create")
         let uploadID = try field(uploadData, "upload_id")
 
         let (incompleteStatus, _) = try await request("POST", "/v1/uploads/" + uploadID + "/complete",
-                                                       token: "mock:adapter-swift-a", body: "{}")
+                                                       token: tokenA, body: "{}")
         try expect(incompleteStatus == 409, "UP-006 incomplete upload must not finalize")
 
         let abc = Data("abc".utf8)
         let digest = "sha-256=ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
-        let (badRangeStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: "mock:adapter-swift-a", raw: abc,
+        let (badRangeStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
             headers: ["Content-Range": "bytes 1-3/3", "Digest": digest])
         try expect(badRangeStatus == 400, "UP-004 invalid content range must fail")
-        let (badDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: "mock:adapter-swift-a", raw: abc,
+        let (badDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
             headers: ["Content-Range": "bytes 0-2/3", "Digest": "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="])
         try expect(badDigestStatus == 422, "UP-005 invalid part digest must fail")
         let rangeHeaders = ["Content-Range": "bytes 0-2/3", "Digest": digest]
         let (partStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
-                                                token: "mock:adapter-swift-a", raw: abc, headers: rangeHeaders)
+                                                token: tokenA, raw: abc, headers: rangeHeaders)
         try expect(partStatus == 200, "UP-001 valid part receipt")
         // Deliberately ignore the PUT result as if the response were lost after the write.
-        let (recoveredStatus, recoveredData) = try await request("GET", "/v1/uploads/" + uploadID, token: "mock:adapter-swift-a")
+        let (recoveredStatus, recoveredData) = try await request("GET", "/v1/uploads/" + uploadID, token: tokenA)
         try expect(recoveredStatus == 200 && String(decoding: recoveredData, as: UTF8.self).contains("\"part_number\":1"),
                    "UP-008 GET recovers a part after a lost PUT response")
         let (duplicateStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
-                                                     token: "mock:adapter-swift-a", raw: abc, headers: rangeHeaders)
+                                                     token: tokenA, raw: abc, headers: rangeHeaders)
         try expect(duplicateStatus == 200, "UP-002 identical part replay")
         let (conflictStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
-                                                    token: "mock:adapter-swift-a", raw: Data("abd".utf8),
+                                                    token: tokenA, raw: Data("abd".utf8),
                                                     headers: ["Content-Range": "bytes 0-2/3",
                                                               "Digest": "sha-256=pS0VnyYrLG3bckphhAvvw26zDIiHekAwtly+himESck="])
         try expect(conflictStatus == 409, "UP-003 conflicting bytes for a received part")
         let (completeStatus, completeData) = try await request("POST", "/v1/uploads/" + uploadID + "/complete",
-                                                                token: "mock:adapter-swift-a", body: "{}")
+                                                                token: tokenA, body: "{}")
         let completeBody = String(decoding: completeData, as: UTF8.self)
         try expect(completeStatus == 200 && completeBody.contains("\"state\":\"available\""), "UP-007 independently verified full-object digest")
 
-        let (mismatchRecordingStatus, mismatchRecordingData) = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a", body: "{}",
+        let (mismatchRecordingStatus, mismatchRecordingData) = try await request("POST", "/v1/recordings", token: tokenA, body: "{}",
             headers: ["Idempotency-Key": "adapter-swift-mismatch-recording-0001"])
         try expect(mismatchRecordingStatus == 201, "mismatch recording create")
         let mismatchRecordingID = try field(mismatchRecordingData, "recording_id")
         let mismatchUploadBody = #"{"expected_size_bytes":3,"expected_sha256":"3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282"}"#
         let (mismatchUploadStatus, mismatchUploadData) = try await request("POST", "/v1/recordings/" + mismatchRecordingID + "/uploads",
-            token: "mock:adapter-swift-a", body: mismatchUploadBody,
+            token: tokenA, body: mismatchUploadBody,
             headers: ["Idempotency-Key": "adapter-swift-mismatch-upload-0001"])
         try expect(mismatchUploadStatus == 201, "mismatch upload create")
         let mismatchUploadID = try field(mismatchUploadData, "upload_id")
         let (mismatchPartStatus, _) = try await request("PUT", "/v1/uploads/" + mismatchUploadID + "/parts/1",
-            token: "mock:adapter-swift-a", raw: abc, headers: rangeHeaders)
+            token: tokenA, raw: abc, headers: rangeHeaders)
         try expect(mismatchPartStatus == 200, "valid part with mismatched whole-object declaration")
         let (mismatchCompleteStatus, mismatchCompleteData) = try await request("POST", "/v1/uploads/" + mismatchUploadID + "/complete",
-            token: "mock:adapter-swift-a", body: "{}", headers: ["Idempotency-Key": "adapter-swift-mismatch-complete-0001"])
+            token: tokenA, body: "{}", headers: ["Idempotency-Key": "adapter-swift-mismatch-complete-0001"])
         try expect(mismatchCompleteStatus == 422, "UP-007 mismatched full-object digest must fail: " + String(decoding: mismatchCompleteData, as: UTF8.self))
-        let (mismatchGetStatus, mismatchGetData) = try await request("GET", "/v1/recordings/" + mismatchRecordingID, token: "mock:adapter-swift-a")
+        let (mismatchGetStatus, mismatchGetData) = try await request("GET", "/v1/recordings/" + mismatchRecordingID, token: tokenA)
         try expect(mismatchGetStatus == 200 && String(decoding: mismatchGetData, as: UTF8.self).contains("uploading"),
                    "failed integrity check must not publish recording")
 
-        let (crossRecordingStatus, _) = try await request("GET", "/v1/recordings/" + recordingID, token: "mock:adapter-swift-b")
+        let (crossRecordingStatus, _) = try await request("GET", "/v1/recordings/" + recordingID, token: tokenB)
         try expect(crossRecordingStatus == 404, "recording ownership isolation")
 
         let receipt = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-        let (deletionStatus, deletionData) = try await request("POST", "/v1/account/deletions", token: "mock:adapter-swift-b",
+        let (deletionStatus, deletionData) = try await request("POST", "/v1/account/deletions", token: tokenB,
             body: #"{"confirm":true}"#,
             headers: ["Idempotency-Key": "adapter-swift-account-delete-0001", "X-Deletion-Receipt": receipt])
         let deletionBody = String(decoding: deletionData, as: UTF8.self)
         try expect(deletionStatus == 202 && deletionBody.contains("\"provider_pending\""), "ACCDEL-001 deletion remains provider_pending")
         let accountDeletionID = try field(deletionData, "deletion_id")
-        let (accountReplayStatus, accountReplayData) = try await request("POST", "/v1/account/deletions", token: "mock:adapter-swift-b",
+        let (accountReplayStatus, accountReplayData) = try await request("POST", "/v1/account/deletions", token: tokenB,
             body: #"{"confirm":true}"#,
             headers: ["Idempotency-Key": "adapter-swift-account-delete-0001", "X-Deletion-Receipt": receipt])
         let replayedAccountDeletionID = try field(accountReplayData, "deletion_id")
         try expect(accountReplayStatus == 202 && replayedAccountDeletionID == accountDeletionID,
                    "ACCDEL-004 same receipt and key replay after revocation")
-        let (accountConflictReceiptStatus, _) = try await request("POST", "/v1/account/deletions", token: "mock:adapter-swift-b",
+        let (accountConflictReceiptStatus, _) = try await request("POST", "/v1/account/deletions", token: tokenB,
             body: #"{"confirm":true}"#,
             headers: ["Idempotency-Key": "adapter-swift-account-delete-0002",
                       "X-Deletion-Receipt": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"])
@@ -197,7 +211,7 @@ struct SwiftConformance {
         try expect(invalidReceiptStatus == 401, "ACCDEL-003 invalid receipt must be rejected")
 
         let oversizedBody = #"{"client_reference":""# + String(repeating: "x", count: 70_000) + #""}"#
-        let (oversizedStatus, oversizedData) = try await request("POST", "/v1/recordings", token: "mock:adapter-swift-a",
+        let (oversizedStatus, oversizedData) = try await request("POST", "/v1/recordings", token: tokenA,
             body: oversizedBody, headers: ["Idempotency-Key": "adapter-swift-size-limit-0001"])
         try expect(oversizedStatus == 413 && String(decoding: oversizedData, as: UTF8.self).contains("SIZE_LIMIT"),
                    "SIZE-001 oversized JSON is rejected before buffering")

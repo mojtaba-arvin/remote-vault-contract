@@ -28,6 +28,26 @@ The Go deterministic mock server and Kotlin/Swift HTTP adapters run in CI agains
 
 The draft identifier is `remote-vault`; the current document version is `1.0.0-draft.1`. Breaking changes may occur before the first stable release. Stable releases will use immutable Git tags and a documented compatibility policy.
 
+## Integration adapter configuration
+
+The Kotlin and Swift adapters accept `REMOTE_VAULT_BASE_URL`, `REMOTE_VAULT_TOKEN_A` and `REMOTE_VAULT_TOKEN_B`. When the base URL is loopback, the adapters retain their mock-token defaults for local conformance. When targeting any non-loopback host, both bearer tokens are mandatory; the adapters fail closed instead of sending mock credentials to a remote service.
+
+Run these adapters only against a disposable integration deployment with two isolated synthetic test identities. They create devices and recordings and are not safe to run against production user data. Supply bearer tokens through your CI secret manager; never put tokens in source control, fixtures or command history.
+
+Kotlin:
+```sh
+kotlinc adapters/kotlin/Conformance.kt -include-runtime -d /tmp/remote-vault-kotlin.jar
+REMOTE_VAULT_BASE_URL=https://vault-integration.example REMOTE_VAULT_TOKEN_A="$REMOTE_VAULT_TOKEN_A" REMOTE_VAULT_TOKEN_B="$REMOTE_VAULT_TOKEN_B" java -jar /tmp/remote-vault-kotlin.jar
+```
+
+Swift:
+```sh
+swiftc -parse-as-library adapters/swift/Conformance.swift -o /tmp/remote-vault-swift
+REMOTE_VAULT_BASE_URL=https://vault-integration.example REMOTE_VAULT_TOKEN_A="$REMOTE_VAULT_TOKEN_A" REMOTE_VAULT_TOKEN_B="$REMOTE_VAULT_TOKEN_B" /tmp/remote-vault-swift
+```
+
+The public vectors still require the target implementation to expose the contract routes and semantics. Current Ghif route differences are tracked in [the compatibility map](docs/integrations/GHIF_COMPATIBILITY.md) and implementation work in [Ghif #99](https://github.com/mojtaba-arvin/ghif/issues/99).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

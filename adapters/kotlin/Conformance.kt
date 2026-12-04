@@ -8,8 +8,17 @@ import java.util.Base64
 
 private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build()
 private val base = System.getenv("REMOTE_VAULT_BASE_URL") ?: "http://127.0.0.1:8090"
-private const val tokenA = "mock:adapter-kotlin-a"
-private const val tokenB = "mock:adapter-kotlin-b"
+private fun configuredToken(name: String, fallback: String): String {
+    System.getenv(name)?.takeIf { it.isNotBlank() }?.let { return it }
+    val host = URI(base).host?.trim('[', ']')?.toLowerCase()
+    require(host in setOf("127.0.0.1", "localhost", "::1")) {
+        "$name is required when REMOTE_VAULT_BASE_URL is not loopback"
+    }
+    return fallback
+}
+
+private val tokenA = configuredToken("REMOTE_VAULT_TOKEN_A", "mock:adapter-kotlin-a")
+private val tokenB = configuredToken("REMOTE_VAULT_TOKEN_B", "mock:adapter-kotlin-b")
 private const val idem = "adapter-kotlin-key-0001"
 
 private fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
