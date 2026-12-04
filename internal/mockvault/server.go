@@ -225,8 +225,10 @@ func (s *Server) uploadRoute(w http.ResponseWriter,r *http.Request,subject strin
 		if len(data)==0 || int64(len(data))>partSizeBytes || (r.ContentLength>=0 && r.ContentLength!=int64(len(data))) || end!=expectedEnd || r.Header.Get("Content-Range")!=rangeValue {
 			writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return
 		}
-		digest:=sha256.Sum256(data); gotDigest:="sha-256="+base64.StdEncoding.EncodeToString(digest[:])
-		if r.Header.Get("Digest")!=gotDigest { writeError(w,http.StatusUnprocessableEntity,"INTEGRITY_MISMATCH"); return }
+		digest:=sha256.Sum256(data)
+		providedDigest, validDigest := parseContentDigest(r.Header.Get("Content-Digest"))
+		if !validDigest { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
+		if !bytes.Equal(providedDigest,digest[:]) { writeError(w,http.StatusUnprocessableEntity,"INTEGRITY_MISMATCH"); return }
 		if prior,ok:=up.parts[n]; ok {
 			if !bytes.Equal(prior,data) { writeError(w,http.StatusConflict,"PART_CONFLICT"); return }
 			write(w,http.StatusOK,up.receipts[n]); return
@@ -309,6 +311,22 @@ func principal(r *http.Request) (string,bool) {
 	subject:=strings.TrimSpace(strings.TrimPrefix(header,"Bearer mock:"))
 	return subject,subject!="" && len(subject)<=128
 }
+func parseContentDigest(value string) ([]byte, bool) {
+	const prefix = "sha-256=:"
+	if !strings.HasPrefix(value, prefix) || !strings.HasSuffix(value, ":") {
+		return nil, false
+	}
+	encoded := strings.TrimSuffix(strings.TrimPrefix(value, prefix), ":")
+	if encoded == "" {
+		return nil, false
+	}
+	digest, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(digest) != sha256.Size || base64.StdEncoding.EncodeToString(digest) != encoded {
+		return nil, false
+	}
+	return digest, true
+}
+
 func validIdempotencyKey(key string) bool { return len(key)>=16 && len(key)<=128 && strings.TrimSpace(key)==key }
 func receiptHash(receipt string) (string,bool) {
 	if len(receipt)!=43 { return "",false }
