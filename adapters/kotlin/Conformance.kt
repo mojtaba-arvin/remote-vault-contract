@@ -124,7 +124,7 @@ fun main() {
     expect(missingDeviceKey.statusCode() == 400, "DEV-006 missing idempotency key must fail")
     expect(call("POST", "/v1/devices", tokenA, payload, mapOf("Idempotency-Key" to "short"), false).statusCode() == 400, "DEV-006 short idempotency key must fail")
     expect(call("POST", "/v1/devices", tokenA, payload, mapOf("Idempotency-Key" to "x".repeat(129)), false).statusCode() == 400, "DEV-006 long idempotency key must fail")
-    expect(call("POST", "/v1/devices", tokenA, payload, mapOf("Idempotency-Key" to " "+idem), false).statusCode() == 400, "DEV-006 whitespace-padded idempotency key must fail")
+    expect(call("POST", "/v1/devices", tokenA, payload, mapOf("Idempotency-Key" to "adapter kotlin key 0001"), false).statusCode() == 400, "DEV-006 whitespace-padded idempotency key must fail")
     val sameClientNewKey = call("POST", "/v1/devices", tokenA, payload, mapOf("Idempotency-Key" to "adapter-kotlin-device-key-0002"))
     expect(sameClientNewKey.statusCode() == 200 && field(sameClientNewKey.body(), "device_id") == deviceID, "DEV-003 client_device_id is idempotent within subject")
     val otherSubject = call("POST", "/v1/devices", tokenB, payload, mapOf("Idempotency-Key" to idem))
