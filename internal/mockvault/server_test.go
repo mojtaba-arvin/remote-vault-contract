@@ -519,7 +519,9 @@ func TestDeviceWriteIdempotencyAndRevocation(t *testing.T) {
 	}
 
 	activeList := call(http.MethodGet, "/v1/devices", "user-a", "", "", nil)
-	if activeList.Code != http.StatusOK || strings.Contains(activeList.Body.String(), firstID) || strings.Contains(activeList.Body.String(), "\"revoked\"") {
+	if activeList.Code != http.StatusOK || strings.Contains(activeList.Body.String(), firstID) ||
+		strings.Contains(activeList.Body.String(), "\"revoked\":true") ||
+		!strings.Contains(activeList.Body.String(), "\"revoked\":false") {
 		t.Fatalf("revoked devices must be hidden from the active list: %d %s", activeList.Code, activeList.Body.String())
 	}
 	reRegistered := register("user-a", "device-write-idempotency-0002", "client-device-a")
