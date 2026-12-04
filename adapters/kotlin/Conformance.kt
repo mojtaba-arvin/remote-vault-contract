@@ -10,7 +10,7 @@ private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3
 private val base = System.getenv("REMOTE_VAULT_BASE_URL") ?: "http://127.0.0.1:8090"
 private fun configuredToken(name: String, fallback: String): String {
     System.getenv(name)?.takeIf { it.isNotBlank() }?.let { return it }
-    val host = URI(base).host?.trim('[', ']')?.lowercase()
+    val host = URI(base).host?.trim('[', ']')?.toLowerCase()
     require(host in setOf("127.0.0.1", "localhost", "::1")) {
         "$name is required when REMOTE_VAULT_BASE_URL is not loopback"
     }
