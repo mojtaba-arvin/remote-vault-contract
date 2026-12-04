@@ -17,6 +17,10 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 | SIZE-001 | yes | yes | yes |
 | ACCDEL-001..005 | yes | yes | yes |
 
+## Session-only live mode
+
+Kotlin and Swift also expose `REMOTE_VAULT_SESSION_ONLY=true`, which executes AUTH-001 and SESS-001/002 using separate `REMOTE_VAULT_SESSION_TOKEN_A/B` credentials. CI runs this isolated mode against the mock server before the full adapter suite. A live Ghif execution has not yet been performed; the mode revokes session A and must use disposable identities.
+
 ## Explicitly deferred cases
 
 The following cases are not represented as passing because the current in-memory mock cannot establish their required semantics:
