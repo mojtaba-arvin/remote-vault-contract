@@ -388,7 +388,7 @@ func decode(w http.ResponseWriter,r *http.Request,dst any) bool {
 	}
 	return true
 }
-func public(v map[string]any) map[string]any { out:=map[string]any{}; for k,x:=range v { if k!="subject" && k!="revoked" { out[k]=x } }; return out }
+func public(v map[string]any) map[string]any { out:=map[string]any{}; for k,x:=range v { if k!="subject" { out[k]=x } }; return out }
 func write(w http.ResponseWriter,status int,v any) { w.Header().Set("Content-Type","application/json"); w.Header().Set("Cache-Control","no-store"); w.WriteHeader(status); _=json.NewEncoder(w).Encode(v) }
 func writeError(w http.ResponseWriter,status int,code string) { write(w,status,map[string]any{"error":map[string]any{"code":code,"message":code,"retryable":false,"request_id":"mock-request"}}) }
 func (s *Server) id() string { s.next++; return fmt.Sprintf("mock-%08d",s.next) }
