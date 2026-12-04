@@ -23,6 +23,8 @@ jobs:
         run: python3 -c "import json,pathlib; [json.loads(p.read_text()) for p in pathlib.Path('fixtures').glob('*.json')]"
       - name: parse OpenAPI YAML
         run: ruby -e "require 'yaml'; YAML.load_file('openapi/v1.yaml')"
+      - name: validate OpenAPI schema and references
+        run: npx --yes @redocly/cli@1.34.3 lint --extends=minimal openapi/v1.yaml
 
   kotlin-adapter:
     runs-on: ubuntu-latest
