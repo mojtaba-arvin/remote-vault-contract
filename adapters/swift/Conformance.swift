@@ -155,11 +155,13 @@ struct SwiftConformance {
         try expect(paddedDeviceKey.0 == 400, "DEV-006 whitespace-padded idempotency key must fail")
         let sameClientNewKey = try await request("POST", "/v1/devices", token: tokenA, body: payload,
             headers: ["Idempotency-Key": "adapter-swift-device-key-0002"])
-        try expect(sameClientNewKey.0 == 200 && (try field(sameClientNewKey.1, "device_id")) == deviceID,
+        let sameClientDeviceID = try field(sameClientNewKey.1, "device_id")
+        try expect(sameClientNewKey.0 == 200 && sameClientDeviceID == deviceID,
             "DEV-003 client_device_id is idempotent within subject")
         let otherSubject = try await request("POST", "/v1/devices", token: tokenB, body: payload,
             headers: ["Idempotency-Key": "adapter-swift-key-0001"])
-        try expect(otherSubject.0 == 201 && (try field(otherSubject.1, "device_id")) != deviceID,
+        let otherSubjectDeviceID = try field(otherSubject.1, "device_id")
+        try expect(otherSubject.0 == 201 && otherSubjectDeviceID != deviceID,
             "DEV-007 idempotency keys are subject-scoped")
         let (crossDeviceStatus, _) = try await request("DELETE", "/v1/devices/" + deviceID, token: tokenB)
         try expect(crossDeviceStatus == 404, "DEV-009 cross-subject device must be hidden")
