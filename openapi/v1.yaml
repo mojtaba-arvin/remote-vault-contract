@@ -99,7 +99,7 @@ paths:
                 platform: {type: string, enum: [android, ios, web, desktop, other]}
       responses:
         "201": {description: Device registered, content: {application/json: {schema: {$ref: "#/components/schemas/Device"}}}}
-        "200": {description: Idempotent replay, content: {application/json: {schema: {$ref: "#/components/schemas/Device"}}}}
+        "200": {description: Existing active registration or idempotent replay, content: {application/json: {schema: {$ref: "#/components/schemas/Device"}}}}
         "409": {$ref: "#/components/responses/Conflict"}
   /v1/devices/{device_id}:
     delete:
@@ -107,7 +107,7 @@ paths:
       parameters:
         - {$ref: "#/components/parameters/DeviceId"}
       responses:
-        "204": {description: Device and its sessions revoked}
+        "204": {description: Device and bound sessions revoked; repeated owner revocation is idempotent and also returns 204}
         "404": {$ref: "#/components/responses/NotFound"}
   /v1/recordings:
     post:
@@ -256,7 +256,7 @@ components:
       name: Idempotency-Key
       in: header
       required: true
-      schema: {type: string, minLength: 16, maxLength: 128}
+      schema: {type: string, minLength: 16, maxLength: 128, pattern: "^[!-~]{16,128}$"}
     DeletionReceipt:
       name: X-Deletion-Receipt
       in: header
