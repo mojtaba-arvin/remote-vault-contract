@@ -45,6 +45,7 @@ type Server struct {
 	accountDeletionReceiptBySubject map[string]string
 	receiptHashes map[string]string
 	revokedSubjects map[string]bool
+	revokedDevices map[string]bool
 	idempotency map[string]idempotencyEntry
 }
 
@@ -53,7 +54,7 @@ func New() *Server {
 		devices: map[string]map[string]any{}, recordings: map[string]map[string]any{},
 		uploads: map[string]*upload{}, deletions: map[string]map[string]any{},
 		deletionByReceipt: map[string]map[string]any{}, accountDeletionReceiptBySubject: map[string]string{},
-		receiptHashes: map[string]string{}, revokedSubjects: map[string]bool{}, idempotency: map[string]idempotencyEntry{},
+		receiptHashes: map[string]string{}, revokedSubjects: map[string]bool{}, revokedDevices: map[string]bool{}, idempotency: map[string]idempotencyEntry{},
 	}
 }
 
@@ -70,13 +71,25 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	subject := ""
+	deviceID := ""
 	if r.URL.Path != "/v1/account/deletions/status" {
 		var ok bool
-		subject, ok = principal(r)
+		subject, deviceID, ok = principal(r)
 		if !ok { writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED"); return }
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if deviceID != "" {
+		boundDevice := s.devices[deviceID]
+		if boundDevice == nil || boundDevice["subject"] != subject {
+			writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
+			return
+		}
+	}
+	if deviceID != "" && s.revokedDevices[deviceID] && !(r.URL.Path == "/v1/session" && r.Method == http.MethodGet) {
+		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
+		return
+	}
 	if subject != "" && s.revokedSubjects[subject] {
 		// A deletion receipt permits only an exact retry of the already accepted
 		// account-deletion request. It cannot authorize a second deletion request.
@@ -104,13 +117,19 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case r.URL.Path == "/v1/session" && r.Method == http.MethodGet:
-		write(w, http.StatusOK, map[string]any{"session_id":"mock-session-"+subject,"device_id":nil,"expires_at":mockNow().Add(time.Hour),"active":true})
+		var sessionDevice any
+		active := true
+		if deviceID != "" {
+			sessionDevice = deviceID
+			active = !s.revokedDevices[deviceID]
+		}
+		write(w, http.StatusOK, map[string]any{"session_id":"mock-session-"+subject,"device_id":sessionDevice,"expires_at":mockNow().Add(time.Hour),"active":active})
 	case r.URL.Path == "/v1/session" && r.Method == http.MethodDelete:
 		s.revokedSubjects[subject] = true
 		w.WriteHeader(http.StatusNoContent)
 	case r.URL.Path == "/v1/devices" && r.Method == http.MethodGet:
 		items := make([]map[string]any,0)
-		for _,v := range s.devices { if v["subject"]==subject { items=append(items,public(v)) } }
+		for _,v := range s.devices { if v["subject"]==subject && v["revoked"] != true { items=append(items,public(v)) } }
 		write(w,http.StatusOK,map[string]any{"items":items})
 	case r.URL.Path == "/v1/devices" && r.Method == http.MethodPost:
 		var in map[string]any
@@ -121,7 +140,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		if (platform!="" && platform!="android" && platform!="ios" && platform!="web" && platform!="desktop" && platform!="other") || strings.TrimSpace(clientID)=="" || len(clientID)>128 { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		if s.replay(w,subject,"device.create",r.Header.Get("Idempotency-Key"),in) { return }
 		for _,v:=range s.devices {
-			if v["subject"]==subject && v["client_device_id"]==clientID {
+			if v["subject"]==subject && v["client_device_id"]==clientID && v["revoked"] != true {
 				body:=public(v); s.remember(subject,"device.create",r.Header.Get("Idempotency-Key"),in,http.StatusOK,body)
 				write(w,http.StatusOK,body); return
 			}
@@ -135,7 +154,9 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		id:=strings.TrimPrefix(r.URL.Path,"/v1/devices/")
 		v:=s.devices[id]
 		if v==nil || v["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
-		delete(s.devices,id); w.WriteHeader(http.StatusNoContent)
+		v["revoked"] = true
+		s.revokedDevices[id] = true
+		w.WriteHeader(http.StatusNoContent)
 	case r.URL.Path=="/v1/recordings" && r.Method==http.MethodPost:
 		var in map[string]any
 		if !decode(w,r,&in) { return }
@@ -305,11 +326,15 @@ func (s *Server) remember(subject,operation,key string,payload any,status int,bo
 	fingerprint,_:=json.Marshal(payload)
 	s.idempotency[subject+"\x00"+operation+"\x00"+key]=idempotencyEntry{fingerprint:string(fingerprint),status:status,body:body}
 }
-func principal(r *http.Request) (string,bool) {
+func principal(r *http.Request) (string,string,bool) {
 	header:=r.Header.Get("Authorization")
-	if !strings.HasPrefix(header,"Bearer mock:") { return "",false }
-	subject:=strings.TrimSpace(strings.TrimPrefix(header,"Bearer mock:"))
-	return subject,subject!="" && len(subject)<=128
+	if !strings.HasPrefix(header,"Bearer mock:") { return "","",false }
+	raw:=strings.TrimSpace(strings.TrimPrefix(header,"Bearer mock:"))
+	parts:=strings.SplitN(raw,":",2)
+	subject:=strings.TrimSpace(parts[0])
+	deviceID:=""
+	if len(parts)==2 { deviceID=strings.TrimSpace(parts[1]) }
+	return subject,deviceID,subject!="" && len(subject)<=128 && len(deviceID)<=128
 }
 func parseContentDigest(value string) ([]byte, bool) {
 	const prefix = "sha-256=:"
@@ -327,7 +352,17 @@ func parseContentDigest(value string) ([]byte, bool) {
 	return digest, true
 }
 
-func validIdempotencyKey(key string) bool { return len(key)>=16 && len(key)<=128 && strings.TrimSpace(key)==key }
+func validIdempotencyKey(key string) bool {
+	if len(key) < 16 || len(key) > 128 {
+		return false
+	}
+	for i := 0; i < len(key); i++ {
+		if key[i] < 0x21 || key[i] > 0x7e {
+			return false
+		}
+	}
+	return true
+}
 func receiptHash(receipt string) (string,bool) {
 	if len(receipt)!=43 { return "",false }
 	decoded,err:=base64.RawURLEncoding.DecodeString(receipt)

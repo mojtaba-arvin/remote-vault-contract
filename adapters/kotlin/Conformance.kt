@@ -8,6 +8,14 @@ import java.util.Base64
 
 private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build()
 private val base = System.getenv("REMOTE_VAULT_BASE_URL") ?: "http://127.0.0.1:8090"
+private val isLoopback = URI(base).host?.trim('[', ']')?.toLowerCase() in setOf("127.0.0.1", "localhost", "::1")
+private val allowMutatingLive = System.getenv("REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE")?.equals("true", ignoreCase = true) == true
+private val disposableIdentities = System.getenv("REMOTE_VAULT_DISPOSABLE_IDENTITIES")?.equals("true", ignoreCase = true) == true
+private fun validateLiveMode() {
+    require(isLoopback || (allowMutatingLive && disposableIdentities)) {
+        "non-loopback mutating conformance requires REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true and REMOTE_VAULT_DISPOSABLE_IDENTITIES=true"
+    }
+}
 private fun configuredToken(name: String, fallback: String): String {
     System.getenv(name)?.takeIf { it.isNotBlank() }?.let { return it }
     val host = URI(base).host?.trim('[', ']')?.toLowerCase()
@@ -27,11 +35,11 @@ private const val idem = "adapter-kotlin-key-0001"
 private fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 private fun digestHeader(bytes: ByteArray): String = "sha-256=:" + Base64.getEncoder().encodeToString(sha256(bytes)) + ":"
-private fun call(method: String, path: String, token: String? = null, body: ByteArray? = null, headers: Map<String, String> = emptyMap()): HttpResponse<String> {
+private fun call(method: String, path: String, token: String? = null, body: ByteArray? = null, headers: Map<String, String> = emptyMap(), autoIdempotency: Boolean = true): HttpResponse<String> {
     val builder = HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(5))
         .header("Accept", "application/json")
     if (token != null) builder.header("Authorization", "Bearer $token")
-    if (method == "POST") builder.header("Idempotency-Key", idem)
+    if (method == "POST" && autoIdempotency) builder.header("Idempotency-Key", idem)
     headers.forEach { (key, value) -> builder.setHeader(key, value) }
     if (body != null && method != "PUT") builder.header("Content-Type", "application/json")
     val publisher = body?.let { HttpRequest.BodyPublishers.ofByteArray(it) } ?: HttpRequest.BodyPublishers.noBody()
@@ -78,6 +86,7 @@ private fun runSessionOnly() {
 }
 
 fun main() {
+    validateLiveMode()
     if (sessionOnly) {
         runSessionOnly()
         return
@@ -105,11 +114,37 @@ fun main() {
     val payload = json("""{"client_device_id":"kotlin-device-1","display_name":"Kotlin conformance","platform":"android"}""")
     val first = call("POST", "/v1/devices", tokenA, payload)
     val replay = call("POST", "/v1/devices", tokenA, payload)
-    expect(first.statusCode() == 201 && replay.statusCode() == 200, "DEV-001 idempotent device registration: first="+first.statusCode()+" replay="+replay.statusCode()+" firstBody="+first.body()+" replayBody="+replay.body())
-    val deviceID = field(first.body(), "device_id")
-    expect(deviceID != null && deviceID == field(replay.body(), "device_id"), "device replay must return the same opaque ID")
-    expect(call("DELETE", "/v1/devices/$deviceID", tokenB).statusCode() == 404, "AUTH-003 cross-subject device must be hidden")
-    expect(call("DELETE", "/v1/devices/$deviceID", tokenA).statusCode() == 204, "DEV-002 owner can revoke device")
+    expect(first.statusCode() == 201 && replay.statusCode() == 200, "DEV-003/004 idempotent registration: first="+first.statusCode()+" replay="+replay.statusCode())
+    val deviceID = field(first.body(), "device_id") ?: error("missing device ID")
+    expect(deviceID == field(replay.body(), "device_id"), "device replay must return the same opaque ID")
+    val changedDevice = call("POST", "/v1/devices", tokenA,
+        json("""{"client_device_id":"different-device","display_name":"Kotlin conformance","platform":"android"}"""))
+    expect(changedDevice.statusCode() == 409, "DEV-005 same key with changed payload must conflict")
+    val missingDeviceKey = call("POST", "/v1/devices", tokenA, payload, autoIdempotency = false)
+    expect(missingDeviceKey.statusCode() == 400, "DEV-006 missing idempotency key must fail")
+    expect(call("POST", "/v1/devices", tokenA, payload, mapOf("Idempotency-Key" to "short"), false).statusCode() == 400, "DEV-006 short idempotency key must fail")
+    expect(call("POST", "/v1/devices", tokenA, payload, mapOf("Idempotency-Key" to "x".repeat(129)), false).statusCode() == 400, "DEV-006 long idempotency key must fail")
+    expect(call("POST", "/v1/devices", tokenA, payload, mapOf("Idempotency-Key" to "adapter kotlin key 0001"), false).statusCode() == 400, "DEV-006 whitespace-padded idempotency key must fail")
+    val sameClientNewKey = call("POST", "/v1/devices", tokenA, payload, mapOf("Idempotency-Key" to "adapter-kotlin-device-key-0002"))
+    expect(sameClientNewKey.statusCode() == 200 && field(sameClientNewKey.body(), "device_id") == deviceID, "DEV-003 client_device_id is idempotent within subject")
+    val otherSubject = call("POST", "/v1/devices", tokenB, payload, mapOf("Idempotency-Key" to idem))
+    expect(otherSubject.statusCode() == 201 && field(otherSubject.body(), "device_id") != deviceID, "DEV-007 idempotency keys are subject-scoped")
+    expect(call("DELETE", "/v1/devices/$deviceID", tokenB).statusCode() == 404, "DEV-009 cross-subject device must be hidden")
+    expect(call("DELETE", "/v1/devices/not-a-device", tokenA).statusCode() == 404, "DEV-009 unknown device must be hidden")
+    if (isLoopback) {
+        val boundToken = "$tokenA:$deviceID"
+        val beforeRevoke = call("GET", "/v1/session", boundToken)
+        expect(beforeRevoke.statusCode() == 200 && beforeRevoke.body().contains("\"active\":true"), "DEV-010 device-bound session starts active")
+        expect(beforeRevoke.body().contains("\"device_id\":\"$deviceID\""), "DEV-010 session projection includes its device")
+    }
+    expect(call("DELETE", "/v1/devices/$deviceID", tokenA).statusCode() == 204, "DEV-008 owner can revoke device")
+    expect(call("DELETE", "/v1/devices/$deviceID", tokenA).statusCode() == 204, "DEV-008 repeated device revocation is idempotent")
+    if (isLoopback) {
+        val boundToken = "$tokenA:$deviceID"
+        val afterRevoke = call("GET", "/v1/session", boundToken)
+        expect(afterRevoke.statusCode() == 200 && afterRevoke.body().contains("\"active\":false"), "DEV-010 device revocation marks bound session inactive")
+        expect(call("GET", "/v1/devices", boundToken).statusCode() == 401, "DEV-010 revoked device-bound session cannot authorize requests")
+    }
 
     val recording = call("POST", "/v1/recordings", tokenA, json("{}"))
     expect(recording.statusCode() == 201, "recording metadata create")
@@ -208,5 +243,5 @@ fun main() {
     val sessionDelete = call("DELETE", "/v1/session", tokenA)
     expect(sessionDelete.statusCode() == 204 && call("GET", "/v1/session", tokenA).statusCode() == 401, "SESS-002 revoked session must be rejected")
 
-    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/010/011, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/010/011, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
 }

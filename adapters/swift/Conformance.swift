@@ -8,6 +8,9 @@ struct AdapterFailure: Error, CustomStringConvertible {
 }
 
 let base = ProcessInfo.processInfo.environment["REMOTE_VAULT_BASE_URL"] ?? "http://127.0.0.1:8090"
+let isLoopback = ["127.0.0.1", "localhost", "::1"].contains(URL(string: base)?.host?.lowercased() ?? "")
+let allowMutatingLive = ProcessInfo.processInfo.environment["REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE"]?.lowercased() == "true"
+let disposableIdentities = ProcessInfo.processInfo.environment["REMOTE_VAULT_DISPOSABLE_IDENTITIES"]?.lowercased() == "true"
 
 func configuredToken(_ name: String, _ fallback: String) -> String {
     if let value = ProcessInfo.processInfo.environment[name], !value.isEmpty {
@@ -28,14 +31,14 @@ let sessionTokenB = sessionOnly ? configuredToken("REMOTE_VAULT_SESSION_TOKEN_B"
 let session = URLSession(configuration: .ephemeral)
 
 func request(_ method: String, _ path: String, token: String? = nil, body: String? = nil,
-             raw: Data? = nil, headers: [String: String] = [:]) async throws -> (Int, Data) {
+             raw: Data? = nil, headers: [String: String] = [:], autoIdempotency: Bool = true) async throws -> (Int, Data) {
     guard let url = URL(string: base + path) else { throw AdapterFailure(description: "invalid URL") }
     var req = URLRequest(url: url)
     req.httpMethod = method
     req.timeoutInterval = 5
     req.setValue("application/json", forHTTPHeaderField: "Accept")
     if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
-    if method == "POST" { req.setValue("adapter-swift-key-0001", forHTTPHeaderField: "Idempotency-Key") }
+    if method == "POST" && autoIdempotency { req.setValue("adapter-swift-key-0001", forHTTPHeaderField: "Idempotency-Key") }
     for (key, value) in headers { req.setValue(value, forHTTPHeaderField: key) }
     if let raw { req.httpBody = raw }
     if let body {
@@ -95,6 +98,9 @@ func field(_ data: Data, _ name: String) throws -> String {
 @main
 struct SwiftConformance {
     static func main() async throws {
+        guard isLoopback || (allowMutatingLive && disposableIdentities) else {
+            throw AdapterFailure(description: "non-loopback mutating conformance requires REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true and REMOTE_VAULT_DISPOSABLE_IDENTITIES=true")
+        }
         if sessionOnly {
             try await runSessionOnly()
             return
@@ -129,14 +135,60 @@ struct SwiftConformance {
         let payload = #"{"client_device_id":"swift-device-1","display_name":"Swift conformance","platform":"ios"}"#
         let (firstStatus, firstData) = try await request("POST", "/v1/devices", token: tokenA, body: payload)
         let (replayStatus, replayData) = try await request("POST", "/v1/devices", token: tokenA, body: payload)
-        try expect(firstStatus == 201 && replayStatus == 200, "DEV-001 idempotent device registration")
+        try expect(firstStatus == 201 && replayStatus == 200, "DEV-003/004 idempotent device registration")
         let deviceID = try field(firstData, "device_id")
         let replayDeviceID = try field(replayData, "device_id")
         try expect(deviceID == replayDeviceID, "device replay must return the same opaque ID")
+        let changedDevice = try await request("POST", "/v1/devices", token: tokenA,
+            body: #"{"client_device_id":"different-device","display_name":"Swift conformance","platform":"ios"}"#)
+        try expect(changedDevice.0 == 409, "DEV-005 same key with changed payload must conflict")
+        let missingDeviceKey = try await request("POST", "/v1/devices", token: tokenA, body: payload, autoIdempotency: false)
+        try expect(missingDeviceKey.0 == 400, "DEV-006 missing idempotency key must fail")
+        let shortDeviceKey = try await request("POST", "/v1/devices", token: tokenA, body: payload,
+            headers: ["Idempotency-Key": "short"], autoIdempotency: false)
+        try expect(shortDeviceKey.0 == 400, "DEV-006 short idempotency key must fail")
+        let longDeviceKey = try await request("POST", "/v1/devices", token: tokenA, body: payload,
+            headers: ["Idempotency-Key": String(repeating: "x", count: 129)], autoIdempotency: false)
+        try expect(longDeviceKey.0 == 400, "DEV-006 long idempotency key must fail")
+        let paddedDeviceKey = try await request("POST", "/v1/devices", token: tokenA, body: payload,
+            headers: ["Idempotency-Key": "adapter swift key 0001"], autoIdempotency: false)
+        try expect(paddedDeviceKey.0 == 400, "DEV-006 whitespace-padded idempotency key must fail")
+        let sameClientNewKey = try await request("POST", "/v1/devices", token: tokenA, body: payload,
+            headers: ["Idempotency-Key": "adapter-swift-device-key-0002"])
+        let sameClientDeviceID = try field(sameClientNewKey.1, "device_id")
+        try expect(sameClientNewKey.0 == 200 && sameClientDeviceID == deviceID,
+            "DEV-003 client_device_id is idempotent within subject")
+        let otherSubject = try await request("POST", "/v1/devices", token: tokenB, body: payload,
+            headers: ["Idempotency-Key": "adapter-swift-key-0001"])
+        let otherSubjectDeviceID = try field(otherSubject.1, "device_id")
+        try expect(otherSubject.0 == 201 && otherSubjectDeviceID != deviceID,
+            "DEV-007 idempotency keys are subject-scoped")
         let (crossDeviceStatus, _) = try await request("DELETE", "/v1/devices/" + deviceID, token: tokenB)
-        try expect(crossDeviceStatus == 404, "AUTH-003 cross-subject device must be hidden")
+        try expect(crossDeviceStatus == 404, "DEV-009 cross-subject device must be hidden")
+        let (unknownDeviceStatus, _) = try await request("DELETE", "/v1/devices/not-a-device", token: tokenA)
+        try expect(unknownDeviceStatus == 404, "DEV-009 unknown device must be hidden")
+        if isLoopback {
+            let boundToken = tokenA + ":" + deviceID
+            let (beforeStatus, beforeData) = try await request("GET", "/v1/session", token: boundToken)
+            let beforeObject = try JSONSerialization.jsonObject(with: beforeData) as? [String: Any]
+            try expect(beforeStatus == 200 && beforeObject?["active"] as? Bool == true,
+                "DEV-010 device-bound session starts active")
+            try expect(beforeObject?["device_id"] as? String == deviceID,
+                "DEV-010 session projection includes its device")
+        }
         let (ownerRevokeStatus, _) = try await request("DELETE", "/v1/devices/" + deviceID, token: tokenA)
-        try expect(ownerRevokeStatus == 204, "DEV-002 owner can revoke device")
+        try expect(ownerRevokeStatus == 204, "DEV-008 owner can revoke device")
+        let (repeatRevokeStatus, _) = try await request("DELETE", "/v1/devices/" + deviceID, token: tokenA)
+        try expect(repeatRevokeStatus == 204, "DEV-008 repeated device revocation is idempotent")
+        if isLoopback {
+            let boundToken = tokenA + ":" + deviceID
+            let (afterStatus, afterData) = try await request("GET", "/v1/session", token: boundToken)
+            let afterObject = try JSONSerialization.jsonObject(with: afterData) as? [String: Any]
+            try expect(afterStatus == 200 && afterObject?["active"] as? Bool == false,
+                "DEV-010 device revocation marks bound session inactive")
+            let (rejectedStatus, _) = try await request("GET", "/v1/devices", token: boundToken)
+            try expect(rejectedStatus == 401, "DEV-010 revoked device-bound session cannot authorize requests")
+        }
 
         let (recordingStatus, recordingData) = try await request("POST", "/v1/recordings", token: tokenA, body: "{}")
         try expect(recordingStatus == 201, "recording metadata create")
@@ -271,6 +323,6 @@ struct SwiftConformance {
         let (revokedSessionStatus, _) = try await request("GET", "/v1/session", token: tokenA)
         try expect(sessionDeleteStatus == 204 && revokedSessionStatus == 401, "SESS-002 revoked session must be rejected")
 
-        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/010/011, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/010/011, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
     }
 }

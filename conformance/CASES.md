@@ -7,8 +7,16 @@ A conforming implementation MUST pass these cases for every supported language a
 | AUTH-001 | Missing bearer token | 401 `UNAUTHENTICATED`; no resource lookup |
 | AUTH-002 | Caller supplies another subject ID | Server ignores it; subject comes only from verified credential |
 | AUTH-003 | Cross-user recording/device/upload ID | 404 `NOT_FOUND`, no existence disclosure |
-| DEV-001 | Register same client device ID twice | Same logical device; no duplicate |
-| DEV-002 | Revoke device | Device and all bound sessions become unusable |
+| DEV-001 | Register the same active subject/client_device_id with a new idempotency key | 200; same device_id; no duplicate |
+| DEV-002 | Revoke a device | 204; device and all bound sessions become unusable |
+| DEV-003 | First device registration with a valid Idempotency-Key | 201 with a new opaque device_id |
+| DEV-004 | Replay the same subject/key/normalized body | 200 with the original device_id |
+| DEV-005 | Reuse a subject/key with a different normalized body | 409 IDEMPOTENCY_CONFLICT |
+| DEV-006 | Missing, short, long or whitespace-containing Idempotency-Key | 400 INVALID_REQUEST |
+| DEV-007 | Reuse the same Idempotency-Key under a different subject | Independent 201 resource; no cross-subject replay |
+| DEV-008 | Delete an owned device once and repeatedly | 204 on every owner retry |
+| DEV-009 | Delete an unknown or cross-subject device_id | 404 NOT_FOUND without ownership disclosure |
+| DEV-010 | Use a session bound to a revoked device | Session projection active=false; subsequent requests 401 UNAUTHENTICATED |
 | IDEM-001 | Replay create request with same key and same body | Same resource and stable response semantics |
 | IDEM-002 | Replay create request with same key and changed body | 409 `IDEMPOTENCY_CONFLICT` |
 | UP-001 | Upload valid first and final parts | Durable receipts contain exact lengths and SHA-256 values |

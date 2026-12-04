@@ -62,12 +62,12 @@ func validate(_ items: [[String: Any]]) throws {
         try expect(item["device_id"] as? String != nil, "device_id must be a string")
         try expect(item["client_device_id"] as? String != nil, "client_device_id must be a string")
         try expect(item["platform"] as? String != nil, "platform must be a string")
+        try expect(item["revoked"] as? Bool == false, "active device list must expose only revoked:false devices")
         guard let createdAt = item["created_at"] as? String else {
             throw DeviceListFailure(description: "created_at must be a string")
         }
         try expect(formatter.date(from: createdAt) != nil || standard.date(from: createdAt) != nil,
                    "created_at must be RFC3339 date-time")
-        try expect(item["revoked"] as? Bool != nil, "revoked must be a boolean")
         try expect(item["subject"] == nil, "device projection must not expose subject")
     }
 }
@@ -79,6 +79,7 @@ struct SwiftDeviceListOnly {
         let tokenB = try required("REMOTE_VAULT_SESSION_TOKEN_B", "mock:device-list-b")
         let expectedA = try required("REMOTE_VAULT_DEVICE_LIST_CLIENT_DEVICE_ID_A", "device-list-a-active")
         let expectedB = try required("REMOTE_VAULT_DEVICE_LIST_CLIENT_DEVICE_ID_B", "device-list-b-active")
+        let expectedRevokedA = try required("REMOTE_VAULT_DEVICE_LIST_REVOKED_CLIENT_DEVICE_ID_A", "device-list-a-revoked")
 
         let (unauthenticatedStatus, _) = try await get("/v1/devices")
         try expect(unauthenticatedStatus == 401, "AUTH-001 unauthenticated device list must be rejected")
@@ -96,15 +97,17 @@ struct SwiftDeviceListOnly {
         try expect(idsB.contains(expectedB), "DEV-003 identity B does not see its expected synthetic device")
         try expect(!idsA.contains(expectedB) && !idsB.contains(expectedA),
                    "AUTH-003 device lists must be isolated by authenticated subject")
+        try expect(!idsA.contains(expectedRevokedA),
+                   "DEV-009 revoked devices must be hidden from the active list")
 
         try validate(itemsA + itemsB)
         if loopback {
-            try expect(itemsA.count == 2 && itemsA.filter { $0["revoked"] as? Bool == true }.count == 1,
-                       "mock fixture must expose one active and one revoked device for identity A")
-            try expect(itemsB.count == 1 && itemsB.allSatisfy { $0["revoked"] as? Bool == false },
-                       "mock fixture must expose one active device for identity B")
+            try expect(itemsA.count == 1 && !idsA.contains(expectedRevokedA),
+                       "mock fixture must hide the revoked device from identity A's active list")
+            try expect(itemsB.count == 1,
+                       "mock fixture must expose only identity B's active device")
         }
 
-        print("Swift device-list-only adapter: AUTH-001, DEV-003, AUTH-003, active/revoked projection passed")
+        print("Swift device-list-only adapter: AUTH-001, DEV-003, AUTH-003, DEV-009 active-only projection passed")
     }
 }

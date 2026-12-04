@@ -4,7 +4,7 @@ An independently versioned, provider-neutral HTTP contract for user-owned record
 
 ## Status
 
-**Draft: `1.0.0-draft.2`. Not a stable v1 release.** The repository is public and MIT-licensed. The normative draft, OpenAPI description, synthetic fixtures, and initial conformance cases are published here for review. The Go mock server and Kotlin/Swift HTTP adapters are executable in CI. A stable release still requires production identity/storage/provider integrations, durable recovery evidence, and security review. COMP-001/002 now have normative draft semantics and executable Go/Kotlin/Swift mock vectors; this is not production conformance evidence.
+**Draft: `1.0.0-draft.3`. Not a stable v1 release.** The repository is public and MIT-licensed. The normative draft, OpenAPI description, synthetic fixtures, and initial conformance cases are published here for review. The Go mock server and Kotlin/Swift HTTP adapters are executable in CI. A stable release still requires production identity/storage/provider integrations, durable recovery evidence, and security review. COMP-001/002 now have normative draft semantics and executable Go/Kotlin/Swift mock vectors; this is not production conformance evidence.
 
 ## Repository layout
 
@@ -26,11 +26,11 @@ The Go deterministic mock server and Kotlin/Swift HTTP adapters run in CI agains
 
 ## Versioning
 
-The draft identifier is `remote-vault`; the current document version is `1.0.0-draft.2`. Breaking changes may occur before the first stable release. Stable releases will use immutable Git tags and a documented compatibility policy.
+The draft identifier is `remote-vault`; the current document version is `1.0.0-draft.3`. Breaking changes may occur before the first stable release. Stable releases will use immutable Git tags and a documented compatibility policy.
 
 ## Integration adapter configuration
 
-The Kotlin and Swift adapters accept `REMOTE_VAULT_BASE_URL`, `REMOTE_VAULT_TOKEN_A` and `REMOTE_VAULT_TOKEN_B`. When the base URL is loopback, the adapters retain their mock-token defaults for local conformance. When targeting any non-loopback host, both bearer tokens are mandatory; the adapters fail closed instead of sending mock credentials to a remote service.
+The Kotlin and Swift adapters accept `REMOTE_VAULT_BASE_URL`, `REMOTE_VAULT_TOKEN_A` and `REMOTE_VAULT_TOKEN_B`. When the base URL is loopback, the adapters retain their mock-token defaults for local conformance. When targeting any non-loopback host, both bearer tokens are mandatory; the adapters fail closed instead of sending mock credentials to a remote service. The full suite is mutating: it creates/revokes devices, uploads recordings and exercises account deletion. It also requires both `REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true` and `REMOTE_VAULT_DISPOSABLE_IDENTITIES=true` before it will target a non-loopback host.
 
 Run these adapters only against a disposable integration deployment with two isolated synthetic test identities. They create devices and recordings and are not safe to run against production user data. Supply bearer tokens through your CI secret manager; never put tokens in source control, fixtures or command history.
 
@@ -48,7 +48,7 @@ REMOTE_VAULT_BASE_URL=https://vault-integration.example REMOTE_VAULT_TOKEN_A="$R
 
 ## Session-only live conformance
 
-Both adapters support `REMOTE_VAULT_SESSION_ONLY=true` to run only AUTH-001 and SESS-001/002. This mode is suitable for the first Ghif integration slice while the remaining device, recording, upload and deletion routes are still incomplete.
+Both adapters support `REMOTE_VAULT_SESSION_ONLY=true` to run only AUTH-001 and SESS-001/002. This mode revokes the tested session at the end; non-loopback runs therefore require the same explicit mutating-conformance and disposable-identity flags. Use `DeviceListOnly` for read-only live device-list verification.
 
 For a Ghif integration deployment, set `REMOTE_VAULT_BASE_URL` to the URL ending in `/remote-vault`, and provide two access tokens belonging to separate disposable synthetic identities through `REMOTE_VAULT_SESSION_TOKEN_A` and `REMOTE_VAULT_SESSION_TOKEN_B`. The test verifies unauthenticated rejection, both session projections, distinct session IDs, revocation of session A, and continued access for session B. **It revokes session A**, so never use production credentials or real user accounts.
 
@@ -56,6 +56,8 @@ Kotlin:
 ```sh
 REMOTE_VAULT_BASE_URL=https://ghif-integration.example/remote-vault \
 REMOTE_VAULT_SESSION_ONLY=true \
+REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true \
+REMOTE_VAULT_DISPOSABLE_IDENTITIES=true \
 REMOTE_VAULT_SESSION_TOKEN_A="$REMOTE_VAULT_SESSION_TOKEN_A" \
 REMOTE_VAULT_SESSION_TOKEN_B="$REMOTE_VAULT_SESSION_TOKEN_B" \
 java -jar /tmp/remote-vault-kotlin.jar
@@ -65,6 +67,8 @@ Swift:
 ```sh
 REMOTE_VAULT_BASE_URL=https://ghif-integration.example/remote-vault \
 REMOTE_VAULT_SESSION_ONLY=true \
+REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true \
+REMOTE_VAULT_DISPOSABLE_IDENTITIES=true \
 REMOTE_VAULT_SESSION_TOKEN_A="$REMOTE_VAULT_SESSION_TOKEN_A" \
 REMOTE_VAULT_SESSION_TOKEN_B="$REMOTE_VAULT_SESSION_TOKEN_B" \
 /tmp/remote-vault-swift
@@ -81,7 +85,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Local mock server
 
-The in-memory mock server is a development/conformance aid, not a production service. It uses deterministic IDs and timestamps and accepts test credentials in the form `Bearer mock:<subject>`.
+The in-memory mock server is a development/conformance aid, not a production service. It uses deterministic IDs and timestamps and accepts test credentials in the form `Bearer mock:<subject>`; the mock-only device-bound session vector uses `Bearer mock:<subject>:<device_id>`.
 
 ```sh
 go run ./cmd/mock-server
