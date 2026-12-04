@@ -298,7 +298,7 @@ components:
     AccountDeletionStatus:
       type: object
       additionalProperties: true
-      required: [deletion_id, state, requested_at, local_cleanup_remaining, provider_erasure_pending]
+      required: [deletion_id, state, requested_at, local_cleanup_remaining, provider_erasure_pending, backup_retention_pending, retention_exception_count]
       properties:
         deletion_id: {type: string}
         state: {type: string, enum: [local_cleanup_pending, provider_pending, backup_retention_pending, retention_exception, completed]}
