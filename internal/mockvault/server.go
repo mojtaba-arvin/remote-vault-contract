@@ -129,7 +129,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	case r.URL.Path == "/v1/devices" && r.Method == http.MethodGet:
 		items := make([]map[string]any,0)
-		for _,v := range s.devices { if v["subject"]==subject { items=append(items,public(v)) } }
+		for _,v := range s.devices { if v["subject"]==subject && v["revoked"] != true { items=append(items,public(v)) } }
 		write(w,http.StatusOK,map[string]any{"items":items})
 	case r.URL.Path == "/v1/devices" && r.Method == http.MethodPost:
 		var in map[string]any
