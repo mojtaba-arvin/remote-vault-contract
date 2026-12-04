@@ -405,3 +405,116 @@ func TestCompatibilityVectors(t *testing.T) {
 		t.Fatalf("COMP-002 unsupported major must fail closed with stable error: %d %#v", unsupported.Code, body)
 	}
 }
+
+
+func TestDeviceWriteIdempotencyAndRevocation(t *testing.T) {
+	h := New().Handler()
+	validKey := "device-write-idempotency-0001"
+
+	call := func(method, path, subject, deviceID, key string, payload map[string]any) *httptest.ResponseRecorder {
+		var body []byte
+		if payload != nil {
+			var err error
+			body, err = json.Marshal(payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		req := httptest.NewRequest(method, path, bytes.NewReader(body))
+		req.Header.Set("Authorization", "Bearer mock:"+subject)
+		if deviceID != "" {
+			req.Header.Set("Authorization", "Bearer mock:"+subject+":"+deviceID)
+		}
+		if key != "" {
+			req.Header.Set("Idempotency-Key", key)
+		}
+		response := httptest.NewRecorder()
+		h.ServeHTTP(response, req)
+		return response
+	}
+	register := func(subject, key, clientID string) *httptest.ResponseRecorder {
+		return call(http.MethodPost, "/v1/devices", subject, "", key, map[string]any{
+			"client_device_id": clientID,
+			"display_name": "Conformance device",
+			"platform": "android",
+		})
+	}
+	deviceID := func(t *testing.T, response *httptest.ResponseRecorder) string {
+		t.Helper()
+		var body map[string]any
+		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode device response: %v", err)
+		}
+		id, _ := body["device_id"].(string)
+		if id == "" {
+			t.Fatalf("device_id missing from response: %s", response.Body.String())
+		}
+		return id
+	}
+
+	first := register("user-a", validKey, "client-device-a")
+	if first.Code != http.StatusCreated {
+		t.Fatalf("DEV-003 first registration: got %d body=%s", first.Code, first.Body.String())
+	}
+	firstID := deviceID(t, first)
+
+	replay := register("user-a", validKey, "client-device-a")
+	if replay.Code != http.StatusOK || deviceID(t, replay) != firstID {
+		t.Fatalf("DEV-004 same-key replay must return original device: %d %s", replay.Code, replay.Body.String())
+	}
+
+	conflict := register("user-a", validKey, "different-client-device")
+	if conflict.Code != http.StatusConflict {
+		t.Fatalf("DEV-005 same key with changed body must conflict: %d %s", conflict.Code, conflict.Body.String())
+	}
+
+	if got := register("user-a", "", "missing-key-device").Code; got != http.StatusBadRequest {
+		t.Fatalf("DEV-006 missing idempotency key: got %d", got)
+	}
+	if got := register("user-a", "short", "short-key-device").Code; got != http.StatusBadRequest {
+		t.Fatalf("DEV-006 short idempotency key: got %d", got)
+	}
+	if got := register("user-a", strings.Repeat("x", 129), "long-key-device").Code; got != http.StatusBadRequest {
+		t.Fatalf("DEV-006 long idempotency key: got %d", got)
+	}
+	if got := register("user-a", " "+validKey, "padded-key-device").Code; got != http.StatusBadRequest {
+		t.Fatalf("DEV-006 whitespace-padded idempotency key: got %d", got)
+	}
+
+	otherSubject := register("user-b", validKey, "client-device-a")
+	if otherSubject.Code != http.StatusCreated || deviceID(t, otherSubject) == firstID {
+		t.Fatalf("DEV-007 idempotency keys must be subject-scoped: %d %s", otherSubject.Code, otherSubject.Body.String())
+	}
+
+	crossSubjectDelete := call(http.MethodDelete, "/v1/devices/"+firstID, "user-b", "", "", nil)
+	if crossSubjectDelete.Code != http.StatusNotFound {
+		t.Fatalf("DEV-009 cross-subject device must be hidden: got %d", crossSubjectDelete.Code)
+	}
+	unknownDelete := call(http.MethodDelete, "/v1/devices/not-a-device", "user-a", "", "", nil)
+	if unknownDelete.Code != http.StatusNotFound {
+		t.Fatalf("DEV-009 unknown device must be not found: got %d", unknownDelete.Code)
+	}
+
+	boundTokenSession := call(http.MethodGet, "/v1/session", "user-a", firstID, "", nil)
+	if boundTokenSession.Code != http.StatusOK || !strings.Contains(boundTokenSession.Body.String(), "\"active\":true") {
+		t.Fatalf("DEV-010 device-bound session should begin active: %d %s", boundTokenSession.Code, boundTokenSession.Body.String())
+	}
+
+	firstDelete := call(http.MethodDelete, "/v1/devices/"+firstID, "user-a", "", "", nil)
+	if firstDelete.Code != http.StatusNoContent {
+		t.Fatalf("DEV-008 owner revoke: got %d", firstDelete.Code)
+	}
+	repeatedDelete := call(http.MethodDelete, "/v1/devices/"+firstID, "user-a", "", "", nil)
+	if repeatedDelete.Code != http.StatusNoContent {
+		t.Fatalf("DEV-008 repeated owner revoke must remain idempotent: got %d", repeatedDelete.Code)
+	}
+
+	revokedSession := call(http.MethodGet, "/v1/session", "user-a", firstID, "", nil)
+	if revokedSession.Code != http.StatusOK || !strings.Contains(revokedSession.Body.String(), "\"active\":false") {
+		t.Fatalf("DEV-010 revoked session projection: %d %s", revokedSession.Code, revokedSession.Body.String())
+	}
+	rejectedBoundSession := call(http.MethodGet, "/v1/devices", "user-a", firstID, "", nil)
+	if rejectedBoundSession.Code != http.StatusUnauthorized {
+		t.Fatalf("DEV-010 revoked device-bound session must not authorize requests: got %d", rejectedBoundSession.Code)
+	}
+}
