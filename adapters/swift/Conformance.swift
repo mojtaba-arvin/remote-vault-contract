@@ -20,8 +20,8 @@ func configuredToken(_ name: String, _ fallback: String) -> String {
     return fallback
 }
 
-let tokenA = configuredToken("REMOTE_VAULT_TOKEN_A", tokenA)
-let tokenB = configuredToken("REMOTE_VAULT_TOKEN_B", tokenB)
+let tokenA = configuredToken("REMOTE_VAULT_TOKEN_A", "mock:adapter-swift-a")
+let tokenB = configuredToken("REMOTE_VAULT_TOKEN_B", "mock:adapter-swift-b")
 let session = URLSession(configuration: .ephemeral)
 
 func request(_ method: String, _ path: String, token: String? = nil, body: String? = nil,
