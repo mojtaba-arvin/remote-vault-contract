@@ -1,22 +1,22 @@
 # Ghif reference implementation compatibility map
 
 **Audit date:** 2026-12-04  
-**Ghif source revision audited:** `884619c232b517540c5a983b3e265f69ddc0910b`  
+**Ghif source revision audited:** `3360a3fe87528f98d3c3c370532586a8064f01b8`  
 **Status:** assessment only. Ghif does not currently claim conformance to this public draft.
 
 ## 1. Product boundary
 
 The Remote Vault repository owns the public, provider-neutral protocol, OpenAPI description and conformance suite. Ghif owns its self-hosted Go implementation, identity service, recording storage and local operations. The Ghif document `docs/contracts/REMOTE_VAULT_V1_DRAFT.md` explicitly marks its internal draft as not stable/not implemented and says exact paths/schemas are provisional. Do not treat that internal note or route-name similarity as public v1 compatibility.
 
-**Recommended direction:** if the product adopts this contract, implement its v1 routes additively in Ghif behind an explicit feature/configuration boundary, preserving existing Ghif routes for current clients. Do not make the self-hosted core depend on an unstable contract. A translation adapter is a fallback only if a documented architecture review rejects native routes; it must be versioned and deployable independently.
+**Recommended direction:** continue implementing the contract's v1 routes additively behind the existing explicit feature/configuration boundary, preserving Ghif's core routes for current clients. The session projection is now the first implemented slice; do not make the self-hosted core depend on an unstable contract. A translation adapter is a fallback only if a documented architecture review rejects native routes; it must be versioned and deployable independently.
 
 ## 2. Route and behavior mapping
 
-Public routes below are taken from this repository's `openapi/v1.yaml`. Ghif routes are taken from `internal/recordings/http.go`, `internal/identity/http.go`, `internal/identity/deletion_http.go` and `cmd/ghif/main.go` at the audited revision.
+Public routes below are taken from this repository's `openapi/v1.yaml`. Ghif routes are taken from `internal/recordings/http.go`, `internal/identity/http.go`, `internal/identity/deletion_http.go`, `internal/config/config.go` and `cmd/ghif/main.go` at the audited revision.
 
 | Capability | Public contract v1 draft | Ghif current routes | Assessment |
 |---|---|---|---|
-| Session projection | GET `/v1/session` | No matching route; Ghif has OTP challenge, verify, refresh and logout | Add a session projection or explicitly map it |
+| Session projection | GET `/v1/session`, DELETE `/v1/session` | GET/DELETE `/remote-vault/v1/session` when `GHIF_REMOTE_VAULT_API_ENABLED=true` | Implemented behind opt-in; clients use `/remote-vault` as base URL; live conformance pending |
 | OTP/auth issuance | Outside the public storage contract | POST `/v1/auth/otp/challenges`, POST `/v1/auth/otp/verify`, POST `/v1/auth/refresh`, POST `/v1/auth/logout` | Ghif-specific identity surface; may remain additive |
 | Devices | GET/POST `/v1/devices`; DELETE `/v1/devices/{device_id}` | GET/POST `/v1/devices`; DELETE `/v1/devices/{deviceID}` | Route shape aligns; verify request/response and error semantics |
 | Recording metadata | GET/POST `/v1/recordings`; GET/DELETE `/v1/recordings/{recording_id}` | GET `/v1/recordings`; GET/DELETE `/v1/recordings/{recordingID}`; create metadata is tied to upload finalization | Partial alignment; creation lifecycle differs |
@@ -29,6 +29,12 @@ Public routes below are taken from this repository's `openapi/v1.yaml`. Ghif rou
 | Recording deletion status | GET `/v1/recording-deletions/{deletion_id}` | DELETE recording returns 202; cleanup ledger is internal | Public status projection needs a route/mapping |
 | Media delivery | No matching route in current public draft | GET `/v1/recording-media/{recordingID}`, GET `/v1/recording-downloads/{recordingID}` | Ghif-specific extension; do not silently add to v1 without contract review |
 | Validation/events/processing | Not part of current public storage surface | `/v1/recording-validations/*`, `/v1/recording-events/*`, `/v1/recordings/{id}/processing*` | Separate product/VoxPipe integration; keep outside core storage contract |
+
+## 2.1 Implemented session slice — not full conformance
+
+At audited Ghif revision `3360a3fe87528f98d3c3c370532586a8064f01b8`, PRs [#100](https://github.com/mojtaba-arvin/ghif/pull/100) and [#102](https://github.com/mojtaba-arvin/ghif/pull/102) add the contract's session projection and revocation as `/remote-vault/v1/session`. The mount is disabled by default; enabling it requires `GHIF_REMOTE_VAULT_API_ENABLED=true` and `GHIF_AUTH_ENABLED=true`. The existing core `/v1` routes remain separate. The response exposes `session_id`, `device_id`, `expires_at` and `active`, and DELETE reuses Ghif's existing logout/revocation service.
+
+This is source-level implementation evidence only. The session-only Kotlin/Swift vectors now exist, but no live run against a Ghif integration deployment has been recorded. All other capability gaps below remain open, and no full-contract or stable-v1 compatibility claim is made.
 
 ## 3. Cross-cutting semantic gaps
 
