@@ -35,17 +35,12 @@ private fun field(item: String, name: String): String =
     Regex("\"" + Regex.escape(name) + "\"\\s*:\\s*\"([^\"]+)\"")
         .find(item)?.groupValues?.get(1) ?: error("device item is missing $name")
 
-private fun revoked(item: String): Boolean {
-    val match = Regex("\"revoked\"\\s*:\\s*(true|false)").find(item)
-        ?: error("device item is missing revoked")
-    return match.groupValues[1] == "true"
-}
-
 fun main() {
     val tokenA = required("REMOTE_VAULT_SESSION_TOKEN_A", "mock:device-list-a")
     val tokenB = required("REMOTE_VAULT_SESSION_TOKEN_B", "mock:device-list-b")
     val expectedA = required("REMOTE_VAULT_DEVICE_LIST_CLIENT_DEVICE_ID_A", "device-list-a-active")
     val expectedB = required("REMOTE_VAULT_DEVICE_LIST_CLIENT_DEVICE_ID_B", "device-list-b-active")
+    val expectedRevokedA = required("REMOTE_VAULT_DEVICE_LIST_REVOKED_CLIENT_DEVICE_ID_A", "device-list-a-revoked")
 
     check(get("/v1/devices").statusCode() == 401) { "AUTH-001 unauthenticated device list must be rejected" }
     val responseA = get("/v1/devices", tokenA)
@@ -66,24 +61,26 @@ fun main() {
           itemsB.none { field(it, "client_device_id") == expectedA }) {
         "AUTH-003 device lists must be isolated by authenticated subject"
     }
+    check(itemsA.none { field(it, "client_device_id") == expectedRevokedA }) {
+        "DEV-009 revoked devices must be hidden from the active list"
+    }
 
     for (item in itemsA + itemsB) {
         field(item, "device_id")
         field(item, "client_device_id")
         field(item, "platform")
         OffsetDateTime.parse(field(item, "created_at"))
-        revoked(item)
         check(!item.contains("\"subject\"")) { "device projection must not expose subject" }
     }
 
     if (loopback) {
-        check(itemsA.size == 2 && itemsA.count { revoked(it) } == 1) {
-            "mock fixture must expose one active and one revoked device for identity A"
+        check(itemsA.size == 1 && itemsA.none { field(it, "client_device_id") == expectedRevokedA }) {
+            "mock fixture must hide the revoked device from identity A's active list"
         }
-        check(itemsB.size == 1 && itemsB.none { revoked(it) }) {
-            "mock fixture must expose one active device for identity B"
+        check(itemsB.size == 1) {
+            "mock fixture must expose only identity B's active device"
         }
     }
 
-    println("Kotlin device-list-only adapter: AUTH-001, DEV-003, AUTH-003, active/revoked projection passed")
+    println("Kotlin device-list-only adapter: AUTH-001, DEV-003, AUTH-003, DEV-009 active-only projection passed")
 }
