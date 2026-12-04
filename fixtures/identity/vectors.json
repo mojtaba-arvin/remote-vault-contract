@@ -1,0 +1,21 @@
+{
+  "profile": "remote-vault-production-identity-v1",
+  "fixture_class": "synthetic-test-vector-manifest",
+  "security_notice": "Synthetic test-only issuer and claims; never use as production credentials.",
+  "vectors": [
+    {"id":"IDN-001","token_case":"valid_signed_access_token","claims":{"iss":"https://identity.test.invalid","aud":["remote-vault-test"],"sub":"user-a","iat":"valid","exp":"valid","scope":"vault:read"},"expected":{"status":200,"error_code":null}},
+    {"id":"IDN-002","token_case":"missing_or_malformed_bearer","expected":{"status":401,"error_code":"UNAUTHENTICATED"}},
+    {"id":"IDN-003","token_case":"expired_access_token","claims":{"iss":"https://identity.test.invalid","aud":["remote-vault-test"],"sub":"user-a","iat":"valid","exp":"expired"},"expected":{"status":401,"error_code":"UNAUTHENTICATED"}},
+    {"id":"IDN-004","token_case":"wrong_issuer","claims":{"iss":"https://untrusted.test.invalid","aud":["remote-vault-test"],"sub":"user-a","iat":"valid","exp":"valid"},"expected":{"status":401,"error_code":"UNAUTHENTICATED"}},
+    {"id":"IDN-005","token_case":"wrong_audience","claims":{"iss":"https://identity.test.invalid","aud":["another-api"],"sub":"user-a","iat":"valid","exp":"valid"},"expected":{"status":401,"error_code":"UNAUTHENTICATED"}},
+    {"id":"IDN-006","token_case":"invalid_signature_or_disallowed_algorithm","signature":"invalid-or-disallowed","expected":{"status":401,"error_code":"UNAUTHENTICATED"}},
+    {"id":"IDN-007","token_case":"unknown_kid_after_bounded_jwks_refresh","header":{"kid":"unknown-test-key"},"expected":{"status":401,"error_code":"UNAUTHENTICATED"}},
+    {"id":"IDN-008","token_case":"revoked_token","claims":{"iss":"https://identity.test.invalid","aud":["remote-vault-test"],"sub":"user-a","jti":"revoked-token","iat":"valid","exp":"valid"},"expected":{"status":401,"error_code":"UNAUTHENTICATED"}},
+    {"id":"IDN-009","token_case":"missing_operation_scope","claims":{"iss":"https://identity.test.invalid","aud":["remote-vault-test"],"sub":"user-a","scope":"vault:read"},"request":{"required_scope":"vault:write"},"expected":{"status":403,"error_code":"FORBIDDEN"}},
+    {"id":"IDN-010","token_case":"valid_token_for_other_subject_resource","claims":{"iss":"https://identity.test.invalid","aud":["remote-vault-test"],"sub":"user-a","scope":"vault:read"},"resource_owner":"user-b","expected":{"status":404,"error_code":"NOT_FOUND"}},
+    {"id":"IDN-011","token_case":"client_subject_or_tenant_override","claims":{"iss":"https://identity.test.invalid","aud":["remote-vault-test"],"sub":"user-a"},"request":{"subject_override":"user-b","tenant_override":"tenant-b"},"expected":{"status":404,"error_code":"NOT_FOUND"}},
+    {"id":"IDN-012","token_case":"jwks_unavailable_without_acceptable_cached_key","jwks":"unavailable","expected":{"status":401,"error_code":"UNAUTHENTICATED"}},
+    {"id":"IDN-013","token_case":"signing_key_rotation","keys":{"old":"valid-during-overlap","new":"active"},"expected":{"status":200,"invariant":"retired key rejected after overlap deadline"}},
+    {"id":"IDN-014","token_case":"id_token_instead_of_access_token","header":{"typ":"JWT"},"expected":{"status":401,"error_code":"UNAUTHENTICATED"}}
+  ]
+}
