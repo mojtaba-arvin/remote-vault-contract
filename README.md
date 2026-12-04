@@ -46,6 +46,32 @@ swiftc -parse-as-library adapters/swift/Conformance.swift -o /tmp/remote-vault-s
 REMOTE_VAULT_BASE_URL=https://vault-integration.example REMOTE_VAULT_TOKEN_A="$REMOTE_VAULT_TOKEN_A" REMOTE_VAULT_TOKEN_B="$REMOTE_VAULT_TOKEN_B" /tmp/remote-vault-swift
 ```
 
+## Session-only live conformance
+
+Both adapters support `REMOTE_VAULT_SESSION_ONLY=true` to run only AUTH-001 and SESS-001/002. This mode is suitable for the first Ghif integration slice while the remaining device, recording, upload and deletion routes are still incomplete.
+
+For a Ghif integration deployment, set `REMOTE_VAULT_BASE_URL` to the URL ending in `/remote-vault`, and provide two access tokens belonging to separate disposable synthetic identities through `REMOTE_VAULT_SESSION_TOKEN_A` and `REMOTE_VAULT_SESSION_TOKEN_B`. The test verifies unauthenticated rejection, both session projections, distinct session IDs, revocation of session A, and continued access for session B. **It revokes session A**, so never use production credentials or real user accounts.
+
+Kotlin:
+```sh
+REMOTE_VAULT_BASE_URL=https://ghif-integration.example/remote-vault \
+REMOTE_VAULT_SESSION_ONLY=true \
+REMOTE_VAULT_SESSION_TOKEN_A="$REMOTE_VAULT_SESSION_TOKEN_A" \
+REMOTE_VAULT_SESSION_TOKEN_B="$REMOTE_VAULT_SESSION_TOKEN_B" \
+java -jar /tmp/remote-vault-kotlin.jar
+```
+
+Swift:
+```sh
+REMOTE_VAULT_BASE_URL=https://ghif-integration.example/remote-vault \
+REMOTE_VAULT_SESSION_ONLY=true \
+REMOTE_VAULT_SESSION_TOKEN_A="$REMOTE_VAULT_SESSION_TOKEN_A" \
+REMOTE_VAULT_SESSION_TOKEN_B="$REMOTE_VAULT_SESSION_TOKEN_B" \
+/tmp/remote-vault-swift
+```
+
+CI runs this mode against the deterministic mock server. A live Ghif run is not yet recorded. Passing this subset does not establish full contract or stable-v1 compatibility.
+
 The public vectors still require the target implementation to expose the contract routes and semantics. Current Ghif route differences are tracked in [the compatibility map](docs/integrations/GHIF_COMPATIBILITY.md) and implementation work in [Ghif #99](https://github.com/mojtaba-arvin/ghif/issues/99).
 
 ## License
