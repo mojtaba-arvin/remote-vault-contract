@@ -8,14 +8,14 @@ This review covers the published normative draft, OpenAPI document, deterministi
 
 | ID | Severity | Finding | Required disposition |
 |---|---|---|---|
-| RV-SEC-001 | Critical | The mock server accepts `Bearer mock:<subject>`; this is intentionally forgeable and has no issuer, audience, signature or expiry proof. The listener is now restricted to loopback by default and rejects non-loopback binds. | Keep the mock test-only and loopback-only. Production implementations MUST use verified bearer credentials and MUST NOT reuse this parser. Add a production-auth conformance profile before stable v1. |
-| RV-SEC-002 | High | The deterministic mock now validates Content-Range, part digest, total size, part boundaries, duplicate-part conflicts and complete-object SHA-256. Production durability, bounded streaming and crash recovery are not proven by this in-memory implementation. | Keep production upload streaming/durability tests as a stable-v1 gate; extend the shared adapters to all UP vectors (#11). |
-| RV-SEC-003 | High | The mock now binds idempotency keys to subject, operation and normalized request and rejects changed-payload reuse. Its ledger is in-memory and cannot prove durable replay after process restart. | Implement durable production idempotency storage and crash/restart replay tests before stable v1. |
-| RV-SEC-004 | High | The mock now validates canonical unpadded base64url 256-bit receipts and stores only a SHA-256 digest. The test receipt is intentionally synthetic. Production still requires a keyed digest, rate limiting, secret rotation and abuse monitoring. | Implement production receipt keying/rate limits and test invalid, replayed and cross-subject receipt use (#11/#12). |
-| RV-SEC-005 | High | The mock now returns opaque base64url cursors bound to the subject and stable ID ordering. The cursor is not signed, encrypted or expiring and is not suitable for production. | Add authenticated/expiring production cursors and PAGE-001/002 tests (#11/#12). |
-| RV-SEC-006 | High | Current in-memory mock cannot prove durability, crash recovery, transactional ownership boundaries or deletion completion. | State explicitly as mock-only; production acceptance requires durable adapter integration and crash/restart tests. |
-| RV-SEC-007 | Medium | Mock errors now include `request_id`, but request/response schema parity and the full stable error-code matrix are not yet exhaustively validated. | Add OpenAPI schema validation and shared error-envelope vectors (#11). |
-| RV-SEC-008 | Medium | The contract has no formal threat model, rate-limit policy, abuse controls, key rotation profile or operational incident procedure. | Complete `docs/security/THREAT_MODEL.md` and security checklist before stable v1. |
+| RV-SEC-001 | Critical | The mock accepts intentionally forgeable `Bearer mock:<subject>` credentials. Its listener is restricted to loopback, but it has no issuer, audience, signature or expiry proof. | Keep test-only and loopback-only. Production MUST validate verified bearer credentials and MUST NOT reuse the mock parser. Track profile and integration evidence in #18. |
+| RV-SEC-002 | High | The mock validates upload ranges, part digests, boundaries, duplicate conflicts and complete-object SHA-256. It is in-memory and does not prove bounded streaming, durable writes or crash recovery. | Define and verify durable upload behavior against actual storage adapters in #19. |
+| RV-SEC-003 | High | Mock idempotency is scoped to subject, operation and normalized request, but its ledger is in-memory. | Prove persistence, transactional boundaries and restart replay against production adapters in #19. |
+| RV-SEC-004 | High | Mock receipts use canonical 256-bit base64url values and digest-only lookup. Production still requires keyed digests, key lifecycle, constant-time comparison, rate limits and abuse monitoring. | Define and test the production receipt profile in #20. |
+| RV-SEC-005 | High | Mock cursors are subject-bound but unsigned, unencrypted and non-expiring. | Define authenticated/expiring cursors, scope binding and replay policy in #20. |
+| RV-SEC-006 | High | The in-memory mock cannot prove durability, crash recovery, transactional ownership boundaries or deletion completion. | Require durable adapter, worker, backup and provider-erasure evidence; coordinate #19 and #21. |
+| RV-SEC-007 | Medium | Mock errors include request IDs, but exhaustive production schema validation, rate limiting and safe operational logging are not established. | Define API abuse, request-ID, logging and operational controls in #21; retain schema validation as a CI requirement. |
+| RV-SEC-008 | Medium | Threat model, rate-limit policy, abuse controls, key rotation and incident procedures need production-specific ownership and evidence. | Maintain the threat model in `docs/security/THREAT_MODEL.md`; operational controls and tested runbooks are tracked in #21. |
 
 ## Threat model boundaries
 
@@ -31,18 +31,43 @@ Primary threats: cross-tenant IDOR, forged/expired/replayed credentials, receipt
 - [ ] Go, Kotlin and Swift adapters pass the same normative case IDs against the same mock behavior.
 - [ ] OpenAPI request and response schemas are validated, not merely YAML-parsed.
 - [ ] Fuzz/property tests cover parsers, ranges, cursors, idempotency and receipt decoding.
-- [ ] Production identity validation and authorization integration profile is independently tested.
-- [ ] Durable upload finalization, deletion and restart/recovery behavior are proven against supported storage adapters.
-- [ ] Provider deletion, backup retention and legal-hold states remain distinct and evidence-backed.
-- [ ] Compatibility and deprecation policy is approved.
+- [ ] Production identity validation and authorization integration profile is independently tested (#18).
+- [ ] Durable upload finalization, idempotency and restart/recovery behavior are proven against supported storage adapters (#19).
+- [ ] Receipt/cursor cryptography, key lifecycle and abuse controls are production-tested (#20).
+- [ ] Provider deletion, backup retention, legal-hold states, incident response and operational recovery are evidence-backed (#21).
+- [ ] Compatibility and deprecation policy is approved (#15).
 - [ ] A security review of the production implementation and deployment configuration is completed.
 - [ ] Release owner explicitly approves the immutable stable tag.
 
 Until every box is checked, publish only draft versions and do not advertise stable v1 conformance.
 
+## Mitigation update — loopback and mock conformance
 
-## Mitigation update — PR #13 and loopback hardening
+PR #13 hardened deterministic mock behavior for upload integrity, idempotency, receipt decoding, subject-bound cursors and request IDs. PR #16 adds and tests a loopback-only listener boundary for the forgeable mock identity scheme. PR #14 completes mock-applicable cross-language vectors; PR #17 defines COMP-001/002 compatibility semantics.
 
-PR #13 hardened deterministic mock behavior for upload integrity, idempotency, receipt decoding, subject-bound cursors and request IDs. PR #16 adds and tests a loopback-only listener boundary for the forgeable mock identity scheme. Neither change closes production identity, durable storage, cryptographic cursor, keyed receipt digest/rate-limit or crash-recovery requirements.
+These changes close only mock/test-harness portions of the findings. They do not close production identity, durable storage, cryptographic cursor, keyed receipt digest/rate-limit, cleanup crash-recovery, backup-retention or provider-erasure requirements.
 
-The in-memory mock has now closed part of RV-SEC-002 through RV-SEC-005 and RV-SEC-007 for deterministic test behavior: strict upload range/digest/full-object verification, subject/operation/request-scoped idempotency, canonical deletion receipt decoding with digest-only lookup, subject-bound cursors, and request IDs on errors. These changes do not close the corresponding production findings because the mock has no durable storage, cryptographic cursor, keyed receipt digest/rate limit, production identity verification or crash-recovery proof. See `conformance/ADAPTER_MATRIX.md`, #11 and #12.
+## Production implementation inventory — 2026-12-04
+
+This repository-level review distinguishes deterministic mock coverage from production evidence. The current repository does **not** contain a deployable production Remote Vault API implementation.
+
+| Security surface | Current repository evidence | Production disposition |
+|---|---|---|
+| Runtime/server | `cmd/mock-server/main.go` starts the deterministic mock only. | No production API runtime to review. |
+| Identity | `internal/mockvault/server.go` accepts `Bearer mock:<subject>`; it does not verify issuer, audience, signature, expiry, revocation or scopes. | Test-only identity. Loopback binding limits exposure but does not make the credential trustworthy. |
+| Metadata and idempotency | Devices, recordings, uploads, deletions and idempotency entries are held in process-local Go maps. | No durable transactions, persistence, retention or restart replay evidence. |
+| Upload bytes | Parts are held in memory and assembled in process memory. | No durable object-store adapter, streaming-to-storage proof, quota accounting or crash-safe finalization. |
+| Deletion | The mock creates synthetic deletion states; there is no cleanup worker or provider adapter. | No proof of local object erasure, provider erasure, backup expiry or retry after worker/process failure. |
+| Deletion receipts | Mock lookup uses an unkeyed SHA-256 digest of the synthetic receipt. | No production keyed digest, key rotation, abuse/rate-limit or monitoring evidence. |
+| Pagination cursors | Mock cursor is base64url-encoded subject/offset data without authentication, encryption or expiry. | Not safe as a production cursor; tampering and replay protections remain required. |
+| Operations | No production deployment configuration, incident runbook, key lifecycle procedure or backup/restore evidence is included. | Operational security acceptance remains unassessed. |
+
+
+## Production workstream ownership
+
+- #18 — verified identity, issuer/audience/signature/JWKS, revocation, scopes and tenant authorization.
+- #19 — durable upload, idempotency, bounded streaming, persistence boundaries and restart/recovery.
+- #20 — keyed deletion receipts, authenticated cursors, key rotation, replay and abuse controls.
+- #21 — provider/backup erasure, retention/legal hold, quotas, safe logging and incident operations.
+
+All four workstreams can progress independently. Their artifacts in this contract repository are normative profiles and conformance requirements only. Acceptance requires evidence from a deployable implementation and identified storage/provider adapters. Mock-only CI cannot satisfy production acceptance. Umbrella #12 and conformance umbrella #2 remain open until their full acceptance criteria are met.
