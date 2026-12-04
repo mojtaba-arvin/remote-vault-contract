@@ -48,7 +48,7 @@ REMOTE_VAULT_BASE_URL=https://vault-integration.example REMOTE_VAULT_TOKEN_A="$R
 
 ## Session-only live conformance
 
-Both adapters support `REMOTE_VAULT_SESSION_ONLY=true` to run only AUTH-001 and SESS-001/002. This mode is suitable for the first Ghif integration slice while the remaining device, recording, upload and deletion routes are still incomplete.
+Both adapters support `REMOTE_VAULT_SESSION_ONLY=true` to run only AUTH-001 and SESS-001/002. This mode revokes the tested session at the end; non-loopback runs therefore require the same explicit mutating-conformance and disposable-identity flags. Use `DeviceListOnly` for read-only live device-list verification.
 
 For a Ghif integration deployment, set `REMOTE_VAULT_BASE_URL` to the URL ending in `/remote-vault`, and provide two access tokens belonging to separate disposable synthetic identities through `REMOTE_VAULT_SESSION_TOKEN_A` and `REMOTE_VAULT_SESSION_TOKEN_B`. The test verifies unauthenticated rejection, both session projections, distinct session IDs, revocation of session A, and continued access for session B. **It revokes session A**, so never use production credentials or real user accounts.
 
@@ -67,6 +67,8 @@ Swift:
 ```sh
 REMOTE_VAULT_BASE_URL=https://ghif-integration.example/remote-vault \
 REMOTE_VAULT_SESSION_ONLY=true \
+REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true \
+REMOTE_VAULT_DISPOSABLE_IDENTITIES=true \
 REMOTE_VAULT_SESSION_TOKEN_A="$REMOTE_VAULT_SESSION_TOKEN_A" \
 REMOTE_VAULT_SESSION_TOKEN_B="$REMOTE_VAULT_SESSION_TOKEN_B" \
 /tmp/remote-vault-swift
