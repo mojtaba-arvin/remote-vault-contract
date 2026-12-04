@@ -11,8 +11,8 @@ import re
 import sys
 from pathlib import Path
 
-CASE_ID = re.compile(r"^[A-Z][A-Z0-9]*-\\d{3}$")
-CASE_GROUP = re.compile(r"^([A-Z][A-Z0-9]*)-(\\d{3})(?:\\.\\.(\\d{3}))?$")
+CASE_ID = re.compile(r"^[A-Z][A-Z0-9]*-\d{3}$")
+CASE_GROUP = re.compile(r"^([A-Z][A-Z0-9]*)-(\d{3})(?:\.\.(\d{3}))?$")
 IDN_EXPECTED = {
     **{f"IDN-{n:03d}": 401 for n in (2, 3, 4, 5, 6, 7, 8, 12, 14)},
     "IDN-001": 200,
