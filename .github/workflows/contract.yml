@@ -41,17 +41,17 @@ jobs:
         run: |
           go run ./cmd/mock-server > /tmp/remote-vault-mock.log 2>&1 &
           echo $! > /tmp/remote-vault-mock.pid
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:8090/healthz; then exit 0; fi
-            sleep 1
-          done
-          cat /tmp/remote-vault-mock.log
-          exit 1
+          if ! go run ./scripts/wait-for-http.go http://127.0.0.1:8090/healthz; then
+            cat /tmp/remote-vault-mock.log
+            exit 1
+          fi
       - name: execute Kotlin conformance cases
         run: java -jar /tmp/remote-vault-kotlin.jar
 
   swift-adapter:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
+    container:
+      image: swift:6.0.3-jammy
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -63,11 +63,9 @@ jobs:
         run: |
           go run ./cmd/mock-server > /tmp/remote-vault-mock.log 2>&1 &
           echo $! > /tmp/remote-vault-mock.pid
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:8090/healthz; then exit 0; fi
-            sleep 1
-          done
-          cat /tmp/remote-vault-mock.log
-          exit 1
+          if ! go run ./scripts/wait-for-http.go http://127.0.0.1:8090/healthz; then
+            cat /tmp/remote-vault-mock.log
+            exit 1
+          fi
       - name: execute Swift conformance cases
         run: /tmp/remote-vault-swift
