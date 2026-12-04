@@ -149,6 +149,9 @@ fun main() {
     val malformedDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data,
         mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="))
     expect(malformedDigest.statusCode() == 400, "UP-011 malformed Content-Digest must fail")
+    val legacyDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data,
+        mapOf("Content-Range" to "bytes 0-2/3", "Digest" to digestHeader(data)))
+    expect(legacyDigest.statusCode() == 400, "UP-011 legacy Digest header must fail")
     val badDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="))
     expect(badDigest.statusCode() == 422, "UP-005 invalid part digest must fail")
     val range = mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to digestHeader(data))
