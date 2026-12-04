@@ -71,7 +71,7 @@ paths:
       operationId: listDevices
       responses:
         "200":
-          description: Devices owned by the authenticated subject
+          description: Active devices owned by the authenticated subject; revoked devices are omitted
           content:
             application/json:
               schema:
