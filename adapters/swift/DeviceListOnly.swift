@@ -62,6 +62,7 @@ func validate(_ items: [[String: Any]]) throws {
         try expect(item["device_id"] as? String != nil, "device_id must be a string")
         try expect(item["client_device_id"] as? String != nil, "client_device_id must be a string")
         try expect(item["platform"] as? String != nil, "platform must be a string")
+        try expect(item["revoked"] as? Bool == false, "active device list must expose only revoked:false devices")
         guard let createdAt = item["created_at"] as? String else {
             throw DeviceListFailure(description: "created_at must be a string")
         }
