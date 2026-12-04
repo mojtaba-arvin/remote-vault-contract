@@ -17,8 +17,11 @@ private fun configuredToken(name: String, fallback: String): String {
     return fallback
 }
 
-private val tokenA = configuredToken("REMOTE_VAULT_TOKEN_A", "mock:adapter-kotlin-a")
-private val tokenB = configuredToken("REMOTE_VAULT_TOKEN_B", "mock:adapter-kotlin-b")
+private val sessionOnly = System.getenv("REMOTE_VAULT_SESSION_ONLY")?.equals("true", ignoreCase = true) == true
+private val tokenA = if (sessionOnly) "" else configuredToken("REMOTE_VAULT_TOKEN_A", "mock:adapter-kotlin-a")
+private val tokenB = if (sessionOnly) "" else configuredToken("REMOTE_VAULT_TOKEN_B", "mock:adapter-kotlin-b")
+private val sessionTokenA = if (sessionOnly) configuredToken("REMOTE_VAULT_SESSION_TOKEN_A", "mock:session-kotlin-a") else ""
+private val sessionTokenB = if (sessionOnly) configuredToken("REMOTE_VAULT_SESSION_TOKEN_B", "mock:session-kotlin-b") else ""
 private const val idem = "adapter-kotlin-key-0001"
 
 private fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
@@ -49,7 +52,36 @@ private fun expect(condition: Boolean, message: String) {
     check(condition) { "CONFORMANCE FAILURE: $message" }
 }
 
+private fun runSessionOnly() {
+    val unauthenticated = call("GET", "/v1/session")
+    expect(unauthenticated.statusCode() == 401, "AUTH-001 missing bearer must be rejected")
+
+    val first = call("GET", "/v1/session", sessionTokenA)
+    expect(first.statusCode() == 200, "SESS-001 first authenticated session projection")
+    val firstID = field(first.body(), "session_id") ?: error("missing first session_id")
+    val firstExpiry = field(first.body(), "expires_at") ?: error("missing first expires_at")
+    java.time.OffsetDateTime.parse(firstExpiry)
+    expect(Regex("\"active\"\\s*:\\s*true").containsMatchIn(first.body()), "first session must be active")
+
+    val second = call("GET", "/v1/session", sessionTokenB)
+    expect(second.statusCode() == 200, "SESS-001 second authenticated session projection")
+    val secondID = field(second.body(), "session_id") ?: error("missing second session_id")
+    val secondExpiry = field(second.body(), "expires_at") ?: error("missing second expires_at")
+    java.time.OffsetDateTime.parse(secondExpiry)
+    expect(firstID != secondID, "session IDs must be isolated between identities")
+    expect(Regex("\"active\"\\s*:\\s*true").containsMatchIn(second.body()), "second session must be active")
+
+    expect(call("DELETE", "/v1/session", sessionTokenA).statusCode() == 204, "SESS-002 owner can revoke the current session")
+    expect(call("GET", "/v1/session", sessionTokenA).statusCode() == 401, "revoked session must be rejected")
+    expect(call("GET", "/v1/session", sessionTokenB).statusCode() == 200, "revoking one session must not revoke another identity")
+    println("Kotlin session-only adapter: AUTH-001, SESS-001/002 passed")
+}
+
 fun main() {
+    if (sessionOnly) {
+        runSessionOnly()
+        return
+    }
     val compatibilityFixture = java.io.File("fixtures/compat-unknown-response-field.json").readText()
     expect(field(compatibilityFixture, "session_id") == "fixture-session-001" &&
         Regex("\"active\"\\s*:\\s*true").containsMatchIn(compatibilityFixture), "COMP-001 known response properties remain usable when unknown optional fields are present")
@@ -165,8 +197,8 @@ fun main() {
     val oversized = call("POST", "/v1/recordings", tokenA, json(oversizedBody), mapOf("Idempotency-Key" to "adapter-kotlin-size-limit-0001"))
     expect(oversized.statusCode() == 413 && oversized.body().contains("SIZE_LIMIT"), "SIZE-001 oversized JSON is rejected before buffering")
 
-    val sessionDelete = call("DELETE", "/v1/session", "mock:adapter-session-revoke")
-    expect(sessionDelete.statusCode() == 204 && call("GET", "/v1/session", "mock:adapter-session-revoke").statusCode() == 401, "SESS-002 revoked session must be rejected")
+    val sessionDelete = call("DELETE", "/v1/session", tokenA)
+    expect(sessionDelete.statusCode() == 204 && call("GET", "/v1/session", tokenA).statusCode() == 401, "SESS-002 revoked session must be rejected")
 
     println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
 }
