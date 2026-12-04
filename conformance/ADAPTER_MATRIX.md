@@ -6,7 +6,7 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 |---|---:|---:|---:|
 | AUTH-001..003 | yes | yes | yes |
 | SESS-001..002 | yes | yes | yes |
-| DEV-001..002 | yes | yes | yes |
+| DEV-001..010 | yes | yes | yes |
 | IDEM-001..002 | yes | yes | yes |
 | UP-001..008, UP-010..011 | yes | yes | yes |
 | UP-009 | no | no | no |
@@ -19,7 +19,7 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 
 ## Session-only live mode
 
-Kotlin and Swift also expose `REMOTE_VAULT_SESSION_ONLY=true`, which executes AUTH-001 and SESS-001/002 using separate `REMOTE_VAULT_SESSION_TOKEN_A/B` credentials. CI runs this isolated mode against the mock server before the full adapter suite. A live Ghif execution has not yet been performed; the mode revokes session A and must use disposable identities.
+Kotlin and Swift also expose `REMOTE_VAULT_SESSION_ONLY=true`, which executes AUTH-001 and SESS-001/002 using separate `REMOTE_VAULT_SESSION_TOKEN_A/B` credentials. CI runs this isolated mode against the mock server before the full adapter suite. A live Ghif execution has not yet been performed; the mode revokes session A and must use disposable identities. The full mutating conformance adapters also reject non-loopback targets unless both `REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true` and `REMOTE_VAULT_DISPOSABLE_IDENTITIES=true` are set. CI always uses the deterministic loopback mock; no live device-write execution is claimed.
 
 ## Explicitly deferred cases
 
