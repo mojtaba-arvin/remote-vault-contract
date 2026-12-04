@@ -79,6 +79,13 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if deviceID != "" {
+		boundDevice := s.devices[deviceID]
+		if boundDevice == nil || boundDevice["subject"] != subject {
+			writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
+			return
+		}
+	}
 	if deviceID != "" && s.revokedDevices[deviceID] && !(r.URL.Path == "/v1/session" && r.Method == http.MethodGet) {
 		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
 		return
