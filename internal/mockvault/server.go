@@ -140,7 +140,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		if (platform!="" && platform!="android" && platform!="ios" && platform!="web" && platform!="desktop" && platform!="other") || strings.TrimSpace(clientID)=="" || len(clientID)>128 { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		if s.replay(w,subject,"device.create",r.Header.Get("Idempotency-Key"),in) { return }
 		for _,v:=range s.devices {
-			if v["subject"]==subject && v["client_device_id"]==clientID {
+			if v["subject"]==subject && v["client_device_id"]==clientID && v["revoked"] != true {
 				body:=public(v); s.remember(subject,"device.create",r.Header.Get("Idempotency-Key"),in,http.StatusOK,body)
 				write(w,http.StatusOK,body); return
 			}
@@ -352,7 +352,17 @@ func parseContentDigest(value string) ([]byte, bool) {
 	return digest, true
 }
 
-func validIdempotencyKey(key string) bool { return len(key)>=16 && len(key)<=128 && strings.TrimSpace(key)==key }
+func validIdempotencyKey(key string) bool {
+	if len(key) < 16 || len(key) > 128 {
+		return false
+	}
+	for i := 0; i < len(key); i++ {
+		if key[i] < 0x21 || key[i] > 0x7e {
+			return false
+		}
+	}
+	return true
+}
 func receiptHash(receipt string) (string,bool) {
 	if len(receipt)!=43 { return "",false }
 	decoded,err:=base64.RawURLEncoding.DecodeString(receipt)
@@ -378,7 +388,7 @@ func decode(w http.ResponseWriter,r *http.Request,dst any) bool {
 	}
 	return true
 }
-func public(v map[string]any) map[string]any { out:=map[string]any{}; for k,x:=range v { if k!="subject" { out[k]=x } }; return out }
+func public(v map[string]any) map[string]any { out:=map[string]any{}; for k,x:=range v { if k!="subject" && k!="revoked" { out[k]=x } }; return out }
 func write(w http.ResponseWriter,status int,v any) { w.Header().Set("Content-Type","application/json"); w.Header().Set("Cache-Control","no-store"); w.WriteHeader(status); _=json.NewEncoder(w).Encode(v) }
 func writeError(w http.ResponseWriter,status int,code string) { write(w,status,map[string]any{"error":map[string]any{"code":code,"message":code,"retryable":false,"request_id":"mock-request"}}) }
 func (s *Server) id() string { s.next++; return fmt.Sprintf("mock-%08d",s.next) }
