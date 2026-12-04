@@ -59,6 +59,7 @@ jobs:
           REMOTE_VAULT_SESSION_TOKEN_B: "mock:device-list-b"
           REMOTE_VAULT_DEVICE_LIST_CLIENT_DEVICE_ID_A: "device-list-a-active"
           REMOTE_VAULT_DEVICE_LIST_CLIENT_DEVICE_ID_B: "device-list-b-active"
+          REMOTE_VAULT_DEVICE_LIST_REVOKED_CLIENT_DEVICE_ID_A: "device-list-a-revoked"
         run: java -jar /tmp/remote-vault-kotlin-device-list.jar
       - name: execute Kotlin conformance cases
         run: java -jar /tmp/remote-vault-kotlin.jar
@@ -96,6 +97,7 @@ jobs:
           REMOTE_VAULT_SESSION_TOKEN_B: "mock:device-list-b"
           REMOTE_VAULT_DEVICE_LIST_CLIENT_DEVICE_ID_A: "device-list-a-active"
           REMOTE_VAULT_DEVICE_LIST_CLIENT_DEVICE_ID_B: "device-list-b-active"
+          REMOTE_VAULT_DEVICE_LIST_REVOKED_CLIENT_DEVICE_ID_A: "device-list-a-revoked"
         run: /tmp/remote-vault-swift-device-list
       - name: execute Swift conformance cases
         run: /tmp/remote-vault-swift
