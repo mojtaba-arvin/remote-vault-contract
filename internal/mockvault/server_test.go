@@ -518,14 +518,16 @@ func TestDeviceWriteIdempotencyAndRevocation(t *testing.T) {
 		t.Fatalf("DEV-010 revoked device-bound session must not authorize requests: got %d", rejectedBoundSession.Code)
 	}
 
+	reRegistered := register("user-a", "device-write-idempotency-0002", "client-device-a")
+	reRegisteredID := deviceID(t, reRegistered)
+	if reRegistered.Code != http.StatusCreated || reRegisteredID == firstID {
+		t.Fatalf("re-registering a revoked client device must create a new opaque device: %d %s", reRegistered.Code, reRegistered.Body.String())
+	}
 	activeList := call(http.MethodGet, "/v1/devices", "user-a", "", "", nil)
 	if activeList.Code != http.StatusOK || strings.Contains(activeList.Body.String(), firstID) ||
+		!strings.Contains(activeList.Body.String(), reRegisteredID) ||
 		strings.Contains(activeList.Body.String(), "\"revoked\":true") ||
 		!strings.Contains(activeList.Body.String(), "\"revoked\":false") {
-		t.Fatalf("revoked devices must be hidden from the active list: %d %s", activeList.Code, activeList.Body.String())
-	}
-	reRegistered := register("user-a", "device-write-idempotency-0002", "client-device-a")
-	if reRegistered.Code != http.StatusCreated || deviceID(t, reRegistered) == firstID {
-		t.Fatalf("re-registering a revoked client device must create a new opaque device: %d %s", reRegistered.Code, reRegistered.Body.String())
+		t.Fatalf("active list must show only the re-registered device and hide revoked records: %d %s", activeList.Code, activeList.Body.String())
 	}
 }
