@@ -519,9 +519,12 @@ func TestDeviceWriteIdempotencyAndRevocation(t *testing.T) {
 	}
 
 	reRegistered := register("user-a", "device-write-idempotency-0002", "client-device-a")
-	reRegisteredID := deviceID(t, reRegistered)
-	if reRegistered.Code != http.StatusCreated || reRegisteredID == firstID {
+	if reRegistered.Code != http.StatusCreated {
 		t.Fatalf("re-registering a revoked client device must create a new opaque device: %d %s", reRegistered.Code, reRegistered.Body.String())
+	}
+	reRegisteredID := deviceID(t, reRegistered)
+	if reRegisteredID == firstID {
+		t.Fatalf("re-registering a revoked client device must allocate a new device ID: %s", reRegisteredID)
 	}
 	activeList := call(http.MethodGet, "/v1/devices", "user-a", "", "", nil)
 	if activeList.Code != http.StatusOK || strings.Contains(activeList.Body.String(), firstID) ||
