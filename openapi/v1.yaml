@@ -301,10 +301,12 @@ components:
       required: [deletion_id, state, requested_at, local_cleanup_remaining, provider_erasure_pending]
       properties:
         deletion_id: {type: string}
-        state: {type: string, enum: [local_cleanup_pending, provider_pending, completed]}
+        state: {type: string, enum: [local_cleanup_pending, provider_pending, backup_retention_pending, retention_exception, completed]}
         requested_at: {type: string, format: date-time}
         local_cleanup_remaining: {type: integer, minimum: 0}
         provider_erasure_pending: {type: integer, minimum: 0}
+        backup_retention_pending: {type: integer, minimum: 0, description: Aggregate number of backup copies awaiting expiry or verified erasure}
+        retention_exception_count: {type: integer, minimum: 0, description: Aggregate number of approved legal-hold or mandatory-retention exceptions}
         completed_at: {type: [string, "null"], format: date-time}
     Device:
       type: object
