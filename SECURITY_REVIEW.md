@@ -47,6 +47,22 @@ PR #13 hardened deterministic mock behavior for upload integrity, idempotency, r
 
 These changes close only mock/test-harness portions of the findings. They do not close production identity, durable storage, cryptographic cursor, keyed receipt digest/rate-limit, cleanup crash-recovery, backup-retention or provider-erasure requirements.
 
+## Production implementation inventory — 2026-12-04
+
+This repository-level review distinguishes deterministic mock coverage from production evidence. The current repository does **not** contain a deployable production Remote Vault API implementation.
+
+| Security surface | Current repository evidence | Production disposition |
+|---|---|---|
+| Runtime/server | `cmd/mock-server/main.go` starts the deterministic mock only. | No production API runtime to review. |
+| Identity | `internal/mockvault/server.go` accepts `Bearer mock:<subject>`; it does not verify issuer, audience, signature, expiry, revocation or scopes. | Test-only identity. Loopback binding limits exposure but does not make the credential trustworthy. |
+| Metadata and idempotency | Devices, recordings, uploads, deletions and idempotency entries are held in process-local Go maps. | No durable transactions, persistence, retention or restart replay evidence. |
+| Upload bytes | Parts are held in memory and assembled in process memory. | No durable object-store adapter, streaming-to-storage proof, quota accounting or crash-safe finalization. |
+| Deletion | The mock creates synthetic deletion states; there is no cleanup worker or provider adapter. | No proof of local object erasure, provider erasure, backup expiry or retry after worker/process failure. |
+| Deletion receipts | Mock lookup uses an unkeyed SHA-256 digest of the synthetic receipt. | No production keyed digest, key rotation, abuse/rate-limit or monitoring evidence. |
+| Pagination cursors | Mock cursor is base64url-encoded subject/offset data without authentication, encryption or expiry. | Not safe as a production cursor; tampering and replay protections remain required. |
+| Operations | No production deployment configuration, incident runbook, key lifecycle procedure or backup/restore evidence is included. | Operational security acceptance remains unassessed. |
+
+
 ## Production workstream ownership
 
 - #18 — verified identity, issuer/audience/signature/JWKS, revocation, scopes and tenant authorization.
