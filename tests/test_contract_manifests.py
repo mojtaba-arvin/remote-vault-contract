@@ -1,0 +1,55 @@
+import importlib.util
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "validate-contract-manifests.py"
+SPEC = importlib.util.spec_from_file_location("contract_manifests", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class ContractManifestTests(unittest.TestCase):
+    def test_expands_single_case_and_range(self):
+        self.assertEqual(MODULE.expand_case_group("AUTH-001"), {"AUTH-001"})
+        self.assertEqual(
+            MODULE.expand_case_group("DEV-001..003"),
+            {"DEV-001", "DEV-002", "DEV-003"},
+        )
+
+    def test_rejects_malformed_or_reversed_ranges(self):
+        for value in ("AUTH-1", "AUTH-003..001", "../etc", "AUTH-001..9999"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    MODULE.expand_case_group(value)
+
+    def test_matrix_rejects_unknown_case_claims(self):
+        errors = MODULE.validate_matrix(
+            {"AUTH-001", "UP-009"},
+            {"Kotlin adapter": {"AUTH-001", "AUTH-999"}},
+        )
+        self.assertTrue(any("AUTH-999" in error for error in errors))
+
+    def test_matrix_rejects_deferred_cases_claimed_as_passed(self):
+        cases = {f"UP-{n:03d}" for n in range(1, 10)}
+        cases |= {f"DEL-{n:03d}" for n in range(1, 10)}
+        errors = MODULE.validate_matrix(cases, {"Go": {"UP-009", "DEL-003"}})
+        self.assertTrue(any("production-deferred" in error for error in errors))
+
+    def test_identity_manifest_rejects_wrong_auth_status(self):
+        vectors = [
+            {"id": f"IDN-{n:03d}", "expected": {"status": MODULE.IDN_EXPECTED[f"IDN-{n:03d}"], "error_code": "UNAUTHENTICATED"}}
+            for n in range(1, 15)
+        ]
+        manifest = {
+            "profile": "remote-vault-production-identity-v1",
+            "fixture_class": "synthetic-test-vector-manifest",
+            "security_notice": "Synthetic test-only values; never use as production credentials.",
+            "vectors": vectors,
+        }
+        manifest["vectors"][0]["expected"]["status"] = 401
+        errors = MODULE.validate_identity_manifest(manifest)
+        self.assertTrue(any("IDN-001 expected status must be 200" in error for error in errors))
+
+
+if __name__ == "__main__":
+    unittest.main()
