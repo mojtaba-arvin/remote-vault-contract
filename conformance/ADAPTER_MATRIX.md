@@ -12,7 +12,7 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 | UP-009 | no | no | no |
 | PAGE-001..002 | yes | yes | yes |
 | DEL-001..002 | yes | yes | yes |
-| DEL-003..004 | no | no | no |
+| DEL-003..009 | no | no | no |
 | COMP-001..002 | yes | yes | yes |
 | SIZE-001 | yes | yes | yes |
 | ACCDEL-001..005 | yes | yes | yes |
@@ -24,6 +24,7 @@ The following cases are not represented as passing because the current in-memory
 - **UP-009:** expiry and durable cleanup scheduling need an injectable clock and a cleanup lifecycle; the current mock uses a fixed clock and has no cleanup worker. Production expiry, persistence and recovery acceptance belong to #19.
 - **DEL-003:** crash/retry safety after object deletion requires a durable storage adapter and a restartable cleanup worker; tracked by #19.
 - **DEL-004:** provider retention exceptions require a real provider adapter and evidence-backed retention state; tracked by #21.
+- **DEL-005..009:** backup retention, legal holds, concurrent external-copy state and restore-time tombstone replay require production backup/provider adapters and operational evidence; tracked by #21.
 
 The production security profiles and evidence gates are split across #18 (identity/tenant authorization), #19 (durability/recovery), #20 (receipt/cursor cryptography and abuse controls) and #21 (provider erasure, retention and incident operations), under umbrella #12. COMP-001/002 are implemented in the draft compatibility harness and tracked by #15. None of these mock results may be reported as production acceptance.
 
