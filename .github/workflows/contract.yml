@@ -45,6 +45,12 @@ jobs:
             cat /tmp/remote-vault-mock.log
             exit 1
           fi
+      - name: execute Kotlin session-only vectors
+        env:
+          REMOTE_VAULT_SESSION_ONLY: "true"
+          REMOTE_VAULT_SESSION_TOKEN_A: "mock:session-kotlin-a"
+          REMOTE_VAULT_SESSION_TOKEN_B: "mock:session-kotlin-b"
+        run: java -jar /tmp/remote-vault-kotlin.jar
       - name: execute Kotlin conformance cases
         run: java -jar /tmp/remote-vault-kotlin.jar
 
@@ -67,5 +73,11 @@ jobs:
             cat /tmp/remote-vault-mock.log
             exit 1
           fi
+      - name: execute Swift session-only vectors
+        env:
+          REMOTE_VAULT_SESSION_ONLY: "true"
+          REMOTE_VAULT_SESSION_TOKEN_A: "mock:session-swift-a"
+          REMOTE_VAULT_SESSION_TOKEN_B: "mock:session-swift-b"
+        run: /tmp/remote-vault-swift
       - name: execute Swift conformance cases
         run: /tmp/remote-vault-swift
