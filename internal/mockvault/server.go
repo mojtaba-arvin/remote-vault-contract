@@ -163,7 +163,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		if !onlyKeys(in,"recorded_at","duration_ms","content_type_hint","client_reference") { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		if s.replay(w,subject,"recording.create",r.Header.Get("Idempotency-Key"),in) { return }
 		id:=s.id()
-		v:=map[string]any{"recording_id":id,"subject":subject,"state":"created","recorded_at":in["recorded_at"],"duration_ms":in["duration_ms"],"content_type_hint":in["content_type_hint"],"created_at":mockNow(),"expected_size_bytes":int64(0),"size_bytes":nil,"sha256":nil,"content_type":nil}
+		v:=map[string]any{"recording_id":id,"subject":subject,"state":"created","recorded_at":in["recorded_at"],"duration_ms":in["duration_ms"],"content_type_hint":in["content_type_hint"],"created_at":mockNow(),"expected_size_bytes":nil,"size_bytes":nil,"sha256":nil,"content_type":nil}
 		s.recordings[id]=v
 		body:=public(v); s.remember(subject,"recording.create",r.Header.Get("Idempotency-Key"),in,http.StatusCreated,body)
 		write(w,http.StatusCreated,body)

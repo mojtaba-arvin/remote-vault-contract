@@ -19,6 +19,7 @@ A conforming implementation MUST pass these cases for every supported language a
 | DEV-010 | Use a session bound to a revoked device | Session projection active=false; subsequent requests 401 UNAUTHENTICATED |
 | IDEM-001 | Replay create request with same key and same body | Same resource and stable response semantics |
 | IDEM-002 | Replay create request with same key and changed body | 409 `IDEMPOTENCY_CONFLICT` |
+| REC-001 | Create metadata-only recording before any upload | State is `created`; `expected_size_bytes`, `size_bytes`, `sha256` and verified `content_type` are null; no upload session exists |
 | UP-001 | Upload valid first and final parts | Durable receipts contain exact lengths and SHA-256 values |
 | UP-002 | Repeat identical part PUT | Idempotent success; no duplicate object |
 | UP-003 | Repeat part number with different bytes | 409 `PART_CONFLICT` |

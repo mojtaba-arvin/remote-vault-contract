@@ -148,6 +148,7 @@ fun main() {
 
     val recording = call("POST", "/v1/recordings", tokenA, json("{}"))
     expect(recording.statusCode() == 201, "recording metadata create")
+    expect(recording.body().contains("\"expected_size_bytes\":null"), "REC-001 metadata-only create must leave expected size unknown")
     val recordingID = field(recording.body(), "recording_id") ?: error("missing recording ID")
     val recordingReplay = call("POST", "/v1/recordings", tokenA, json("{}"))
     expect(recordingReplay.statusCode() == 200 && field(recordingReplay.body(), "recording_id") == recordingID, "IDEM-001 identical create replay returns same resource")

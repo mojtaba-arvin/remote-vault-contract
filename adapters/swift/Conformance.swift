@@ -192,6 +192,8 @@ struct SwiftConformance {
 
         let (recordingStatus, recordingData) = try await request("POST", "/v1/recordings", token: tokenA, body: "{}")
         try expect(recordingStatus == 201, "recording metadata create")
+        let metadataRecordingJSON = String(decoding: recordingData, as: UTF8.self)
+        try expect(metadataRecordingJSON.contains("\"expected_size_bytes\":null"), "REC-001 metadata-only create must leave expected size unknown")
         let recordingID = try field(recordingData, "recording_id")
         let recordingReplay = try await request("POST", "/v1/recordings", token: tokenA, body: "{}")
         let replayedRecordingID = try field(recordingReplay.1, "recording_id")
