@@ -1,14 +1,15 @@
 # Ghif reference implementation compatibility map
 
-**Audit date:** 2026-12-04  
-**Ghif source revision audited:** `3360a3fe87528f98d3c3c370532586a8064f01b8`  
-**Status:** assessment only. Ghif does not currently claim conformance to this public draft.
+**Audit date:** 2026-12-06  
+**Ghif source revision audited:** `e2af98262b42711562a05f1f9b876b6eed6413ae`  
+**Remote Vault contract revision:** `f6a3d6b7baa9029b90fb3ce4381f37d66d346728` (`1.0.0-draft.4`)  
+**Status:** source-level assessment only. Ghif does not currently claim full conformance to this public draft.
 
 ## 1. Product boundary
 
 The Remote Vault repository owns the public, provider-neutral protocol, OpenAPI description and conformance suite. Ghif owns its self-hosted Go implementation, identity service, recording storage and local operations. The Ghif document `docs/contracts/REMOTE_VAULT_V1_DRAFT.md` explicitly marks its internal draft as not stable/not implemented and says exact paths/schemas are provisional. Do not treat that internal note or route-name similarity as public v1 compatibility.
 
-**Recommended direction:** continue implementing the contract's v1 routes additively behind the existing explicit feature/configuration boundary, preserving Ghif's core routes for current clients. The session projection is now the first implemented slice; do not make the self-hosted core depend on an unstable contract. A translation adapter is a fallback only if a documented architecture review rejects native routes; it must be versioned and deployable independently.
+**Recommended direction:** continue implementing the contract's v1 routes additively behind the existing explicit feature/configuration boundary, preserving Ghif's core routes for current clients. Session and device projections are now implemented source-level slices; recording metadata and upload resources remain gaps. Do not make the self-hosted core depend on an unstable contract. A translation adapter is a fallback only if a documented architecture review rejects native routes; it must be versioned and deployable independently.
 
 ## 2. Route and behavior mapping
 
@@ -18,8 +19,8 @@ Public routes below are taken from this repository's `openapi/v1.yaml`. Ghif rou
 |---|---|---|---|
 | Session projection | GET `/v1/session`, DELETE `/v1/session` | GET/DELETE `/remote-vault/v1/session` when `GHIF_REMOTE_VAULT_API_ENABLED=true` | Implemented behind opt-in; clients use `/remote-vault` as base URL; live conformance pending |
 | OTP/auth issuance | Outside the public storage contract | POST `/v1/auth/otp/challenges`, POST `/v1/auth/otp/verify`, POST `/v1/auth/refresh`, POST `/v1/auth/logout` | Ghif-specific identity surface; may remain additive |
-| Devices | GET/POST `/v1/devices`; DELETE `/v1/devices/{device_id}` | GET/POST `/v1/devices`; DELETE `/v1/devices/{deviceID}` | Route shape aligns; verify request/response and error semantics |
-| Recording metadata | GET/POST `/v1/recordings`; GET/DELETE `/v1/recordings/{recording_id}` | GET `/v1/recordings`; GET/DELETE `/v1/recordings/{recordingID}`; create metadata is tied to upload finalization | Partial alignment; creation lifecycle differs |
+| Devices | GET/POST `/v1/devices`; DELETE `/v1/devices/{device_id}` | GET/POST `/remote-vault/v1/devices`; DELETE `/remote-vault/v1/devices/{deviceID}` when the opt-in projection is enabled | GET/POST/DELETE handlers are present on audited main. POST requires `Idempotency-Key`, replays same-key/same-request, rejects conflicting reuse and scopes the outcome to the authenticated subject. Source-level and PostgreSQL integration tests exist; live Ghif conformance remains pending |
+| Recording metadata | GET/POST `/v1/recordings`; GET/DELETE `/v1/recordings/{recording_id}` | No Remote Vault recording projection is mounted. Ghif core upload creation remains `POST /v1/recordings/uploads`; it creates the recording together with an upload session | Gap. Metadata-only `POST /v1/recordings` is tracked by Ghif #112; it must not be simulated by creating a placeholder upload |
 
 For the public `created` state, `expected_size_bytes` is `null` until upload creation; implementations MUST NOT synthesize zero. Ghif's current create lifecycle remains tied to upload finalization, so this remains a compatibility gap, not an implemented Ghif behavior.
 | Upload creation | POST `/v1/recordings/{recording_id}/uploads` | POST `/v1/recordings/uploads` | Resource hierarchy and request shape differ |
@@ -32,11 +33,11 @@ For the public `created` state, `expected_size_bytes` is `null` until upload cre
 | Media delivery | No matching route in current public draft | GET `/v1/recording-media/{recordingID}`, GET `/v1/recording-downloads/{recordingID}` | Ghif-specific extension; do not silently add to v1 without contract review |
 | Validation/events/processing | Not part of current public storage surface | `/v1/recording-validations/*`, `/v1/recording-events/*`, `/v1/recordings/{id}/processing*` | Separate product/VoxPipe integration; keep outside core storage contract |
 
-## 2.1 Implemented session slice — not full conformance
+## 2.1 Implemented session and device slices — not full conformance
 
-At audited Ghif revision `3360a3fe87528f98d3c3c370532586a8064f01b8`, PRs [#100](https://github.com/mojtaba-arvin/ghif/pull/100) and [#102](https://github.com/mojtaba-arvin/ghif/pull/102) add the contract's session projection and revocation as `/remote-vault/v1/session`. The mount is disabled by default; enabling it requires `GHIF_REMOTE_VAULT_API_ENABLED=true` and `GHIF_AUTH_ENABLED=true`. The existing core `/v1` routes remain separate. The response exposes `session_id`, `device_id`, `expires_at` and `active`, and DELETE reuses Ghif's existing logout/revocation service.
+At audited Ghif revision `e2af98262b42711562a05f1f9b876b6eed6413ae`, the optional projection exposes GET/DELETE `/remote-vault/v1/session` and GET/POST/DELETE `/remote-vault/v1/devices`. The mount is disabled by default; enabling it requires `GHIF_REMOTE_VAULT_API_ENABLED=true` and `GHIF_AUTH_ENABLED=true`. The existing core `/v1` routes remain separate. Session projection returns `session_id`, `device_id`, `expires_at` and `active`; DELETE reuses Ghif's existing logout/revocation service. Device registration requires a subject-scoped idempotency key and rejects conflicting key reuse; device revocation is subject-scoped.
 
-This is source-level implementation evidence only. The session-only Kotlin/Swift vectors now exist, but no live run against a Ghif integration deployment has been recorded. All other capability gaps below remain open, and no full-contract or stable-v1 compatibility claim is made.
+The device write integration test exercises create, same-key replay, conflicting reuse, same-client-device replay under a different key, cross-subject isolation and session invalidation after revocation. These are repository test/source evidence, not live deployment acceptance. The session-only Kotlin/Swift vectors run against the deterministic mock; no live run against a Ghif integration deployment has been recorded. Recording metadata, upload hierarchy, deletion status, pagination and full error projection remain gaps. No full-contract or stable-v1 compatibility claim is made.
 
 ## 3. Cross-cutting semantic gaps
 
@@ -52,7 +53,7 @@ Ghif validates expected part size, exact Content-Length and X-Part-SHA256, then 
 
 ### Errors
 
-The public OpenAPI error envelope requires `error.code`, `error.message`, `error.retryable` and `error.request_id`. Ghif recording/identity handlers currently emit an `{ "error": "lowercase_code" }` shape. A native implementation must map all status codes, stable error codes, retryability and request IDs consistently. Do not claim compatibility while clients need undocumented error parsing.
+The public OpenAPI error envelope requires `error.code`, `error.message`, `error.retryable` and `error.request_id`. The implemented Remote Vault session/device projection uses this envelope with an `X-Request-Id` header for its mapped errors. Ghif core recording/identity routes retain their own error shape and are not evidence of Remote Vault compatibility. A native implementation must map all remaining status codes, stable error codes, retryability and request IDs consistently. Do not claim compatibility while clients need undocumented error parsing.
 
 ### Deletion, receipts and retention
 
