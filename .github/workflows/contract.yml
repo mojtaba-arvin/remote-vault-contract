@@ -19,6 +19,10 @@ jobs:
           cache: true
       - name: test mock server
         run: go test ./...
+      - name: validate contract manifests and adapter coverage
+        run: python3 scripts/validate-contract-manifests.py
+      - name: test contract manifest validator
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
       - name: validate json fixtures
         run: python3 -c "import json,pathlib; [json.loads(p.read_text()) for p in pathlib.Path('fixtures').glob('*.json')]"
       - name: parse OpenAPI YAML
