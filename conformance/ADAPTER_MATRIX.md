@@ -8,6 +8,7 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 | SESS-001..002 | yes | yes | yes |
 | DEV-001..010 | yes | yes | yes |
 | IDEM-001..002 | yes | yes | yes |
+| REC-001 | yes | yes | yes |
 | UP-001..008, UP-010..011 | yes | yes | yes |
 | UP-009 | no | no | no |
 | PAGE-001..002 | yes | yes | yes |

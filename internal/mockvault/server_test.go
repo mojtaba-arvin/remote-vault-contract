@@ -97,6 +97,23 @@ func TestIdempotencySameRequestReturnsSameResource(t *testing.T) {
 	}
 }
 
+func TestMetadataOnlyRecordingLeavesExpectedSizeUnknown(t *testing.T) {
+	server := New()
+	response := request(t, server.Handler(), http.MethodPost, "/v1/recordings", "mock:user-a", `{"recorded_at":"2026-12-05T12:00:00Z","duration_ms":1000,"content_type_hint":"audio/wav"}`)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("metadata-only recording create: %d %s", response.Code, response.Body)
+	}
+	body := decodeBody(t, response)
+	expectedSize, exists := body["expected_size_bytes"]
+	if body["state"] != "created" || !exists || expectedSize != nil ||
+		body["size_bytes"] != nil || body["sha256"] != nil || body["content_type"] != nil {
+		t.Fatalf("REC-001 metadata-only response must not invent verified media facts: %#v", body)
+	}
+	if len(server.uploads) != 0 {
+		t.Fatalf("REC-001 metadata creation must not create an upload session: %d", len(server.uploads))
+	}
+}
+
 func TestAccountDeletionReplayAndReceiptConflictAfterRevocation(t *testing.T) {
 	h := New().Handler()
 	first := request(t, h, http.MethodPost, "/v1/account/deletions", "mock:user-a", `{"confirm":true}`)

@@ -20,6 +20,8 @@ Public routes below are taken from this repository's `openapi/v1.yaml`. Ghif rou
 | OTP/auth issuance | Outside the public storage contract | POST `/v1/auth/otp/challenges`, POST `/v1/auth/otp/verify`, POST `/v1/auth/refresh`, POST `/v1/auth/logout` | Ghif-specific identity surface; may remain additive |
 | Devices | GET/POST `/v1/devices`; DELETE `/v1/devices/{device_id}` | GET/POST `/v1/devices`; DELETE `/v1/devices/{deviceID}` | Route shape aligns; verify request/response and error semantics |
 | Recording metadata | GET/POST `/v1/recordings`; GET/DELETE `/v1/recordings/{recording_id}` | GET `/v1/recordings`; GET/DELETE `/v1/recordings/{recordingID}`; create metadata is tied to upload finalization | Partial alignment; creation lifecycle differs |
+
+For the public `created` state, `expected_size_bytes` is `null` until upload creation; implementations MUST NOT synthesize zero. Ghif's current create lifecycle remains tied to upload finalization, so this remains a compatibility gap, not an implemented Ghif behavior.
 | Upload creation | POST `/v1/recordings/{recording_id}/uploads` | POST `/v1/recordings/uploads` | Resource hierarchy and request shape differ |
 | Upload part | PUT `/v1/uploads/{upload_id}/parts/{part_number}` with required Content-Range and Digest headers | PUT `/v1/recordings/uploads/{sessionID}/parts/{partNumber}` with X-Part-SHA256 and exact Content-Length validation | Route, headers and range semantics differ |
 | Upload state | GET `/v1/uploads/{upload_id}` | GET `/v1/recordings/uploads/{sessionID}` | Mapping required |

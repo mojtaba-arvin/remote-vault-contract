@@ -4,7 +4,7 @@ An independently versioned, provider-neutral HTTP contract for user-owned record
 
 ## Status
 
-**Draft: `1.0.0-draft.3`. Not a stable v1 release.** The repository is public and MIT-licensed. The normative draft, OpenAPI description, synthetic fixtures, and initial conformance cases are published here for review. The Go mock server and Kotlin/Swift HTTP adapters are executable in CI. A stable release still requires production identity/storage/provider integrations, durable recovery evidence, and security review. COMP-001/002 now have normative draft semantics and executable Go/Kotlin/Swift mock vectors; this is not production conformance evidence.
+**Draft: `1.0.0-draft.4`. Not a stable v1 release.** The repository is public and MIT-licensed. The normative draft, OpenAPI description, synthetic fixtures, and initial conformance cases are published here for review. The Go mock server and Kotlin/Swift HTTP adapters are executable in CI. A stable release still requires production identity/storage/provider integrations, durable recovery evidence, and security review. COMP-001/002 and REC-001 now have normative draft semantics and executable Go/Kotlin/Swift mock vectors. REC-001 confirms metadata-only recordings keep `expected_size_bytes` null until upload creation; this is not production conformance evidence.
 
 ## Repository layout
 
@@ -26,7 +26,7 @@ The Go deterministic mock server and Kotlin/Swift HTTP adapters run in CI agains
 
 ## Versioning
 
-The draft identifier is `remote-vault`; the current document version is `1.0.0-draft.3`. Breaking changes may occur before the first stable release. Stable releases will use immutable Git tags and a documented compatibility policy.
+The draft identifier is `remote-vault`; the current document version is `1.0.0-draft.4`. Breaking changes may occur before the first stable release. Stable releases will use immutable Git tags and a documented compatibility policy.
 
 ## Integration adapter configuration
 

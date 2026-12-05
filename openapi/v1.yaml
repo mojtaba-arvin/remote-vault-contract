@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Remote Vault Contract
-  version: 1.0.0-draft.3
+  version: 1.0.0-draft.4
   description: Draft-only independent user recording and resumable upload contract. Not stable or published.
 servers:
   - url: https://vault.example.invalid
@@ -329,7 +329,10 @@ components:
         state: {type: string, enum: [created, uploading, finalizing, available, deletion_pending, deleted, failed, expired]}
         created_at: {type: string, format: date-time}
         recorded_at: {type: [string, "null"], format: date-time}
-        expected_size_bytes: {type: integer}
+        expected_size_bytes:
+          type: [integer, "null"]
+          minimum: 1
+          description: Null until an upload session is created; positive declared size afterward.
         size_bytes: {type: [integer, "null"]}
         sha256: {type: [string, "null"], pattern: "^[a-f0-9]{64}$"}
         content_type: {type: [string, "null"]}
