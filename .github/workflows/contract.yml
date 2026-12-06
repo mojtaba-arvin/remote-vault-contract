@@ -44,6 +44,8 @@ jobs:
       - name: compile isolated device-list adapter
         run: kotlinc adapters/kotlin/DeviceListOnly.kt -include-runtime -d /tmp/remote-vault-kotlin-device-list.jar
       - name: start mock server
+        env:
+          MOCKVAULT_TEST_CONTROL_TOKEN: "mock:clock-control"
         run: |
           go run ./cmd/mock-server > /tmp/remote-vault-mock.log 2>&1 &
           echo $! > /tmp/remote-vault-mock.pid
@@ -66,6 +68,8 @@ jobs:
           REMOTE_VAULT_DEVICE_LIST_REVOKED_CLIENT_DEVICE_ID_A: "device-list-a-revoked"
         run: java -jar /tmp/remote-vault-kotlin-device-list.jar
       - name: execute Kotlin conformance cases
+        env:
+          REMOTE_VAULT_MOCK_CONTROL_TOKEN: "mock:clock-control"
         run: java -jar /tmp/remote-vault-kotlin.jar
 
   swift-adapter:
@@ -82,6 +86,8 @@ jobs:
       - name: compile isolated device-list adapter
         run: swiftc -parse-as-library adapters/swift/DeviceListOnly.swift -o /tmp/remote-vault-swift-device-list
       - name: start mock server
+        env:
+          MOCKVAULT_TEST_CONTROL_TOKEN: "mock:clock-control"
         run: |
           go run ./cmd/mock-server > /tmp/remote-vault-mock.log 2>&1 &
           echo $! > /tmp/remote-vault-mock.pid
@@ -104,4 +110,6 @@ jobs:
           REMOTE_VAULT_DEVICE_LIST_REVOKED_CLIENT_DEVICE_ID_A: "device-list-a-revoked"
         run: /tmp/remote-vault-swift-device-list
       - name: execute Swift conformance cases
+        env:
+          REMOTE_VAULT_MOCK_CONTROL_TOKEN: "mock:clock-control"
         run: /tmp/remote-vault-swift
