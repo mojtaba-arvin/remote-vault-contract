@@ -22,11 +22,11 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 
 Kotlin and Swift also expose `REMOTE_VAULT_SESSION_ONLY=true`, which executes AUTH-001 and SESS-001/002 using separate `REMOTE_VAULT_SESSION_TOKEN_A/B` credentials. CI runs this isolated mode against the mock server before the full adapter suite. A live Ghif execution has not yet been performed; the mode revokes session A and must use disposable identities. The full mutating conformance adapters also reject non-loopback targets unless both `REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true` and `REMOTE_VAULT_DISPOSABLE_IDENTITIES=true` are set. CI always uses the deterministic loopback mock; no live device-write execution is claimed.
 
-## Explicitly deferred cases
+## Production-deferred cases
 
-The following cases are not represented as passing because the current in-memory mock cannot establish their required semantics:
+The cases below remain production-deferred regardless of mock adapter coverage. A `yes` in the matrix means only deterministic mock behavior is covered; it does not change production acceptance.
 
-- **UP-009:** the Go mock verifies expiry transition, rejected part/finalize writes, and in-memory cleanup scheduling. Kotlin/Swift adapters use the loopback-only, token-gated test clock to assert the public expired state, retained part receipt pending cleanup, and rejected writes. This remains mock-only; durable cleanup, persistence and recovery acceptance remain open under #19.
+- **UP-009:** Go asserts the internal cleanup-scheduled transition. Kotlin/Swift use the loopback-only, token-gated mock clock to assert the public expired state, retained part receipt pending cleanup, and rejected part/finalize writes. Durable cleanup, persistence, crash/restart and recovery acceptance remain open under #19.
 - **DEL-003:** crash/retry safety after object deletion requires a durable storage adapter and a restartable cleanup worker; tracked by #19.
 - **DEL-004:** provider retention exceptions require a real provider adapter and evidence-backed retention state; tracked by #21.
 - **DEL-005..009:** backup retention, legal holds, concurrent external-copy state and restore-time tombstone replay require production backup/provider adapters and operational evidence; tracked by #21.
