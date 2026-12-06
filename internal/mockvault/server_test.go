@@ -39,6 +39,73 @@ func decodeBody(t *testing.T, response *httptest.ResponseRecorder) map[string]an
 	return value
 }
 
+func TestExpiredUploadRejectsPartsAndFinalizeAndSchedulesCleanup(t *testing.T) {
+	server := New()
+	now := mockNow()
+	server.now = func() time.Time { return now }
+	handler := server.Handler()
+
+	recording := request(t, handler, http.MethodPost, "/v1/recordings", "mock:user-a", `{}`)
+	if recording.Code != http.StatusCreated {
+		t.Fatalf("create metadata recording: %d %s", recording.Code, recording.Body.String())
+	}
+	recordingID, _ := decodeBody(t, recording)["recording_id"].(string)
+	if recordingID == "" {
+		t.Fatal("metadata recording ID missing")
+	}
+
+	partBytes := []byte("abc")
+	partSHA := sha256.Sum256(partBytes)
+	expectedSHA := hex.EncodeToString(partSHA[:])
+	uploadBody := `{"expected_size_bytes":3,"expected_sha256":"` + expectedSHA + `"}`
+	created := request(t, handler, http.MethodPost, "/v1/recordings/"+recordingID+"/uploads", "mock:user-a", uploadBody)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("create upload: %d %s", created.Code, created.Body.String())
+	}
+	uploadID, _ := decodeBody(t, created)["upload_id"].(string)
+	if uploadID == "" {
+		t.Fatal("upload ID missing")
+	}
+
+	sendPart := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(partBytes))
+		req.Header.Set("Authorization", "Bearer mock:user-a")
+		req.Header.Set("Content-Range", "bytes 0-2/3")
+		req.Header.Set("Content-Digest", "sha-256=:"+base64.StdEncoding.EncodeToString(partSHA[:])+":")
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, req)
+		return response
+	}
+	if response := sendPart(); response.Code != http.StatusOK {
+		t.Fatalf("store part before expiry: %d %s", response.Code, response.Body.String())
+	}
+	if len(server.uploads[uploadID].parts) != 1 {
+		t.Fatal("expected one staged part before expiry")
+	}
+
+	now = now.Add(time.Hour)
+	state := request(t, handler, http.MethodGet, "/v1/uploads/"+uploadID, "mock:user-a", "")
+	if state.Code != http.StatusOK || decodeBody(t, state)["state"] != "expired" {
+		t.Fatalf("UP-009 GET must expose expired state: %d %s", state.Code, state.Body.String())
+	}
+	if !server.uploads[uploadID].cleanupScheduled {
+		t.Fatal("UP-009 expiry must enqueue cleanup")
+	}
+	if len(server.uploads[uploadID].parts) != 1 {
+		t.Fatal("expiry scheduling must not pretend asynchronous cleanup has already completed")
+	}
+
+	if response := sendPart(); response.Code != http.StatusConflict ||
+		decodeBody(t, response)["error"].(map[string]any)["code"] != "STATE_CONFLICT" {
+		t.Fatalf("UP-009 expired part upload must fail with STATE_CONFLICT: %d %s", response.Code, response.Body.String())
+	}
+	complete := request(t, handler, http.MethodPost, "/v1/uploads/"+uploadID+"/complete", "mock:user-a", `{}`)
+	if complete.Code != http.StatusConflict ||
+		decodeBody(t, complete)["error"].(map[string]any)["code"] != "STATE_CONFLICT" {
+		t.Fatalf("UP-009 expired upload finalization must fail with STATE_CONFLICT: %d %s", complete.Code, complete.Body.String())
+	}
+}
+
 func TestProtectedRoutesRejectMissingIdentity(t *testing.T) {
 	h := New().Handler()
 	for _, path := range []string{"/v1/session", "/v1/devices", "/v1/recordings"} {
