@@ -21,20 +21,20 @@ Public routes below are taken from this repository's `openapi/v1.yaml`. Ghif rou
 | OTP/auth issuance | Outside the public storage contract | POST `/v1/auth/otp/challenges`, POST `/v1/auth/otp/verify`, POST `/v1/auth/refresh`, POST `/v1/auth/logout` | Ghif-specific identity surface; may remain additive |
 | Devices | GET/POST `/v1/devices`; DELETE `/v1/devices/{device_id}` | GET/POST `/remote-vault/v1/devices`; DELETE `/remote-vault/v1/devices/{deviceID}` when the opt-in projection is enabled | GET/POST/DELETE handlers are present on audited main. POST requires `Idempotency-Key`, replays same-key/same-request, rejects conflicting reuse and scopes the outcome to the authenticated subject. Source-level and PostgreSQL integration tests exist; live Ghif conformance remains pending |
 | Recording metadata | GET/POST `/v1/recordings`; GET/DELETE `/v1/recordings/{recording_id}` | POST/GET `/remote-vault/v1/recordings`; GET `/remote-vault/v1/recordings/{recordingID}` when the opt-in projection is enabled; no DELETE projection | Partial. Ghif #112 introduced metadata-only create, list and get in merge `65440433a5fccfee066db16e30d558596c622359`; current main audit is `4a6d1e03ef06b02ea44e175d313a52b3eccf1020`; DELETE remains a gap and no live deployment conformance is claimed |
-
 | Upload creation | POST `/v1/recordings/{recording_id}/uploads` | POST `/remote-vault/v1/recordings/{recordingID}/uploads` attaches a session to an existing metadata-only recording ID; emits `upload_started` | Session creation implemented by Ghif PR #128 behind the existing opt-in projection; upload resource mapping and live conformance remain incomplete |
 | Upload part | PUT `/v1/uploads/{upload_id}/parts/{part_number}` with required Content-Range and Digest headers | PUT `/v1/recordings/uploads/{sessionID}/parts/{partNumber}` with X-Part-SHA256 and exact Content-Length validation | Route, headers and range semantics differ |
 | Upload state | GET `/v1/uploads/{upload_id}` | GET `/v1/recordings/uploads/{sessionID}` | Mapping required |
 | Upload completion | POST `/v1/uploads/{upload_id}/complete` | POST `/v1/recordings/uploads/{sessionID}/finalize` | Route and response state mapping required |
 | Upload cancellation | DELETE `/v1/uploads/{upload_id}` | DELETE `/v1/recordings/uploads/{sessionID}` | Route and cleanup acknowledgement mapping required |
-
-For the public `created` state, `expected_size_bytes`, `expected_sha256` and verified `content_type` remain `null` until upload creation; implementations MUST NOT synthesize zero. Ghif creates a durable metadata-only `created` recording without an object-store placeholder. PR #128 then added an opt-in `POST /remote-vault/v1/recordings/{recordingID}/uploads` route that attaches a new upload session to that stable recording ID and emits `upload_started`. This implements session creation only; part transfer, upload state, finalization and cancellation still use Ghif's core upload routes and do not yet match the public upload resource hierarchy.
 | Account deletion | POST `/v1/account/deletions`; GET `/v1/account/deletions/status` | DELETE `/v1/account`; GET `/v1/account/deletion` | Method and route differ; both use X-Deletion-Receipt |
 | Recording deletion status | GET `/v1/recording-deletions/{deletion_id}` | DELETE recording returns 202; cleanup ledger is internal | Public status projection needs a route/mapping |
 | Media delivery | No matching route in current public draft | GET `/v1/recording-media/{recordingID}`, GET `/v1/recording-downloads/{recordingID}` | Ghif-specific extension; do not silently add to v1 without contract review |
 | Validation/events/processing | Not part of current public storage surface | `/v1/recording-validations/*`, `/v1/recording-events/*`, `/v1/recordings/{id}/processing*` | Separate product/VoxPipe integration; keep outside core storage contract |
 
 For the public `created` state, `expected_size_bytes`, `expected_sha256` and verified `content_type` remain `null` until upload creation; implementations MUST NOT synthesize zero. Ghif creates a durable metadata-only `created` recording without an object-store placeholder. PR #128 then added an opt-in `POST /remote-vault/v1/recordings/{recordingID}/uploads` route that attaches a new upload session to that stable recording ID and emits `upload_started`. This implements session creation only; part transfer, upload state, finalization and cancellation still use Ghif's core upload routes and do not yet match the public upload resource hierarchy.
+
+
+
 
 ## 2.1 Implemented session, device and metadata slices — not full conformance
 
