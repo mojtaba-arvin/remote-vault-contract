@@ -9,8 +9,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"testing"
 	"strings"
+	"testing"
+	"time"
 )
 
 const testReceipt = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
@@ -89,7 +90,7 @@ func TestExpiredUploadRejectsPartsAndFinalizeAndSchedulesCleanup(t *testing.T) {
 		t.Fatalf("UP-009 GET must expose expired state: %d %s", state.Code, state.Body.String())
 	}
 	if !server.uploads[uploadID].cleanupScheduled {
-		t.Fatal("UP-009 expiry must enqueue cleanup")
+		t.Fatal("UP-009 expiry must mark cleanup as scheduled")
 	}
 	if len(server.uploads[uploadID].parts) != 1 {
 		t.Fatal("expiry scheduling must not pretend asynchronous cleanup has already completed")
