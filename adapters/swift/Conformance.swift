@@ -326,7 +326,7 @@ struct SwiftConformance {
             body: "{}", headers: ["Idempotency-Key": "adapter-swift-expiry-recording-0001"])
         try expect(expiryRecordingStatus == 201, "UP-009 expiry recording create")
         let expiryRecordingID = try field(expiryRecordingData, "recording_id")
-        let expiryUploadBody = "{\\"expected_size_bytes\\":3,\\"expected_sha256\\":\\""+expectedSHA+"\\"}"
+        let expiryUploadBody = "{\"expected_size_bytes\":3,\"expected_sha256\":\""+expectedSHA+"\"}"
         let (expiryUploadStatus, expiryUploadData) = try await request("POST", "/v1/recordings/" + expiryRecordingID + "/uploads",
             token: tokenA, body: expiryUploadBody, headers: ["Idempotency-Key": "adapter-swift-expiry-upload-0001"])
         try expect(expiryUploadStatus == 201, "UP-009 expiry upload create")
@@ -336,12 +336,12 @@ struct SwiftConformance {
         try expect(expiryPartStatus == 200, "UP-009 part staged before expiry")
         try expect(!mockControlToken.isEmpty, "UP-009 mock clock control token must be configured")
         let (clockStatus, clockData) = try await request("POST", "/__test/clock", token: mockControlToken,
-            body: #"{\"now\":\"2026-01-01T01:00:00Z\"}"#, autoIdempotency: false)
+            body: #"{"now":"2026-01-01T01:00:00Z"}"#, autoIdempotency: false)
         try expect(clockStatus == 200, "UP-009 advance mock clock to expires_at: " + String(decoding: clockData, as: UTF8.self))
         let (expiredStatus, expiredData) = try await request("GET", "/v1/uploads/" + expiryUploadID, token: tokenA)
         let expiredBody = String(decoding: expiredData, as: UTF8.self)
-        try expect(expiredStatus == 200 && expiredBody.contains("\\"state\\":\\"expired\\"") &&
-                   expiredBody.contains("\\"part_number\\":1"), "UP-009 GET exposes expired state and staged receipt")
+        try expect(expiredStatus == 200 && expiredBody.contains("\"state\":\"expired\"") &&
+                   expiredBody.contains("\"part_number\":1"), "UP-009 GET exposes expired state and staged receipt")
         let (expiredPartStatus, expiredPartData) = try await request("PUT", "/v1/uploads/" + expiryUploadID + "/parts/1",
             token: tokenA, raw: abc, headers: rangeHeaders)
         try expect(expiredPartStatus == 409 && String(decoding: expiredPartData, as: UTF8.self).contains("STATE_CONFLICT"),

@@ -86,6 +86,8 @@ jobs:
       - name: compile isolated device-list adapter
         run: swiftc -parse-as-library adapters/swift/DeviceListOnly.swift -o /tmp/remote-vault-swift-device-list
       - name: start mock server
+        env:
+          MOCKVAULT_TEST_CONTROL_TOKEN: "mock:clock-control"
         run: |
           go run ./cmd/mock-server > /tmp/remote-vault-mock.log 2>&1 &
           echo $! > /tmp/remote-vault-mock.pid

@@ -247,7 +247,7 @@ fun main() {
     expect(expiryRecording.statusCode() == 201, "UP-009 expiry recording create")
     val expiryRecordingID = field(expiryRecording.body(), "recording_id") ?: error("missing expiry recording ID")
     val expiryUpload = call("POST", "/v1/recordings/$expiryRecordingID/uploads", tokenA,
-        json("{\\"expected_size_bytes\\":3,\\"expected_sha256\\":\\"$expectedSHA\\"}"),
+        json("{\"expected_size_bytes\":3,\"expected_sha256\":\"$expectedSHA\"}"),
         mapOf("Idempotency-Key" to "adapter-kotlin-expiry-upload-0001"))
     expect(expiryUpload.statusCode() == 201, "UP-009 expiry upload create")
     val expiryUploadID = field(expiryUpload.body(), "upload_id") ?: error("missing expiry upload ID")
@@ -258,8 +258,8 @@ fun main() {
         json("""{"now":"2026-01-01T01:00:00Z"}"""), autoIdempotency = false)
     expect(clock.statusCode() == 200, "UP-009 advance mock clock to expires_at: " + clock.body())
     val expired = call("GET", "/v1/uploads/$expiryUploadID", tokenA)
-    expect(expired.statusCode() == 200 && expired.body().contains("\\"state\\":\\"expired\\"") &&
-        expired.body().contains("\\"part_number\\":1"), "UP-009 GET exposes expired state and staged receipt")
+    expect(expired.statusCode() == 200 && expired.body().contains("\"state\":\"expired\"") &&
+        expired.body().contains("\"part_number\":1"), "UP-009 GET exposes expired state and staged receipt")
     val expiredPart = call("PUT", "/v1/uploads/$expiryUploadID/parts/1", tokenA, data, range)
     expect(expiredPart.statusCode() == 409 && expiredPart.body().contains("STATE_CONFLICT"),
         "UP-009 expired upload rejects part writes")
