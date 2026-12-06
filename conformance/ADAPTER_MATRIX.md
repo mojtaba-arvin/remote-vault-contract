@@ -10,7 +10,7 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 | IDEM-001..002 | yes | yes | yes |
 | REC-001 | yes | yes | yes |
 | UP-001..008, UP-010..011 | yes | yes | yes |
-| UP-009 | yes | no | no |
+| UP-009 | yes | yes | yes |
 | PAGE-001..002 | yes | yes | yes |
 | DEL-001..002 | yes | yes | yes |
 | DEL-003..009 | no | no | no |
@@ -26,7 +26,7 @@ Kotlin and Swift also expose `REMOTE_VAULT_SESSION_ONLY=true`, which executes AU
 
 The following cases are not represented as passing because the current in-memory mock cannot establish their required semantics:
 
-- **UP-009:** the Go mock now verifies expiry transition, rejection of further parts/finalization, and in-memory cleanup scheduling. Kotlin/Swift coverage remains deferred because their adapter harnesses do not yet control the mock clock. This does not prove durable cleanup; production expiry, persistence and recovery acceptance remain open under #19.
+- **UP-009:** the Go mock verifies expiry transition, rejected part/finalize writes, and in-memory cleanup scheduling. Kotlin/Swift adapters use the loopback-only, token-gated test clock to assert the public expired state, retained part receipt pending cleanup, and rejected writes. This remains mock-only; durable cleanup, persistence and recovery acceptance remain open under #19.
 - **DEL-003:** crash/retry safety after object deletion requires a durable storage adapter and a restartable cleanup worker; tracked by #19.
 - **DEL-004:** provider retention exceptions require a real provider adapter and evidence-backed retention state; tracked by #21.
 - **DEL-005..009:** backup retention, legal holds, concurrent external-copy state and restore-time tombstone replay require production backup/provider adapters and operational evidence; tracked by #21.

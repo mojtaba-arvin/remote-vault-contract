@@ -28,6 +28,7 @@ let tokenA = sessionOnly ? "" : configuredToken("REMOTE_VAULT_TOKEN_A", "mock:ad
 let tokenB = sessionOnly ? "" : configuredToken("REMOTE_VAULT_TOKEN_B", "mock:adapter-swift-b")
 let sessionTokenA = sessionOnly ? configuredToken("REMOTE_VAULT_SESSION_TOKEN_A", "mock:session-swift-a") : ""
 let sessionTokenB = sessionOnly ? configuredToken("REMOTE_VAULT_SESSION_TOKEN_B", "mock:session-swift-b") : ""
+let mockControlToken = ProcessInfo.processInfo.environment["REMOTE_VAULT_MOCK_CONTROL_TOKEN"] ?? ""
 let session = URLSession(configuration: .ephemeral)
 
 func request(_ method: String, _ path: String, token: String? = nil, body: String? = nil,
@@ -321,10 +322,39 @@ struct SwiftConformance {
         try expect(oversizedStatus == 413 && String(decoding: oversizedData, as: UTF8.self).contains("SIZE_LIMIT"),
                    "SIZE-001 oversized JSON is rejected before buffering")
 
+        let (expiryRecordingStatus, expiryRecordingData) = try await request("POST", "/v1/recordings", token: tokenA,
+            body: "{}", headers: ["Idempotency-Key": "adapter-swift-expiry-recording-0001"])
+        try expect(expiryRecordingStatus == 201, "UP-009 expiry recording create")
+        let expiryRecordingID = try field(expiryRecordingData, "recording_id")
+        let expiryUploadBody = "{\\"expected_size_bytes\\":3,\\"expected_sha256\\":\\""+expectedSHA+"\\"}"
+        let (expiryUploadStatus, expiryUploadData) = try await request("POST", "/v1/recordings/" + expiryRecordingID + "/uploads",
+            token: tokenA, body: expiryUploadBody, headers: ["Idempotency-Key": "adapter-swift-expiry-upload-0001"])
+        try expect(expiryUploadStatus == 201, "UP-009 expiry upload create")
+        let expiryUploadID = try field(expiryUploadData, "upload_id")
+        let (expiryPartStatus, _) = try await request("PUT", "/v1/uploads/" + expiryUploadID + "/parts/1",
+            token: tokenA, raw: abc, headers: rangeHeaders)
+        try expect(expiryPartStatus == 200, "UP-009 part staged before expiry")
+        try expect(!mockControlToken.isEmpty, "UP-009 mock clock control token must be configured")
+        let (clockStatus, clockData) = try await request("POST", "/__test/clock", token: mockControlToken,
+            body: #"{\"now\":\"2026-01-01T01:00:00Z\"}"#, autoIdempotency: false)
+        try expect(clockStatus == 200, "UP-009 advance mock clock to expires_at: " + String(decoding: clockData, as: UTF8.self))
+        let (expiredStatus, expiredData) = try await request("GET", "/v1/uploads/" + expiryUploadID, token: tokenA)
+        let expiredBody = String(decoding: expiredData, as: UTF8.self)
+        try expect(expiredStatus == 200 && expiredBody.contains("\\"state\\":\\"expired\\"") &&
+                   expiredBody.contains("\\"part_number\\":1"), "UP-009 GET exposes expired state and staged receipt")
+        let (expiredPartStatus, expiredPartData) = try await request("PUT", "/v1/uploads/" + expiryUploadID + "/parts/1",
+            token: tokenA, raw: abc, headers: rangeHeaders)
+        try expect(expiredPartStatus == 409 && String(decoding: expiredPartData, as: UTF8.self).contains("STATE_CONFLICT"),
+                   "UP-009 expired upload rejects part writes")
+        let (expiredCompleteStatus, expiredCompleteData) = try await request("POST", "/v1/uploads/" + expiryUploadID + "/complete",
+            token: tokenA, body: "{}", headers: ["Idempotency-Key": "adapter-swift-expiry-complete-0001"])
+        try expect(expiredCompleteStatus == 409 && String(decoding: expiredCompleteData, as: UTF8.self).contains("STATE_CONFLICT"),
+                   "UP-009 expired upload rejects finalization")
+
         let (sessionDeleteStatus, _) = try await request("DELETE", "/v1/session", token: tokenA)
         let (revokedSessionStatus, _) = try await request("GET", "/v1/session", token: tokenA)
         try expect(sessionDeleteStatus == 204 && revokedSessionStatus == 401, "SESS-002 revoked session must be rejected")
 
-        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/010/011, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
     }
 }

@@ -39,6 +39,7 @@ type Server struct {
 	mu sync.Mutex
 	next uint64
 	now func() time.Time
+	testControlToken string
 	devices map[string]map[string]any
 	recordings map[string]map[string]any
 	uploads map[string]*upload
@@ -52,8 +53,14 @@ type Server struct {
 }
 
 func New() *Server {
+	return NewWithTestControlToken("")
+}
+
+// NewWithTestControlToken enables the loopback mock's test-only clock control when token is non-empty.
+func NewWithTestControlToken(token string) *Server {
 	return &Server{
 		now: mockNow,
+		testControlToken: strings.TrimSpace(token),
 		devices: map[string]map[string]any{}, recordings: map[string]map[string]any{},
 		uploads: map[string]*upload{}, deletions: map[string]map[string]any{},
 		deletionByReceipt: map[string]map[string]any{}, accountDeletionReceiptBySubject: map[string]string{},
@@ -69,6 +76,10 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) route(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/__test/clock" {
+		s.testClock(w, r)
+		return
+	}
 	if unsupportedMajorPath(r.URL.Path) {
 		writeError(w, http.StatusBadRequest, "UNSUPPORTED_API_VERSION")
 		return
@@ -194,6 +205,41 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeError(w,http.StatusNotFound,"NOT_FOUND")
 	}
+}
+
+
+func (s *Server) testClock(w http.ResponseWriter, r *http.Request) {
+	if s.testControlToken == "" {
+		writeError(w, http.StatusNotFound, "NOT_FOUND")
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusNotFound, "NOT_FOUND")
+		return
+	}
+	if r.Header.Get("Authorization") != "Bearer "+s.testControlToken {
+		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
+		return
+	}
+	var input struct {
+		Now string `json:"now"`
+	}
+	if !decode(w, r, &input) {
+		return
+	}
+	next, err := time.Parse(time.RFC3339Nano, input.Now)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "INVALID_REQUEST")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if next.Before(s.nowTime()) {
+		writeError(w, http.StatusBadRequest, "INVALID_REQUEST")
+		return
+	}
+	s.now = func() time.Time { return next.UTC() }
+	write(w, http.StatusOK, map[string]any{"now": s.nowTime()})
 }
 
 func (s *Server) recordingRoute(w http.ResponseWriter,r *http.Request,subject string) {

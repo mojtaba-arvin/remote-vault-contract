@@ -30,6 +30,7 @@ private val tokenA = if (sessionOnly) "" else configuredToken("REMOTE_VAULT_TOKE
 private val tokenB = if (sessionOnly) "" else configuredToken("REMOTE_VAULT_TOKEN_B", "mock:adapter-kotlin-b")
 private val sessionTokenA = if (sessionOnly) configuredToken("REMOTE_VAULT_SESSION_TOKEN_A", "mock:session-kotlin-a") else ""
 private val sessionTokenB = if (sessionOnly) configuredToken("REMOTE_VAULT_SESSION_TOKEN_B", "mock:session-kotlin-b") else ""
+private val mockControlToken = System.getenv("REMOTE_VAULT_MOCK_CONTROL_TOKEN")?.takeIf { it.isNotBlank() } ?: ""
 private const val idem = "adapter-kotlin-key-0001"
 
 private fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
@@ -241,8 +242,34 @@ fun main() {
     val oversized = call("POST", "/v1/recordings", tokenA, json(oversizedBody), mapOf("Idempotency-Key" to "adapter-kotlin-size-limit-0001"))
     expect(oversized.statusCode() == 413 && oversized.body().contains("SIZE_LIMIT"), "SIZE-001 oversized JSON is rejected before buffering")
 
+    val expiryRecording = call("POST", "/v1/recordings", tokenA, json("{}"),
+        mapOf("Idempotency-Key" to "adapter-kotlin-expiry-recording-0001"))
+    expect(expiryRecording.statusCode() == 201, "UP-009 expiry recording create")
+    val expiryRecordingID = field(expiryRecording.body(), "recording_id") ?: error("missing expiry recording ID")
+    val expiryUpload = call("POST", "/v1/recordings/$expiryRecordingID/uploads", tokenA,
+        json("{\\"expected_size_bytes\\":3,\\"expected_sha256\\":\\"$expectedSHA\\"}"),
+        mapOf("Idempotency-Key" to "adapter-kotlin-expiry-upload-0001"))
+    expect(expiryUpload.statusCode() == 201, "UP-009 expiry upload create")
+    val expiryUploadID = field(expiryUpload.body(), "upload_id") ?: error("missing expiry upload ID")
+    expect(call("PUT", "/v1/uploads/$expiryUploadID/parts/1", tokenA, data, range).statusCode() == 200,
+        "UP-009 part staged before expiry")
+    expect(mockControlToken.isNotBlank(), "UP-009 mock clock control token must be configured")
+    val clock = call("POST", "/__test/clock", mockControlToken,
+        json("""{"now":"2026-01-01T01:00:00Z"}"""), autoIdempotency = false)
+    expect(clock.statusCode() == 200, "UP-009 advance mock clock to expires_at: " + clock.body())
+    val expired = call("GET", "/v1/uploads/$expiryUploadID", tokenA)
+    expect(expired.statusCode() == 200 && expired.body().contains("\\"state\\":\\"expired\\"") &&
+        expired.body().contains("\\"part_number\\":1"), "UP-009 GET exposes expired state and staged receipt")
+    val expiredPart = call("PUT", "/v1/uploads/$expiryUploadID/parts/1", tokenA, data, range)
+    expect(expiredPart.statusCode() == 409 && expiredPart.body().contains("STATE_CONFLICT"),
+        "UP-009 expired upload rejects part writes")
+    val expiredComplete = call("POST", "/v1/uploads/$expiryUploadID/complete", tokenA, json("{}"),
+        mapOf("Idempotency-Key" to "adapter-kotlin-expiry-complete-0001"))
+    expect(expiredComplete.statusCode() == 409 && expiredComplete.body().contains("STATE_CONFLICT"),
+        "UP-009 expired upload rejects finalization")
+
     val sessionDelete = call("DELETE", "/v1/session", tokenA)
     expect(sessionDelete.statusCode() == 204 && call("GET", "/v1/session", tokenA).statusCode() == 401, "SESS-002 revoked session must be rejected")
 
-    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/010/011, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
 }

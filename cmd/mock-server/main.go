@@ -23,7 +23,7 @@ func main() {
 	if err := validateLoopbackAddress(address); err != nil {
 		log.Fatal(err)
 	}
-	mock := mockvault.New()
+	mock := mockvault.NewWithTestControlToken(os.Getenv("MOCKVAULT_TEST_CONTROL_TOKEN"))
 	mock.SeedDeviceListFixtures()
 	server := &http.Server{
 		Addr:              address,

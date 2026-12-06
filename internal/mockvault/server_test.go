@@ -41,9 +41,7 @@ func decodeBody(t *testing.T, response *httptest.ResponseRecorder) map[string]an
 }
 
 func TestExpiredUploadRejectsPartsAndFinalizeAndSchedulesCleanup(t *testing.T) {
-	server := New()
-	now := mockNow()
-	server.now = func() time.Time { return now }
+	server := NewWithTestControlToken("mock:clock-control")
 	handler := server.Handler()
 
 	recording := request(t, handler, http.MethodPost, "/v1/recordings", "mock:user-a", `{}`)
@@ -84,7 +82,14 @@ func TestExpiredUploadRejectsPartsAndFinalizeAndSchedulesCleanup(t *testing.T) {
 		t.Fatal("expected one staged part before expiry")
 	}
 
-	now = now.Add(time.Hour)
+	clockRequest := httptest.NewRequest(http.MethodPost, "/__test/clock", bytes.NewBufferString(`{"now":"2026-01-01T01:00:00Z"}`))
+	clockRequest.Header.Set("Authorization", "Bearer mock:clock-control")
+	clockRequest.Header.Set("Content-Type", "application/json")
+	clockResponse := httptest.NewRecorder()
+	handler.ServeHTTP(clockResponse, clockRequest)
+	if clockResponse.Code != http.StatusOK {
+		t.Fatalf("advance mock clock: %d %s", clockResponse.Code, clockResponse.Body.String())
+	}
 	state := request(t, handler, http.MethodGet, "/v1/uploads/"+uploadID, "mock:user-a", "")
 	if state.Code != http.StatusOK || decodeBody(t, state)["state"] != "expired" {
 		t.Fatalf("UP-009 GET must expose expired state: %d %s", state.Code, state.Body.String())
@@ -617,5 +622,29 @@ func TestDeviceWriteIdempotencyAndRevocation(t *testing.T) {
 		strings.Contains(activeList.Body.String(), "\"revoked\":true") ||
 		!strings.Contains(activeList.Body.String(), "\"revoked\":false") {
 		t.Fatalf("active list must show only the re-registered device and hide revoked records: %d %s", activeList.Code, activeList.Body.String())
+	}
+}
+
+
+func TestMockClockControlIsDisabledByDefault(t *testing.T) {
+	response := request(t, New().Handler(), http.MethodPost, "/__test/clock", "mock:clock-control", `{"now":"2026-01-01T01:00:00Z"}`)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("test clock control must be disabled by default: %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestMockClockControlRequiresExactTokenAndRejectsBackwardTime(t *testing.T) {
+	handler := NewWithTestControlToken("mock:clock-control").Handler()
+	wrongToken := request(t, handler, http.MethodPost, "/__test/clock", "mock:wrong-control", `{"now":"2026-01-01T01:00:00Z"}`)
+	if wrongToken.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong clock-control token: %d %s", wrongToken.Code, wrongToken.Body.String())
+	}
+	backward := request(t, handler, http.MethodPost, "/__test/clock", "mock:clock-control", `{"now":"2025-12-31T23:59:59Z"}`)
+	if backward.Code != http.StatusBadRequest {
+		t.Fatalf("clock must not move backwards: %d %s", backward.Code, backward.Body.String())
+	}
+	advanced := request(t, handler, http.MethodPost, "/__test/clock", "mock:clock-control", `{"now":"2026-01-01T01:00:00Z"}`)
+	if advanced.Code != http.StatusOK || !strings.Contains(advanced.Body.String(), "2026-01-01T01:00:00Z") {
+		t.Fatalf("valid clock advance: %d %s", advanced.Code, advanced.Body.String())
 	}
 }
