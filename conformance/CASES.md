@@ -30,7 +30,7 @@ A conforming implementation MUST pass these cases for every supported language a
 | UP-006 | Omit a part then finalize | Finalization remains incomplete; recording not available |
 | UP-007 | Full-object digest differs from declared digest | 422 `INTEGRITY_MISMATCH`; recording not available |
 | UP-008 | Timeout after durable part write | GET upload reports the part; client does not need to guess |
-| UP-009 | Expired upload session | No further parts/finalization; cleanup is durably scheduled |
+| UP-009 | Expired upload session | GET reports `expired`; further parts/finalization fail with 409 `STATE_CONFLICT`; cleanup is scheduled. Durable cleanup remains a production-adapter acceptance under #19. |
 | PAGE-001 | Page through a stable recording collection | No duplicates or omissions while cursor remains valid |
 | PAGE-002 | Reuse cursor under another subject | Cursor rejected or yields only that subject's records; no cross-user data |
 | DEL-001 | Delete recording | 202 and state `deletion_pending` until object absence is verified |

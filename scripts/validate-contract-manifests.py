@@ -134,8 +134,13 @@ def validate_matrix(case_ids: set[str], coverage: dict[str, set[str]]) -> list[s
     required_deferred = {f"UP-{n:03d}" for n in (9,)} | {
         f"DEL-{n:03d}" for n in range(3, 10)
     }
+    # UP-009 is deliberately mock-only in the Go column: the mock can exercise
+    # expiry and an in-memory cleanup marker, but cannot prove durable cleanup.
+    # It must remain deferred for Kotlin/Swift adapters and production evidence.
+    mock_only_coverage = {"Go mock-server tests": {"UP-009"}}
     for adapter, covered in coverage.items():
-        falsely_claimed = sorted(required_deferred & covered)
+        allowed_mock_only = mock_only_coverage.get(adapter, set())
+        falsely_claimed = sorted((required_deferred - allowed_mock_only) & covered)
         if falsely_claimed:
             errors.append(f"{adapter} claims production-deferred cases as passing: {falsely_claimed}")
     missing_deferred = sorted(required_deferred - case_ids)

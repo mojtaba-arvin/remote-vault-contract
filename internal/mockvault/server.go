@@ -33,10 +33,12 @@ type upload struct {
 	expectedSHA string
 	parts map[int][]byte
 	receipts map[int]map[string]any
+	cleanupScheduled bool
 }
 type Server struct {
 	mu sync.Mutex
 	next uint64
+	now func() time.Time
 	devices map[string]map[string]any
 	recordings map[string]map[string]any
 	uploads map[string]*upload
@@ -51,6 +53,7 @@ type Server struct {
 
 func New() *Server {
 	return &Server{
+		now: mockNow,
 		devices: map[string]map[string]any{}, recordings: map[string]map[string]any{},
 		uploads: map[string]*upload{}, deletions: map[string]map[string]any{},
 		deletionByReceipt: map[string]map[string]any{}, accountDeletionReceiptBySubject: map[string]string{},
@@ -79,6 +82,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.expireDueUploads()
 	if deviceID != "" {
 		boundDevice := s.devices[deviceID]
 		if boundDevice == nil || boundDevice["subject"] != subject {
@@ -123,7 +127,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 			sessionDevice = deviceID
 			active = !s.revokedDevices[deviceID]
 		}
-		write(w, http.StatusOK, map[string]any{"session_id":"mock-session-"+subject,"device_id":sessionDevice,"expires_at":mockNow().Add(time.Hour),"active":active})
+		write(w, http.StatusOK, map[string]any{"session_id":"mock-session-"+subject,"device_id":sessionDevice,"expires_at":s.nowTime().Add(time.Hour),"active":active})
 	case r.URL.Path == "/v1/session" && r.Method == http.MethodDelete:
 		s.revokedSubjects[subject] = true
 		w.WriteHeader(http.StatusNoContent)
@@ -146,7 +150,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		id:=s.id()
-		v:=map[string]any{"device_id":id,"subject":subject,"client_device_id":clientID,"display_name":in["display_name"],"platform":in["platform"],"created_at":mockNow(),"revoked":false}
+		v:=map[string]any{"device_id":id,"subject":subject,"client_device_id":clientID,"display_name":in["display_name"],"platform":in["platform"],"created_at":s.nowTime(),"revoked":false}
 		s.devices[id]=v
 		body:=public(v); s.remember(subject,"device.create",r.Header.Get("Idempotency-Key"),in,http.StatusCreated,body)
 		write(w,http.StatusCreated,body)
@@ -163,7 +167,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		if !onlyKeys(in,"recorded_at","duration_ms","content_type_hint","client_reference") { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		if s.replay(w,subject,"recording.create",r.Header.Get("Idempotency-Key"),in) { return }
 		id:=s.id()
-		v:=map[string]any{"recording_id":id,"subject":subject,"state":"created","recorded_at":in["recorded_at"],"duration_ms":in["duration_ms"],"content_type_hint":in["content_type_hint"],"created_at":mockNow(),"expected_size_bytes":nil,"size_bytes":nil,"sha256":nil,"content_type":nil}
+		v:=map[string]any{"recording_id":id,"subject":subject,"state":"created","recorded_at":in["recorded_at"],"duration_ms":in["duration_ms"],"content_type_hint":in["content_type_hint"],"created_at":s.nowTime(),"expected_size_bytes":nil,"size_bytes":nil,"sha256":nil,"content_type":nil}
 		s.recordings[id]=v
 		body:=public(v); s.remember(subject,"recording.create",r.Header.Get("Idempotency-Key"),in,http.StatusCreated,body)
 		write(w,http.StatusCreated,body)
@@ -205,7 +209,7 @@ func (s *Server) recordingRoute(w http.ResponseWriter,r *http.Request,subject st
 		fingerprint:=map[string]any{"recording_id":recordingID,"expected_size_bytes":expectedSize,"expected_sha256":strings.ToLower(expectedSHA)}
 		if s.replay(w,subject,"upload.create",r.Header.Get("Idempotency-Key"),fingerprint) { return }
 		id:=s.id(); count:=int((expectedSize+partSizeBytes-1)/partSizeBytes)
-		v:=map[string]any{"upload_id":id,"recording_id":recordingID,"state":"open","part_size_bytes":partSizeBytes,"part_count":count,"expires_at":mockNow().Add(time.Hour),"received_parts":[]any{}}
+		v:=map[string]any{"upload_id":id,"recording_id":recordingID,"state":"open","part_size_bytes":partSizeBytes,"part_count":count,"expires_at":s.nowTime().Add(time.Hour),"received_parts":[]any{}}
 		s.uploads[id]=&upload{value:v,subject:subject,recordingID:recordingID,expectedSize:expectedSize,expectedSHA:strings.ToLower(expectedSHA),parts:map[int][]byte{},receipts:map[int]map[string]any{}}
 		rec["expected_size_bytes"]=expectedSize; rec["state"]="uploading"
 		body:=public(v); s.remember(subject,"upload.create",r.Header.Get("Idempotency-Key"),fingerprint,http.StatusCreated,body)
@@ -233,10 +237,12 @@ func (s *Server) uploadRoute(w http.ResponseWriter,r *http.Request,subject strin
 	if up==nil || up.subject!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
 	if len(parts)==1 && r.Method==http.MethodGet { write(w,http.StatusOK,public(up.value)); return }
 	if len(parts)==1 && r.Method==http.MethodDelete {
+		if up.value["state"]=="expired" { w.WriteHeader(http.StatusAccepted); return }
 		if up.value["state"]=="completed" { writeError(w,http.StatusConflict,"STATE_CONFLICT"); return }
 		up.value["state"]="cancelled"; w.WriteHeader(http.StatusAccepted); return
 	}
 	if len(parts)==3 && parts[1]=="parts" && r.Method==http.MethodPut {
+		if up.value["state"]=="expired" { writeError(w,http.StatusConflict,"STATE_CONFLICT"); return }
 		n,err:=strconv.Atoi(parts[2]); if err!=nil || n<1 || n>int(up.value["part_count"].(int)) { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		data,readErr:=io.ReadAll(http.MaxBytesReader(w,r.Body,maxPartBytes))
 		if readErr!=nil { writeError(w,http.StatusRequestEntityTooLarge,"SIZE_LIMIT"); return }
@@ -255,13 +261,14 @@ func (s *Server) uploadRoute(w http.ResponseWriter,r *http.Request,subject strin
 			write(w,http.StatusOK,up.receipts[n]); return
 		}
 		up.parts[n]=append([]byte(nil),data...)
-		receipt:=map[string]any{"part_number":n,"size_bytes":len(data),"sha256":hex.EncodeToString(digest[:]),"received_at":mockNow()}
+		receipt:=map[string]any{"part_number":n,"size_bytes":len(data),"sha256":hex.EncodeToString(digest[:]),"received_at":s.nowTime()}
 		up.receipts[n]=receipt
 		received:=make([]any,0,len(up.receipts)); for i:=1;i<=len(up.receipts);i++ { if item:=up.receipts[i]; item!=nil { received=append(received,item) } }
 		up.value["received_parts"]=received
 		write(w,http.StatusOK,receipt); return
 	}
 	if len(parts)==2 && parts[1]=="complete" && r.Method==http.MethodPost {
+		if up.value["state"]=="expired" { writeError(w,http.StatusConflict,"STATE_CONFLICT"); return }
 		if s.replay(w,subject,"upload.complete",r.Header.Get("Idempotency-Key"),map[string]any{"upload_id":id}) { return }
 		if up.value["state"]=="completed" { rec:=public(s.recordings[up.recordingID]); s.remember(subject,"upload.complete",r.Header.Get("Idempotency-Key"),map[string]any{"upload_id":id},http.StatusOK,rec); write(w,http.StatusOK,rec); return }
 		if len(up.parts)!=int(up.value["part_count"].(int)) { writeError(w,http.StatusConflict,"STATE_CONFLICT"); return }
@@ -309,7 +316,7 @@ func (s *Server) accountDelete(w http.ResponseWriter,r *http.Request,subject str
 		if prior["subject"]!=subject { writeError(w,http.StatusConflict,"IDEMPOTENCY_CONFLICT"); return }
 		body:=public(prior); s.remember(subject,"account.delete",r.Header.Get("Idempotency-Key"),fingerprint,http.StatusAccepted,body); write(w,http.StatusAccepted,body); return
 	}
-	id:=s.id(); v:=map[string]any{"deletion_id":id,"state":"provider_pending","requested_at":mockNow(),"local_cleanup_remaining":0,"provider_erasure_pending":1,"subject":subject}
+	id:=s.id(); v:=map[string]any{"deletion_id":id,"state":"provider_pending","requested_at":s.nowTime(),"local_cleanup_remaining":0,"provider_erasure_pending":1,"subject":subject}
 	s.deletions[id]=v; s.deletionByReceipt[hash]=v; s.accountDeletionReceiptBySubject[subject]=hash
 	s.receiptHashes[hash]=id; s.revokedSubjects[subject]=true
 	body:=public(v); s.remember(subject,"account.delete",r.Header.Get("Idempotency-Key"),fingerprint,http.StatusAccepted,body); write(w,http.StatusAccepted,body)
@@ -393,6 +400,26 @@ func write(w http.ResponseWriter,status int,v any) { w.Header().Set("Content-Typ
 func writeError(w http.ResponseWriter,status int,code string) { write(w,status,map[string]any{"error":map[string]any{"code":code,"message":code,"retryable":false,"request_id":"mock-request"}}) }
 func (s *Server) id() string { s.next++; return fmt.Sprintf("mock-%08d",s.next) }
 func mockNow() time.Time { return time.Date(2026,1,1,0,0,0,0,time.UTC) }
+
+func (s *Server) nowTime() time.Time {
+	if s.now == nil {
+		return mockNow()
+	}
+	return s.now().UTC()
+}
+
+func (s *Server) expireDueUploads() {
+	for _, up := range s.uploads {
+		if up == nil || up.value["state"] != "open" {
+			continue
+		}
+		expiresAt, ok := up.value["expires_at"].(time.Time)
+		if ok && !s.nowTime().Before(expiresAt) {
+			up.value["state"] = "expired"
+			up.cleanupScheduled = true
+		}
+	}
+}
 
  
 // unsupportedMajorPath recognizes a syntactically valid versioned API path
