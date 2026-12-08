@@ -129,6 +129,8 @@ fun main() {
     expect(first.statusCode() == 201 && replay.statusCode() == 200, "DEV-003/004 idempotent registration: first="+first.statusCode()+" replay="+replay.statusCode())
     val deviceID = field(first.body(), "device_id") ?: error("missing device ID")
     expect(deviceID == field(replay.body(), "device_id"), "device replay must return the same opaque ID")
+    val otherTenantDevices = call("GET", "/v1/devices", tokenB)
+    expect(otherTenantDevices.statusCode() == 200 && !otherTenantDevices.body().contains(deviceID), "AUTH-002 registered device must not be visible to another tenant")
     val changedDevice = call("POST", "/v1/devices", tokenA,
         json("""{"client_device_id":"different-device","display_name":"Kotlin conformance","platform":"android"}"""))
     expect(changedDevice.statusCode() == 409, "DEV-005 same key with changed payload must conflict")
