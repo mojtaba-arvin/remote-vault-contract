@@ -328,7 +328,8 @@ fun main() {
         val positiveBackup = projectDeletionState(0, 2, 0, false)
         expect(positiveBackup.contains("\"backup_retention_pending\":2") &&
             positiveBackup.contains("\"state\":\"backup_retention_pending\""),
-            "DEL-012 positive backup inventory remains pending")        val localPrecedence = projectDeletionState(2, 3, 4, false, local = 1)
+            "DEL-012 positive backup inventory remains pending")
+        val localPrecedence = projectDeletionState(2, 3, 4, false, local = 1)
         expect(localPrecedence.contains("\"state\":\"local_cleanup_pending\"") && localPrecedence.contains("\"provider_erasure_pending\":2") && localPrecedence.contains("\"backup_retention_pending\":3") && localPrecedence.contains("\"retention_exception_count\":4"), "local cleanup has highest precedence without hiding external counters")
         val invalidControl = call("POST", "/__test/deletion-state", mockControlToken,
             json("""{"deletion_id":"$accountDeletionID","provider_erasure_pending":-1}"""), autoIdempotency = false)
