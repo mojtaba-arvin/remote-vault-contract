@@ -243,6 +243,7 @@ func TestDeletionRetentionStateProjections(t *testing.T) {
 	completed := project(0, 0, 0, 0, true); assert(completed, "completed", 0, 0, 0)
 	if completed["completed_at"] == nil { t.Fatal("completed state requires completed_at") }
 	assert(project(0, 2, 3, 0, false), "provider_pending", 2, 3, 0) // DEL-008
+	assert(project(1, 2, 3, 4, false), "local_cleanup_pending", 2, 3, 4) // local precedence preserves all counters
 	assert(project(0, 0, 1, 0, false), "backup_retention_pending", 0, 1, 0) // DEL-009
 	invalid := httptest.NewRequest(http.MethodPost, "/__test/deletion-state", bytes.NewBufferString(fmt.Sprintf(`{"deletion_id":%q,"provider_erasure_pending":-1}`, deletionID)))
 	invalid.Header.Set("Authorization", "Bearer mock:clock-control")
