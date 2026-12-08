@@ -29,7 +29,6 @@ The cases below remain production-deferred regardless of mock adapter coverage. 
 
 - **UP-009:** Go asserts the internal cleanup-scheduled transition. Kotlin/Swift use the loopback-only, token-gated mock clock to assert the public expired state, retained part receipt pending cleanup, and rejected part/finalize writes. Durable cleanup, persistence, crash/restart and recovery acceptance remain open under #19.
 - **DEL-003:** crash/retry safety after object deletion requires a durable storage adapter and a restartable cleanup worker; tracked by #19.
-- **DEL-003:** crash/retry safety after object deletion requires a durable storage adapter and a restartable cleanup worker; tracked by #19.
 - **DEL-004..009:** adapters assert deterministic synthetic state projections and precedence only. Real provider erasure, backup expiry, legal-hold enforcement, restored-backup tombstone replay and operational evidence remain production-deferred under #21. The test-control endpoint is loopback-mock-only and is not part of the public API.
 
 The production security profiles and evidence gates are split across #18 (identity/tenant authorization), #19 (durability/recovery), #20 (receipt/cursor cryptography and abuse controls) and #21 (provider erasure, retention and incident operations), under umbrella #12. COMP-001/002 are implemented in the draft compatibility harness and tracked by #15. None of these mock results may be reported as production acceptance.
