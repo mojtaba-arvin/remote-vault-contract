@@ -16,7 +16,8 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 | DEL-003 | no | no | no |
 | DEL-004..009 | mock-only | mock-only | mock-only |
 | COMP-001..002 | yes | yes | yes |
-| DL-001..009 | yes | yes | yes |
+| DL-001..006, DL-008 | yes | yes | yes |
+| DL-007, DL-009 | no | yes | yes |
 | SIZE-001 | yes | yes | yes |
 | ACCDEL-001..005 | yes | yes | yes |
 
