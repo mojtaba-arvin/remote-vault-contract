@@ -68,6 +68,10 @@ This repository-level review distinguishes deterministic mock coverage from prod
 
 The deterministic mock and Go/Kotlin/Swift adapters exercise DEL-004..DEL-009 using synthetic provider, backup and legal-hold counters. The public projection reports aggregate counters independently and uses this summary precedence: `local_cleanup_pending`, `provider_pending`, `backup_retention_pending`, `retention_exception`, then `completed`. Completion additionally requires explicit verified absence; zero counters alone are insufficient. The loopback-only test-control endpoint can inject synthetic states but is not part of the public OpenAPI surface and does not perform deletion, provider erasure, backup expiry, legal-hold enforcement or restore-time tombstone replay. Those remain production acceptance requirements under #19/#21.
 
+## Unknown backup inventory — draft-only
+
+`backup_retention_pending` is nullable by design. A null value means no trustworthy aggregate is available; it is not zero and must keep the account-deletion summary at `backup_retention_pending` unless local cleanup or provider erasure has higher precedence. `completed` requires all required counts to be known zero plus verified absence. A retention/legal-hold state never grants the former owner access to retained media; active account deletion revokes access before cleanup. Mock vectors exercise these semantics only; production inventory completeness, legal-hold enforcement, identity revocation propagation and deletion-race fencing remain release gates.
+
 ## Authenticated media download profile — draft-only
 
 The draft now defines same-origin authenticated streaming at `GET /v1/recordings/{recording_id}/content`. The API must authorize the owner before object access on every full or range request, reject unavailable/deleting recordings, avoid redirects and object-store URLs, and return a strong SHA-256 ETag plus RFC 9530 Content-Digest. Range responses are limited to 8 MiB. Clients must disable redirects, bind resume requests to the strong ETag, verify each response, and verify the assembled full size and SHA-256 before atomically promoting a temporary local file.
