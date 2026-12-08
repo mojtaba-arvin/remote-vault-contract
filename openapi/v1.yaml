@@ -160,54 +160,101 @@ paths:
     get:
       operationId: downloadRecordingContent
       summary: Stream verified media bytes from an owned available recording
-      description: Authenticated same-origin streaming only. Implementations MUST NOT redirect or expose object-store URLs. Clients MUST disable automatic redirects.
+      description: >-
+        Authenticated same-origin streaming only. Implementations MUST NOT
+        redirect or expose object-store URLs. Clients MUST disable automatic redirects.
       parameters:
-        - {$ref: "#/components/parameters/RecordingId"}
+        - $ref: '#/components/parameters/RecordingId'
         - name: Range
           in: header
           required: false
           description: One byte range only; each range is limited to 8 MiB.
-          schema: {type: string, pattern: "^bytes=(?:[0-9]+-[0-9]*|-[0-9]+)$"}
+          schema:
+            type: string
+            pattern: '^bytes=(?:[0-9]+-[0-9]*|-[0-9]+)$'
         - name: If-Range
           in: header
           required: false
           description: Exact strong ETag from the previous response; a mismatch causes a full 200 response.
-          schema: {type: string, maxLength: 256}
+          schema:
+            type: string
+            maxLength: 256
       responses:
-        "200":
+        '200':
           description: Complete verified representation, or full response when If-Range does not match
           headers:
-            ETag: {schema: {type: string}}
-            Content-Length: {schema: {type: integer, minimum: 0}}
-            Accept-Ranges: {schema: {type: string, const: bytes}}
-            Content-Digest: {schema: {type: string}}
-            Cache-Control: {schema: {type: string, const: "private, no-store"}}
+            ETag:
+              schema:
+                type: string
+            Content-Length:
+              schema:
+                type: integer
+                minimum: 0
+            Accept-Ranges:
+              schema:
+                type: string
+                const: bytes
+            Content-Digest:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                const: 'private, no-store'
           content:
             application/octet-stream:
-              schema: {type: string, format: binary}
-        "206":
+              schema:
+                type: string
+                format: binary
+        '206':
           description: One verified byte range
           headers:
-            ETag: {schema: {type: string}}
-            Content-Length: {schema: {type: integer, minimum: 0}}
-            Accept-Ranges: {schema: {type: string, const: bytes}}
-            Content-Range: {schema: {type: string, pattern: "^bytes [0-9]+-[0-9]+/[0-9]+$"}}
-            Content-Digest: {schema: {type: string}}
-            Cache-Control: {schema: {type: string, const: "private, no-store"}}
+            ETag:
+              schema:
+                type: string
+            Content-Length:
+              schema:
+                type: integer
+                minimum: 0
+            Accept-Ranges:
+              schema:
+                type: string
+                const: bytes
+            Content-Range:
+              schema:
+                type: string
+                pattern: '^bytes [0-9]+-[0-9]+/[0-9]+$'
+            Content-Digest:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                const: 'private, no-store'
           content:
             application/octet-stream:
-              schema: {type: string, format: binary}
-        "401": {description: Missing, expired or revoked bearer credential}
-        "404": {$ref: "#/components/responses/NotFound"}
-        "409": {$ref: "#/components/responses/Conflict"}
-        "413": {$ref: "#/components/responses/PayloadTooLarge"}
-        "416":
-          description: "Invalid or unsatisfiable byte range; Content-Range is bytes */<total>"
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Missing, expired or revoked bearer credential
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '416':
+          description: "Invalid or unsatisfiable byte range; Content-Range is bytes */total"
           headers:
-            Content-Range: {schema: {type: string, pattern: 'bytes [*]/[0-9]+'}}
+            Content-Range:
+              schema:
+                type: string
+                pattern: '^bytes [*]/[0-9]+$'
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/Error"}
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/recordings/{recording_id}/uploads:
     post:
       operationId: createUpload
