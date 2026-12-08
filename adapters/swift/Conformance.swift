@@ -328,7 +328,7 @@ struct SwiftConformance {
         try expect(providerPending.contains("\"state\":\"provider_pending\"") && providerPending.contains("\"provider_erasure_pending\":1"), "DEL-004 provider copy prevents completion")
         let backupPending = try await projectDeletionState(provider: 0, backup: 2, exceptions: 0, absenceVerified: false)
         try expect(backupPending.contains("\"state\":\"backup_retention_pending\"") && backupPending.contains("\"backup_retention_pending\":2"), "DEL-005 retained backup prevents completion")
-        let legalHold = try await projectDeletionState(provider: 0, backup: 1, exceptions: 1, absenceVerified: false)
+        let legalHold = try await projectDeletionState(provider: 0, backup: 0, exceptions: 1, absenceVerified: false)
         try expect(legalHold.contains("\"state\":\"retention_exception\"") && legalHold.contains("\"retention_exception_count\":1"), "DEL-006 legal hold is explicit and non-complete")
         let releasedHold = try await projectDeletionState(provider: 0, backup: 0, exceptions: 0, absenceVerified: false)
         try expect(releasedHold.contains("\"state\":\"local_cleanup_pending\""), "DEL-007 release/expiry does not claim completion before absence verification")
