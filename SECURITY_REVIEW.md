@@ -34,6 +34,7 @@ Primary threats: cross-tenant IDOR, forged/expired/replayed credentials, receipt
 - [ ] Production identity validation and authorization integration profile is independently tested (#18).
 - [ ] Durable upload finalization, idempotency and restart/recovery behavior are proven against supported storage adapters (#19).
 - [ ] Receipt/cursor cryptography, key lifecycle and abuse controls are production-tested (#20).
+- [ ] Authenticated media download authorization, range resume, redirect/origin handling, deletion races and object integrity are production-tested.
 - [ ] Provider deletion, backup retention, legal-hold states, incident response and operational recovery are evidence-backed (#21).
 - [ ] Compatibility and deprecation policy is approved (#15).
 - [ ] A security review of the production implementation and deployment configuration is completed.
@@ -66,6 +67,12 @@ This repository-level review distinguishes deterministic mock coverage from prod
 ## Deletion projection conformance — mock-only
 
 The deterministic mock and Go/Kotlin/Swift adapters exercise DEL-004..DEL-009 using synthetic provider, backup and legal-hold counters. The public projection reports aggregate counters independently and uses this summary precedence: `local_cleanup_pending`, `provider_pending`, `backup_retention_pending`, `retention_exception`, then `completed`. Completion additionally requires explicit verified absence; zero counters alone are insufficient. The loopback-only test-control endpoint can inject synthetic states but is not part of the public OpenAPI surface and does not perform deletion, provider erasure, backup expiry, legal-hold enforcement or restore-time tombstone replay. Those remain production acceptance requirements under #19/#21.
+
+## Authenticated media download profile — draft-only
+
+The draft now defines same-origin authenticated streaming at `GET /v1/recordings/{recording_id}/content`. The API must authorize the owner before object access on every full or range request, reject unavailable/deleting recordings, avoid redirects and object-store URLs, and return a strong SHA-256 ETag plus RFC 9530 Content-Digest. Range responses are limited to 8 MiB. Clients must disable redirects, bind resume requests to the strong ETag, verify each response, and verify the assembled full size and SHA-256 before atomically promoting a temporary local file.
+
+This adds no download capability token and no public object URL. The deterministic mock and client adapters exercise synthetic bytes only. Production authorization, revocation during range retries, origin enforcement, streaming limits, deletion races, rate/quota controls and real object integrity still require evidence from a deployable implementation; they are not closed by mock conformance.
 
 ## Production workstream ownership
 

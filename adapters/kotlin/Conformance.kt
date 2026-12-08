@@ -6,7 +6,7 @@ import java.security.MessageDigest
 import java.time.Duration
 import java.util.Base64
 
-private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build()
+private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build()
 private val base = System.getenv("REMOTE_VAULT_BASE_URL") ?: "http://127.0.0.1:8090"
 private val isLoopback = URI(base).host?.trim('[', ']')?.toLowerCase() in setOf("127.0.0.1", "localhost", "::1")
 private val allowMutatingLive = System.getenv("REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE")?.equals("true", ignoreCase = true) == true
@@ -205,6 +205,58 @@ fun main() {
     val complete = call("POST", "/v1/uploads/$uploadID/complete", tokenA, json("{}"))
     expect(complete.statusCode() == 200 && complete.body().contains("\"state\":\"available\""), "UP-007 independently verified full-object digest")
 
+    val fullDownload = call("GET", "/v1/recordings/$recordingID/content", tokenA)
+    val fullETag = fullDownload.headers().firstValue("ETag").orElse("")
+    expect(fullDownload.statusCode() == 200 && fullDownload.body() == "abc" &&
+        fullDownload.headers().firstValue("Content-Length").orElse("") == "3" &&
+        fullDownload.headers().firstValue("Accept-Ranges").orElse("") == "bytes" &&
+        fullETag == "\"sha256-" + expectedSHA + "\"" &&
+        fullDownload.headers().firstValue("Content-Digest").orElse("") == digestHeader(data),
+        "DL-001 full download carries verified bytes, size, ETag and Content-Digest")
+    val rangeDownload = call("GET", "/v1/recordings/$recordingID/content", tokenA,
+        headers = mapOf("Range" to "bytes=1-2", "If-Range" to fullETag))
+    expect(rangeDownload.statusCode() == 206 && rangeDownload.body() == "bc" &&
+        rangeDownload.headers().firstValue("Content-Range").orElse("") == "bytes 1-2/3" &&
+        rangeDownload.headers().firstValue("ETag").orElse("") == fullETag &&
+        rangeDownload.headers().firstValue("Content-Digest").orElse("") == digestHeader("bc".toByteArray()),
+        "DL-004 range download and resume validators")
+    val staleRange = call("GET", "/v1/recordings/$recordingID/content", tokenA,
+        headers = mapOf("Range" to "bytes=1-2", "If-Range" to "\"stale\""))
+    expect(staleRange.statusCode() == 200 && staleRange.body() == "abc", "DL-005 stale If-Range restarts from full representation")
+    val assembled = byteArrayOf(97) + rangeDownload.body().toByteArray()
+    expect(assembled.contentEquals(fullDownload.body().toByteArray()) &&
+        hex(sha256(assembled)) == expectedSHA, "DL-007 resumed bytes are verified against full size and SHA-256")
+    expect(call("GET", "/v1/recordings/$recordingID/content", tokenB).statusCode() == 404,
+        "DL-003 cross-subject download is hidden")
+    expect(call("GET", "/v1/recordings/$recordingID/content").statusCode() == 401,
+        "DL-002 missing bearer is rejected")
+    expect(call("DELETE", "/v1/session", "mock:download-revoked").statusCode() == 204,
+        "DL-002 test identity is revoked")
+    expect(call("GET", "/v1/recordings/$recordingID/content", "mock:download-revoked").statusCode() == 401,
+        "DL-002 revoked bearer is rejected on range/download retry")
+    val invalidRange = call("GET", "/v1/recordings/$recordingID/content", tokenA,
+        headers = mapOf("Range" to "bytes=0-1,2-2"))
+    expect(invalidRange.statusCode() == 416, "DL-006 multiple ranges are rejected")
+    expect(call("GET", "/v1/recordings/$recordingID/content", tokenA,
+        headers = mapOf("Range" to "bytes=bad")).statusCode() == 416,
+        "DL-006 malformed ranges are rejected")
+    expect(call("GET", "/v1/recordings/$recordingID/content", tokenA,
+        headers = mapOf("Range" to "bytes=9-10")).statusCode() == 416,
+        "DL-006 unsatisfiable ranges are rejected")
+    val unavailableRecording = call("POST", "/v1/recordings", tokenA, json("{}"),
+        mapOf("Idempotency-Key" to "adapter-kotlin-download-unavailable-0001"))
+    val unavailableID = field(unavailableRecording.body(), "recording_id")
+    expect(call("GET", "/v1/recordings/$unavailableID/content", tokenA).statusCode() == 409,
+        "DL-008 unavailable recording cannot be downloaded")
+    if (isLoopback) {
+        val redirect = call("GET", "/__test/redirect", mockControlToken)
+        expect(redirect.statusCode() == 302, "DL-009 authenticated client refuses cross-origin redirects")
+    }
+    expect(call("DELETE", "/v1/recordings/$recordingID", tokenA).statusCode() == 202,
+        "DL-008 deletion request is accepted before media restore retry")
+    expect(call("GET", "/v1/recordings/$recordingID/content", tokenA).statusCode() == 409,
+        "DL-008 deletion-pending recording cannot be downloaded")
+
     val mismatchRecording = call("POST", "/v1/recordings", tokenA, json("{}"), mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-recording-0001"))
     val mismatchRecordingID = field(mismatchRecording.body(), "recording_id") ?: error("missing mismatch recording ID")
     val mismatchUpload = call("POST", "/v1/recordings/$mismatchRecordingID/uploads", tokenA,
@@ -303,5 +355,5 @@ fun main() {
     val sessionDelete = call("DELETE", "/v1/session", tokenA)
     expect(sessionDelete.statusCode() == 204 && call("GET", "/v1/session", tokenA).statusCode() == 401, "SESS-002 revoked session must be rejected")
 
-    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, DL-001..009, SIZE-001, ACCDEL-001/002/003/004/005 passed")
 }
