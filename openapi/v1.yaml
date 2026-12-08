@@ -202,7 +202,7 @@ paths:
         "409": {$ref: "#/components/responses/Conflict"}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "416":
-          description: Invalid or unsatisfiable byte range; Content-Range is bytes */<total>
+          description: "Invalid or unsatisfiable byte range; Content-Range is bytes */<total>"
           headers:
             Content-Range: {schema: {type: string, pattern: 'bytes [*]/[0-9]+'}}
           content:
