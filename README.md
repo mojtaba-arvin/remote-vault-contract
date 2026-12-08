@@ -4,7 +4,7 @@ An independently versioned, provider-neutral HTTP contract for user-owned record
 
 ## Status
 
-**Draft: `1.0.0-draft.6`. Not a stable v1 release.** The repository is public and MIT-licensed. The normative draft, OpenAPI description, synthetic fixtures, and cross-language conformance cases are published here for review. The Go mock server and Kotlin/Swift HTTP adapters are executable in CI. A stable release still requires production identity/storage/provider integrations, durable recovery evidence, authenticated media-download integration, and security review. COMP-001/002, REC-001, DEL-004..009 and DL-001..009 now have normative draft semantics and executable Go/Kotlin/Swift mock vectors. Deletion projection tests remain synthetic mock evidence, not provider-erasure or backup-recovery acceptance. REC-001 confirms metadata-only recordings keep `expected_size_bytes` null until upload creation; this is not production conformance evidence.
+**Draft: `1.0.0-draft.7`. Not a stable v1 release.** The repository is public and MIT-licensed. The normative draft, OpenAPI description, synthetic fixtures, and cross-language conformance cases are published here for review. The Go mock server and Kotlin/Swift HTTP adapters are executable in CI. A stable release still requires production identity/storage/provider integrations, durable recovery evidence, authenticated media-download integration, and security review. COMP-001/002, REC-001, DEL-004..012 and DL-001..010 now have normative draft semantics and Go/Kotlin/Swift mock vectors; DL-011 retention-denied download is covered by the Go mock and a synthetic fixture. Deletion projection tests remain synthetic mock evidence, not provider-erasure or backup-recovery acceptance. REC-001 confirms metadata-only recordings keep `expected_size_bytes` null until upload creation; this is not production conformance evidence.
 
 ## Repository layout
 
@@ -26,7 +26,7 @@ The Go deterministic mock server and Kotlin/Swift HTTP adapters run in CI agains
 
 ## Versioning
 
-The draft identifier is `remote-vault`; the current document version is `1.0.0-draft.6`. Breaking changes may occur before the first stable release. Stable releases will use immutable Git tags and a documented compatibility policy.
+The draft identifier is `remote-vault`; the current document version is `1.0.0-draft.7`. Breaking changes may occur before the first stable release. Stable releases will use immutable Git tags and a documented compatibility policy.
 
 ## Integration adapter configuration
 
