@@ -242,8 +242,8 @@ func (s *Server) testDeletionState(w http.ResponseWriter, r *http.Request) {
 	write(w, http.StatusOK, public(deletion))
 }
 
-// External retention exceptions take precedence over provider work, then backup
-// retention, then local cleanup. Zero counters alone never prove completion:
+// Local cleanup takes precedence over provider work, backup retention and
+// approved exceptions. Zero counters alone never prove completion:
 // all-copy absence must also be verified.
 func deletionProjectionState(local, provider, backup, exceptions int64, absenceVerified bool) string {
 	switch {
