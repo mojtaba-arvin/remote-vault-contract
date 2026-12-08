@@ -457,8 +457,8 @@ func (s *Server) listRecordings(w http.ResponseWriter,r *http.Request,subject st
 	items:=make([]map[string]any,0)
 	for _,v:=range s.recordings { if v["subject"]==subject { items=append(items,public(v)) } }
 	sort.Slice(items, func(i, j int) bool {
-		createdI, _ := time.Parse(time.RFC3339Nano, items[i]["created_at"].(string))
-		createdJ, _ := time.Parse(time.RFC3339Nano, items[j]["created_at"].(string))
+		createdI := mockRecordingCreatedAt(items[i]["created_at"])
+		createdJ := mockRecordingCreatedAt(items[j]["created_at"])
 		if !createdI.Equal(createdJ) {
 			return createdI.After(createdJ)
 		}
@@ -468,6 +468,18 @@ func (s *Server) listRecordings(w http.ResponseWriter,r *http.Request,subject st
 	end:=offset+limit; if end>len(items) { end=len(items) }
 	next:=any(nil); if end<len(items) { b,_:=json.Marshal(map[string]any{"subject":subject,"offset":end}); next=base64.RawURLEncoding.EncodeToString(b) }
 	write(w,http.StatusOK,map[string]any{"items":items[offset:end],"next_cursor":next,"limit":limit})
+}
+
+func mockRecordingCreatedAt(value any) time.Time {
+	switch createdAt := value.(type) {
+	case time.Time:
+		return createdAt
+	case string:
+		parsed, _ := time.Parse(time.RFC3339Nano, createdAt)
+		return parsed
+	default:
+		return time.Time{}
+	}
 }
 
 func (s *Server) accountDelete(w http.ResponseWriter,r *http.Request,subject string) {
