@@ -230,13 +230,21 @@ func (s *Server) testDeletionState(w http.ResponseWriter, r *http.Request) {
 		DeletionID string `json:"deletion_id"`
 		LocalCleanupRemaining int64 `json:"local_cleanup_remaining"`
 		ProviderErasurePending int64 `json:"provider_erasure_pending"`
-		BackupRetentionPending int64 `json:"backup_retention_pending"`
+		BackupRetentionPending json.RawMessage `json:"backup_retention_pending"`
 		RetentionExceptionCount int64 `json:"retention_exception_count"`
 		AbsenceVerified bool `json:"absence_verified"`
 	}
 	if !decode(w, r, &input) || strings.TrimSpace(input.DeletionID) == "" || input.LocalCleanupRemaining < 0 ||
-		input.ProviderErasurePending < 0 || input.BackupRetentionPending < 0 || input.RetentionExceptionCount < 0 {
+		input.ProviderErasurePending < 0 || input.RetentionExceptionCount < 0 || len(input.BackupRetentionPending) == 0 {
 		writeError(w, http.StatusBadRequest, "INVALID_REQUEST"); return
+	}
+	var backup *int64
+	if string(input.BackupRetentionPending) != "null" {
+		var count int64
+		if json.Unmarshal(input.BackupRetentionPending, &count) != nil || count < 0 {
+			writeError(w, http.StatusBadRequest, "INVALID_REQUEST"); return
+		}
+		backup = &count
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -244,10 +252,11 @@ func (s *Server) testDeletionState(w http.ResponseWriter, r *http.Request) {
 	if deletion == nil || deletion["provider_erasure_pending"] == nil { writeError(w, http.StatusNotFound, "NOT_FOUND"); return }
 	deletion["local_cleanup_remaining"] = input.LocalCleanupRemaining
 	deletion["provider_erasure_pending"] = input.ProviderErasurePending
-	deletion["backup_retention_pending"] = input.BackupRetentionPending
+	deletion["backup_retention_pending"] = nil
+	if backup != nil { deletion["backup_retention_pending"] = *backup }
 	deletion["retention_exception_count"] = input.RetentionExceptionCount
 	deletion["state"] = deletionProjectionState(input.LocalCleanupRemaining, input.ProviderErasurePending,
-		input.BackupRetentionPending, input.RetentionExceptionCount, input.AbsenceVerified)
+		backup, input.RetentionExceptionCount, input.AbsenceVerified)
 	if deletion["state"] == "completed" { deletion["completed_at"] = s.nowTime() } else { deletion["completed_at"] = nil }
 	write(w, http.StatusOK, public(deletion))
 }
@@ -255,11 +264,11 @@ func (s *Server) testDeletionState(w http.ResponseWriter, r *http.Request) {
 // Local cleanup takes precedence over provider work, backup retention and
 // approved exceptions. Zero counters alone never prove completion:
 // all-copy absence must also be verified.
-func deletionProjectionState(local, provider, backup, exceptions int64, absenceVerified bool) string {
+func deletionProjectionState(local, provider int64, backup *int64, exceptions int64, absenceVerified bool) string {
 	switch {
 	case local > 0: return "local_cleanup_pending"
 	case provider > 0: return "provider_pending"
-	case backup > 0: return "backup_retention_pending"
+	case backup == nil || *backup > 0: return "backup_retention_pending"
 	case exceptions > 0: return "retention_exception"
 	case !absenceVerified: return "local_cleanup_pending"
 	default: return "completed"
