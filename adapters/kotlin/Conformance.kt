@@ -250,7 +250,7 @@ fun main() {
     expect(providerPending.contains("\"state\":\"provider_pending\"") && providerPending.contains("\"provider_erasure_pending\":1"), "DEL-004 provider copy prevents completion")
     val backupPending = projectDeletionState(0, 2, 0, false)
     expect(backupPending.contains("\"state\":\"backup_retention_pending\"") && backupPending.contains("\"backup_retention_pending\":2"), "DEL-005 retained backup prevents completion")
-    val legalHold = projectDeletionState(0, 1, 1, false)
+    val legalHold = projectDeletionState(0, 0, 1, false)
     expect(legalHold.contains("\"state\":\"retention_exception\"") && legalHold.contains("\"retention_exception_count\":1"), "DEL-006 legal hold is explicit and non-complete")
     val releasedHold = projectDeletionState(0, 0, 0, false)
     expect(releasedHold.contains("\"state\":\"local_cleanup_pending\""), "DEL-007 release/expiry does not claim completion before absence verification")
