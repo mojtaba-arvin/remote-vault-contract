@@ -173,6 +173,12 @@ func TestRecordingDownloadRangeResumeAndAuthorization(t *testing.T) {
 	unauth := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
 	unauthResponse := httptest.NewRecorder(); h.ServeHTTP(unauthResponse, unauth)
 	if unauthResponse.Code != http.StatusUnauthorized { t.Fatalf("DL-002 missing bearer must fail: %d", unauthResponse.Code) }
+	revoked := request(t, h, http.MethodDelete, "/v1/session", "mock:download-revoked", "")
+	if revoked.Code != http.StatusNoContent { t.Fatalf("revoke download token: %d", revoked.Code) }
+	revokedDownload := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	revokedDownload.Header.Set("Authorization", "Bearer mock:download-revoked")
+	revokedResponse := httptest.NewRecorder(); h.ServeHTTP(revokedResponse, revokedDownload)
+	if revokedResponse.Code != http.StatusUnauthorized { t.Fatalf("DL-002 revoked bearer must fail: %d", revokedResponse.Code) }
 
 	for _, raw := range []string{"bytes=0-1,2-2", "bytes=8-9", "bytes=bogus"} {
 		invalid := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
