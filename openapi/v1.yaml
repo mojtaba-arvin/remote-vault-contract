@@ -308,7 +308,7 @@ components:
         provider_erasure_pending: {type: integer, minimum: 0}
         backup_retention_pending: {type: integer, minimum: 0, description: Aggregate number of backup copies awaiting expiry or verified erasure}
         retention_exception_count: {type: integer, minimum: 0, description: Aggregate number of approved legal-hold or mandatory-retention exceptions}
-        completed_at: {type: [string, "null"], format: date-time, description: Present only after verified absence of every required local, provider and backup copy}
+        completed_at: {type: [string, "null"], format: date-time, description: "Present only after verified absence of every required local, provider and backup copy"}
     Device:
       type: object
       additionalProperties: true
