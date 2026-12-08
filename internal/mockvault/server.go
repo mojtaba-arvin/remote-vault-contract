@@ -384,9 +384,9 @@ func (s *Server) recordingRoute(w http.ResponseWriter,r *http.Request,subject st
 	if len(parts)==3 && parts[1]=="recordings" && r.Method==http.MethodDelete {
 		id:=parts[2]; v:=s.recordings[id]
 		if v==nil || v["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
-		if v["state"]=="deletion_pending" { write(w,http.StatusAccepted,map[string]any{"deletion_id":"mock-delete-"+id,"state":"deletion_pending","local_cleanup_remaining":1,"provider_erasure_pending":0}); return }
+		if v["state"]=="deletion_pending" { write(w,http.StatusAccepted,map[string]any{"deletion_id":"mock-delete-"+id,"state":"pending","local_cleanup_remaining":1,"provider_erasure_pending":0}); return }
 		v["state"]="deletion_pending"; deletionID:="mock-delete-"+id
-		d:=map[string]any{"deletion_id":deletionID,"state":"deletion_pending","local_cleanup_remaining":1,"provider_erasure_pending":0,"subject":subject}
+		d:=map[string]any{"deletion_id":deletionID,"state":"pending","local_cleanup_remaining":1,"provider_erasure_pending":0,"subject":subject}
 		s.deletions[deletionID]=d; write(w,http.StatusAccepted,public(d)); return
 	}
 	writeError(w,http.StatusNotFound,"NOT_FOUND")
