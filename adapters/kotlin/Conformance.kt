@@ -8,7 +8,7 @@ import java.util.Base64
 
 private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build()
 private val base = System.getenv("REMOTE_VAULT_BASE_URL") ?: "http://127.0.0.1:8090"
-private val isLoopback = URI(base).host?.trim('[', ']')?.toLowerCase() in setOf("127.0.0.1", "localhost", "::1")
+private val isLoopback = URI(base).host?.trim('[', ']')?.lowercase() in setOf("127.0.0.1", "localhost", "::1")
 private val liveServer = System.getenv("REMOTE_VAULT_LIVE_SERVER")?.equals("true", ignoreCase = true) == true
 private val allowMutatingLive = System.getenv("REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE")?.equals("true", ignoreCase = true) == true
 private val disposableIdentities = System.getenv("REMOTE_VAULT_DISPOSABLE_IDENTITIES")?.equals("true", ignoreCase = true) == true
@@ -27,7 +27,7 @@ private fun configuredToken(name: String, fallback: String): String {
     val supplied = System.getenv(name)?.takeIf { it.isNotBlank() }
     if (liveServer) require(supplied != null) { "$name is required for live Ghif conformance" }
     supplied?.let { return it }
-    val host = URI(base).host?.trim('[', ']')?.toLowerCase()
+    val host = URI(base).host?.trim('[', ']')?.lowercase()
     require(host in setOf("127.0.0.1", "localhost", "::1")) {
         "$name is required when REMOTE_VAULT_BASE_URL is not loopback"
     }
@@ -109,8 +109,10 @@ fun main() {
         Regex("\"code\":\"UNSUPPORTED_API_VERSION\"").containsMatchIn(unsupportedVersion.body()) &&
         Regex("\"retryable\":false").containsMatchIn(unsupportedVersion.body()),
         "COMP-002 unsupported major fails closed; client does not retry or fall back") 
-    val health = call("GET", "/healthz")
-    expect(health.statusCode() == 200 && health.body().contains("\"status\":\"ok\""), "mock health")
+    if (!liveServer) {
+        val health = call("GET", "/healthz")
+        expect(health.statusCode() == 200 && health.body().contains("\"status\":\"ok\""), "mock health")
+    }
 
     val unauthenticated = call("GET", "/v1/session")
     expect(unauthenticated.statusCode() == 401, "AUTH-001 missing bearer must be rejected")
@@ -141,7 +143,7 @@ fun main() {
     expect(otherSubject.statusCode() == 201 && field(otherSubject.body(), "device_id") != deviceID, "DEV-007 idempotency keys are subject-scoped")
     expect(call("DELETE", "/v1/devices/$deviceID", tokenB).statusCode() == 404, "DEV-009 cross-subject device must be hidden")
     expect(call("DELETE", "/v1/devices/not-a-device", tokenA).statusCode() == 404, "DEV-009 unknown device must be hidden")
-    if (isLoopback && !liveServer) {
+    if (isLoopback) {
         val boundToken = "$tokenA:$deviceID"
         val beforeRevoke = call("GET", "/v1/session", boundToken)
         expect(beforeRevoke.statusCode() == 200 && beforeRevoke.body().contains("\"active\":true"), "DEV-010 device-bound session starts active")
@@ -149,7 +151,7 @@ fun main() {
     }
     expect(call("DELETE", "/v1/devices/$deviceID", tokenA).statusCode() == 204, "DEV-008 owner can revoke device")
     expect(call("DELETE", "/v1/devices/$deviceID", tokenA).statusCode() == 204, "DEV-008 repeated device revocation is idempotent")
-    if (isLoopback && !liveServer) {
+    if (isLoopback) {
         val boundToken = "$tokenA:$deviceID"
         val afterRevoke = call("GET", "/v1/session", boundToken)
         expect(afterRevoke.statusCode() == 200 && afterRevoke.body().contains("\"active\":false"), "DEV-010 device revocation marks bound session inactive")
@@ -239,12 +241,10 @@ fun main() {
         "DL-003 cross-subject download is hidden")
     expect(call("GET", "/v1/recordings/$recordingID/content").statusCode() == 401,
         "DL-002 missing bearer is rejected")
-    if (!liveServer) {
-        expect(call("DELETE", "/v1/session", "mock:download-revoked").statusCode() == 204,
-            "DL-002 test identity is revoked")
-        expect(call("GET", "/v1/recordings/$recordingID/content", "mock:download-revoked").statusCode() == 401,
-            "DL-002 revoked bearer is rejected on range/download retry")
-    }
+    expect(call("DELETE", "/v1/session", "mock:download-revoked").statusCode() == 204,
+        "DL-002 test identity is revoked")
+    expect(call("GET", "/v1/recordings/$recordingID/content", "mock:download-revoked").statusCode() == 401,
+        "DL-002 revoked bearer is rejected on range/download retry")
     val invalidRange = call("GET", "/v1/recordings/$recordingID/content", tokenA,
         headers = mapOf("Range" to "bytes=0-1,2-2"))
     expect(invalidRange.statusCode() == 416, "DL-006 multiple ranges are rejected")
@@ -259,7 +259,7 @@ fun main() {
     val unavailableID = field(unavailableRecording.body(), "recording_id")
     expect(call("GET", "/v1/recordings/$unavailableID/content", tokenA).statusCode() == 409,
         "DL-008 unavailable recording cannot be downloaded")
-    if (isLoopback && !liveServer) {
+    if (isLoopback) {
         val redirect = call("GET", "/__test/redirect", mockControlToken)
         expect(redirect.statusCode() == 302, "DL-009 authenticated client refuses cross-origin redirects")
     }
@@ -289,11 +289,7 @@ fun main() {
         .header("X-Deletion-Receipt", receipt).header("Content-Type", "application/json")
         .POST(HttpRequest.BodyPublishers.ofString("{\"confirm\":true}")).build()
     val accountDeletionResponse = client.send(accountDelete, HttpResponse.BodyHandlers.ofString())
-    val deletionState = field(accountDeletionResponse.body(), "state")
-    val validLiveDeletionState = deletionState in setOf("provider_pending", "backup_retention_pending", "retention_exception")
-    expect(accountDeletionResponse.statusCode() == 202 &&
-        if (liveServer) validLiveDeletionState else accountDeletionResponse.body().contains("provider_pending"),
-        "ACCDEL-001 deletion remains pending until provider/backup evidence is verified")
+    expect(accountDeletionResponse.statusCode() == 202 && accountDeletionResponse.body().contains("provider_pending"), "ACCDEL-001 deletion remains provider_pending")
     val accountDeletionID = field(accountDeletionResponse.body(), "deletion_id") ?: error("missing account deletion ID")
     val replayDeletion = call("POST", "/v1/account/deletions", tokenB, json("""{"confirm":true}"""),
         mapOf("Idempotency-Key" to "adapter-kotlin-account-delete-0001", "X-Deletion-Receipt" to receipt))
@@ -305,7 +301,7 @@ fun main() {
     expect(status.statusCode() == 200, "ACCDEL-002 receipt polling after session revocation")
     expect(call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to "invalid")).statusCode() == 401, "ACCDEL-003 invalid receipt must be rejected")
 
-    if (isLoopback && !liveServer) {
+    if (isLoopback) {
         fun projectDeletionState(provider: Int, backup: Int?, exceptions: Int, absenceVerified: Boolean, local: Int = 0): String {
             val backupJSON = backup?.toString() ?: "null"
             val body = """{"deletion_id":"$accountDeletionID","local_cleanup_remaining":$local,"provider_erasure_pending":$provider,"backup_retention_pending":$backupJSON,"retention_exception_count":$exceptions,"absence_verified":$absenceVerified}"""
@@ -357,7 +353,6 @@ fun main() {
     val oversized = call("POST", "/v1/recordings", tokenA, json(oversizedBody), mapOf("Idempotency-Key" to "adapter-kotlin-size-limit-0001"))
     expect(oversized.statusCode() == 413 && oversized.body().contains("SIZE_LIMIT"), "SIZE-001 oversized JSON is rejected before buffering")
 
-    if (!liveServer) {
     val expiryRecording = call("POST", "/v1/recordings", tokenA, json("{}"),
         mapOf("Idempotency-Key" to "adapter-kotlin-expiry-recording-0001"))
     expect(expiryRecording.statusCode() == 201, "UP-009 expiry recording create")
@@ -383,7 +378,6 @@ fun main() {
         mapOf("Idempotency-Key" to "adapter-kotlin-expiry-complete-0001"))
     expect(expiredComplete.statusCode() == 409 && expiredComplete.body().contains("STATE_CONFLICT"),
         "UP-009 expired upload rejects finalization")
-    }
 
     val sessionDelete = call("DELETE", "/v1/session", tokenA)
     expect(sessionDelete.statusCode() == 204 && call("GET", "/v1/session", tokenA).statusCode() == 401, "SESS-002 revoked session must be rejected")

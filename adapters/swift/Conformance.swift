@@ -149,9 +149,11 @@ struct SwiftConformance {
                    unsupportedError?["code"] as? String == "UNSUPPORTED_API_VERSION" &&
                    unsupportedError?["retryable"] as? Bool == false,
                    "COMP-002 unsupported major fails closed; client does not retry or fall back")
-        let (healthStatus, healthData) = try await request("GET", "/healthz")
-        let health = String(decoding: healthData, as: UTF8.self)
-        try expect(healthStatus == 200 && health.contains("\"status\":\"ok\""), "mock health")
+        if !liveServer {
+            let (healthStatus, healthData) = try await request("GET", "/healthz")
+            let health = String(decoding: healthData, as: UTF8.self)
+            try expect(healthStatus == 200 && health.contains("\"status\":\"ok\""), "mock health")
+        }
 
         let (unauthStatus, _) = try await request("GET", "/v1/session")
         try expect(unauthStatus == 401, "AUTH-001 missing bearer must be rejected")
