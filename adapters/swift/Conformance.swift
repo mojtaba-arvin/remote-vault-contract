@@ -29,7 +29,14 @@ let tokenB = sessionOnly ? "" : configuredToken("REMOTE_VAULT_TOKEN_B", "mock:ad
 let sessionTokenA = sessionOnly ? configuredToken("REMOTE_VAULT_SESSION_TOKEN_A", "mock:session-swift-a") : ""
 let sessionTokenB = sessionOnly ? configuredToken("REMOTE_VAULT_SESSION_TOKEN_B", "mock:session-swift-b") : ""
 let mockControlToken = ProcessInfo.processInfo.environment["REMOTE_VAULT_MOCK_CONTROL_TOKEN"] ?? ""
-let session = URLSession(configuration: .ephemeral)
+final class RejectRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+let redirectDelegate = RejectRedirects()
+let session = URLSession(configuration: .ephemeral, delegate: redirectDelegate, delegateQueue: nil)
 
 func request(_ method: String, _ path: String, token: String? = nil, body: String? = nil,
              raw: Data? = nil, headers: [String: String] = [:], autoIdempotency: Bool = true) async throws -> (Int, Data) {
@@ -49,6 +56,23 @@ func request(_ method: String, _ path: String, token: String? = nil, body: Strin
     let (data, response) = try await session.data(for: req)
     guard let http = response as? HTTPURLResponse else { throw AdapterFailure(description: "non-HTTP response") }
     return (http.statusCode, data)
+}
+
+func downloadRequest(_ path: String, token: String? = nil, headers: [String: String] = [:]) async throws -> (Int, Data, [String: String]) {
+    guard let url = URL(string: base + path) else { throw AdapterFailure(description: "invalid URL") }
+    var req = URLRequest(url: url)
+    req.httpMethod = "GET"
+    req.timeoutInterval = 5
+    req.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
+    if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+    for (key, value) in headers { req.setValue(value, forHTTPHeaderField: key) }
+    let (data, response) = try await session.data(for: req)
+    guard let http = response as? HTTPURLResponse else { throw AdapterFailure(description: "non-HTTP response") }
+    let responseHeaders = Dictionary(uniqueKeysWithValues: http.allHeaderFields.compactMap { key, value -> (String, String)? in
+        guard let key = key as? String else { return nil }
+        return (key.lowercased(), String(describing: value))
+    })
+    return (http.statusCode, data, responseHeaders)
 }
 
 func expect(_ condition: Bool, _ message: String) throws {
@@ -270,6 +294,45 @@ struct SwiftConformance {
         let completeBody = String(decoding: completeData, as: UTF8.self)
         try expect(completeStatus == 200 && completeBody.contains("\"state\":\"available\""), "UP-007 independently verified full-object digest")
 
+        let fullDownload = try await downloadRequest("/v1/recordings/" + recordingID + "/content", token: tokenA)
+        let fullETag = fullDownload.2["etag"] ?? ""
+        try expect(fullDownload.0 == 200 && String(decoding: fullDownload.1, as: UTF8.self) == "abc" &&
+                   fullETag == "\"sha256-" + expectedSHA + "\"" &&
+                   fullDownload.2["content-length"] == "3" &&
+                   fullDownload.2["accept-ranges"] == "bytes" &&
+                   fullDownload.2["content-digest"] == digestHeader(Data("abc".utf8)),
+                   "DL-001 full download carries verified bytes, size, ETag and Content-Digest")
+        let rangeDownload = try await downloadRequest("/v1/recordings/" + recordingID + "/content", token: tokenA,
+            headers: ["Range": "bytes=1-2", "If-Range": fullETag])
+        try expect(rangeDownload.0 == 206 && String(decoding: rangeDownload.1, as: UTF8.self) == "bc" &&
+                   rangeDownload.2["content-range"] == "bytes 1-2/3" &&
+                   rangeDownload.2["etag"] == fullETag &&
+                   rangeDownload.2["content-digest"] == digestHeader(Data("bc".utf8)),
+                   "DL-004 range download and resume validators")
+        let staleRange = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenA,
+            headers: ["Range": "bytes=1-2", "If-Range": "\"stale\""])
+        try expect(staleRange.0 == 200 && String(decoding: staleRange.1, as: UTF8.self) == "abc",
+                   "DL-005 stale If-Range restarts from full representation")
+        let assembled = Data([0x61]) + rangeDownload.1
+        try expect(assembled == fullDownload.1 && hex(sha256(assembled)) == expectedSHA,
+                   "DL-007 resumed bytes are verified against full size and SHA-256")
+        let crossDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenB)
+        try expect(crossDownload.0 == 404, "DL-003 cross-subject download is hidden")
+        let unauthDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content")
+        try expect(unauthDownload.0 == 401, "DL-002 missing bearer is rejected")
+        let invalidRange = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenA,
+            headers: ["Range": "bytes=0-1,2-2"])
+        try expect(invalidRange.0 == 416, "DL-006 multiple ranges are rejected")
+        let unavailableRecording = try await request("POST", "/v1/recordings", token: tokenA, body: "{}",
+            headers: ["Idempotency-Key": "adapter-swift-download-unavailable-0001"])
+        let unavailableID = try field(unavailableRecording.1, "recording_id")
+        let unavailableDownload = try await request("GET", "/v1/recordings/" + unavailableID + "/content", token: tokenA)
+        try expect(unavailableDownload.0 == 409, "DL-008 unavailable recording cannot be downloaded")
+        if isLoopback {
+            let redirect = try await request("GET", "/__test/redirect", token: mockControlToken)
+            try expect(redirect.0 == 302, "DL-009 authenticated client refuses cross-origin redirects")
+        }
+
         let (mismatchRecordingStatus, mismatchRecordingData) = try await request("POST", "/v1/recordings", token: tokenA, body: "{}",
             headers: ["Idempotency-Key": "adapter-swift-mismatch-recording-0001"])
         try expect(mismatchRecordingStatus == 201, "mismatch recording create")
@@ -388,6 +451,6 @@ struct SwiftConformance {
         let (revokedSessionStatus, _) = try await request("GET", "/v1/session", token: tokenA)
         try expect(sessionDeleteStatus == 204 && revokedSessionStatus == 401, "SESS-002 revoked session must be rejected")
 
-        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, DL-001..009, SIZE-001, ACCDEL-001/002/003/004/005 passed")
     }
 }
