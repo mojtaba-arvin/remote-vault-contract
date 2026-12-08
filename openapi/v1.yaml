@@ -204,7 +204,7 @@ paths:
         "416":
           description: Invalid or unsatisfiable byte range; Content-Range is bytes */<total>
           headers:
-            Content-Range: {schema: {type: string, pattern: '^bytes [*]/[0-9]+
+            Content-Range: {schema: {type: string, pattern: 'bytes [*]/[0-9]+'}}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
