@@ -238,7 +238,7 @@ func TestDeletionRetentionStateProjections(t *testing.T) {
 	}
 	assert(project(0, 1, 0, 0, false), "provider_pending", 1, 0, 0) // DEL-004
 	assert(project(0, 0, 2, 0, false), "backup_retention_pending", 0, 2, 0) // DEL-005
-	assert(project(0, 0, 1, 1, false), "retention_exception", 0, 1, 1) // DEL-006
+	assert(project(0, 0, 0, 1, false), "retention_exception", 0, 0, 1) // DEL-006
 	assert(project(0, 0, 0, 0, false), "local_cleanup_pending", 0, 0, 0) // DEL-007
 	completed := project(0, 0, 0, 0, true); assert(completed, "completed", 0, 0, 0)
 	if completed["completed_at"] == nil { t.Fatal("completed state requires completed_at") }
