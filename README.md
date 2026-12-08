@@ -26,7 +26,7 @@ The Go deterministic mock server and Kotlin/Swift HTTP adapters run in CI agains
 
 ## Versioning
 
-The draft identifier is `remote-vault`; the current document version is `1.0.0-draft.6`. Breaking changes may occur before the first stable release. Stable releases will use immutable Git tags and a documented compatibility policy.
+The draft identifier is `remote-vault`; the current document version is `1.0.0-draft.7`. Breaking changes may occur before the first stable release. Stable releases will use immutable Git tags and a documented compatibility policy.
 
 ## Integration adapter configuration
 
