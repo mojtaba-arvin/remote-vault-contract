@@ -4,7 +4,7 @@
     {"case_id":"DL-003","status":404,"error":{"code":"NOT_FOUND","message":"NOT_FOUND","retryable":false,"request_id":"mock-request"}},
     {"case_id":"DL-007","expected_sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","received_sha256":"3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282","client_action":"reject_temporary_file_and_do_not_promote"},
     {"case_id":"DL-006","status":416,"headers":{"content-range":"bytes */3"},"error":{"code":"RANGE_NOT_SATISFIABLE","message":"RANGE_NOT_SATISFIABLE","retryable":false,"request_id":"mock-request"}},
-    {"case_id":"DL-006","status":416,"headers":{"content-range":"bytes */3"},"error":{"code":"RANGE_NOT_SATISFIABLE","message":"RANGE_NOT_SATISFIABLE","retryable":false,"request_id":"mock-request"}},
+    {"case_id":"DEL-006","status":200,"state":"retention_exception","retention_exception_count":1,"completed_at":null},
     {"case_id":"DL-008","status":409,"error":{"code":"STATE_CONFLICT","message":"STATE_CONFLICT","retryable":false,"request_id":"mock-request"}},
     {"case_id":"DL-009","status":302,"location":"https://redirect.invalid/capture","client_action":"reject_without_following_or_forwarding_authorization"}
   ]
