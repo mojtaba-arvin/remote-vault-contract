@@ -42,6 +42,7 @@ type Server struct {
 	testControlToken string
 	devices map[string]map[string]any
 	recordings map[string]map[string]any
+	recordingBytes map[string][]byte
 	uploads map[string]*upload
 	deletions map[string]map[string]any
 	deletionByReceipt map[string]map[string]any
@@ -61,7 +62,7 @@ func NewWithTestControlToken(token string) *Server {
 	return &Server{
 		now: mockNow,
 		testControlToken: strings.TrimSpace(token),
-		devices: map[string]map[string]any{}, recordings: map[string]map[string]any{},
+		devices: map[string]map[string]any{}, recordings: map[string]map[string]any{}, recordingBytes: map[string][]byte{},
 		uploads: map[string]*upload{}, deletions: map[string]map[string]any{},
 		deletionByReceipt: map[string]map[string]any{}, accountDeletionReceiptBySubject: map[string]string{},
 		receiptHashes: map[string]string{}, revokedSubjects: map[string]bool{}, revokedDevices: map[string]bool{}, idempotency: map[string]idempotencyEntry{},
@@ -78,6 +79,15 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/__test/deletion-state" {
 		s.testDeletionState(w, r)
+		return
+	}
+	if r.URL.Path == "/__test/redirect" {
+		if s.testControlToken == "" || r.Header.Get("Authorization") != "Bearer "+s.testControlToken {
+			writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED")
+			return
+		}
+		w.Header().Set("Location", "https://redirect.invalid/capture")
+		w.WriteHeader(http.StatusFound)
 		return
 	}
 	if r.URL.Path == "/__test/clock" {
@@ -314,6 +324,54 @@ func (s *Server) recordingRoute(w http.ResponseWriter,r *http.Request,subject st
 		if v==nil || v["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
 		write(w,http.StatusOK,public(v)); return
 	}
+	if len(parts)==4 && parts[1]=="recordings" && parts[3]=="content" && r.Method==http.MethodGet {
+		id:=parts[2]
+		rec:=s.recordings[id]
+		if rec==nil || rec["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
+		if rec["state"]!="available" {
+			writeError(w,http.StatusConflict,"STATE_CONFLICT")
+			return
+		}
+		data,ok:=s.recordingBytes[id]
+		if !ok || int64(len(data))!=int64(rec["size_bytes"].(int)) {
+			writeError(w,http.StatusServiceUnavailable,"SERVICE_UNAVAILABLE")
+			return
+		}
+		fullDigest:=sha256.Sum256(data)
+		etag := "\"sha256-" + hex.EncodeToString(fullDigest[:]) + "\""
+		start,end:=int64(0),int64(len(data))-1
+		status:=http.StatusOK
+		if rawRange:=r.Header.Get("Range"); rawRange!="" {
+			if ifRange:=r.Header.Get("If-Range"); ifRange!="" && ifRange!=etag {
+				// A stale validator must never combine bytes from different versions.
+			} else {
+				var valid bool
+				start,end,valid=parseSingleByteRange(rawRange,int64(len(data)))
+				if !valid {
+					w.Header().Set("Content-Range",fmt.Sprintf("bytes */%d",len(data)))
+					writeError(w,http.StatusRequestedRangeNotSatisfiable,"RANGE_NOT_SATISFIABLE")
+					return
+				}
+				if end-start+1>maxPartBytes {
+					writeError(w,http.StatusRequestEntityTooLarge,"SIZE_LIMIT")
+					return
+				}
+				status=http.StatusPartialContent
+			}
+		}
+		payload:=data[start:end+1]
+		bodyDigest:=sha256.Sum256(payload)
+		w.Header().Set("Content-Type","application/octet-stream")
+		w.Header().Set("Content-Length",strconv.Itoa(len(payload)))
+		w.Header().Set("Accept-Ranges","bytes")
+		w.Header().Set("ETag",etag)
+		w.Header().Set("Content-Digest","sha-256=:"+base64.StdEncoding.EncodeToString(bodyDigest[:])+":")
+		w.Header().Set("Cache-Control","private, no-store")
+		if status==http.StatusPartialContent { w.Header().Set("Content-Range",fmt.Sprintf("bytes %d-%d/%d",start,end,len(data))) }
+		w.WriteHeader(status)
+		_,_=w.Write(payload)
+		return
+	}
 	if len(parts)==3 && parts[1]=="recordings" && r.Method==http.MethodDelete {
 		id:=parts[2]; v:=s.recordings[id]
 		if v==nil || v["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
@@ -371,7 +429,7 @@ func (s *Server) uploadRoute(w http.ResponseWriter,r *http.Request,subject strin
 		sum:=sha256.Sum256(combined.Bytes())
 		if int64(combined.Len())!=up.expectedSize || hex.EncodeToString(sum[:])!=up.expectedSHA { writeError(w,http.StatusUnprocessableEntity,"INTEGRITY_MISMATCH"); return }
 		up.value["state"]="completed"
-		rec:=s.recordings[up.recordingID]; rec["state"]="available"; rec["size_bytes"]=combined.Len(); rec["sha256"]=hex.EncodeToString(sum[:]); rec["content_type"]="application/octet-stream"
+		rec:=s.recordings[up.recordingID]; rec["state"]="available"; rec["size_bytes"]=combined.Len(); rec["sha256"]=hex.EncodeToString(sum[:]); rec["content_type"]="application/octet-stream"; s.recordingBytes[up.recordingID]=append([]byte(nil),combined.Bytes()...)
 		body:=public(rec); s.remember(subject,"upload.complete",r.Header.Get("Idempotency-Key"),map[string]any{"upload_id":id},http.StatusOK,body); write(w,http.StatusOK,body); return
 	}
 	writeError(w,http.StatusNotFound,"NOT_FOUND")
@@ -437,6 +495,31 @@ func principal(r *http.Request) (string,string,bool) {
 	if len(parts)==2 { deviceID=strings.TrimSpace(parts[1]) }
 	return subject,deviceID,subject!="" && len(subject)<=128 && len(deviceID)<=128
 }
+func parseSingleByteRange(value string, size int64) (int64, int64, bool) {
+	if size <= 0 || !strings.HasPrefix(value, "bytes=") || strings.Contains(value, ",") {
+		return 0, 0, false
+	}
+	parts := strings.Split(strings.TrimPrefix(value, "bytes="), "-")
+	if len(parts) != 2 {
+		return 0, 0, false
+	}
+	if parts[0] == "" {
+		suffix, err := strconv.ParseInt(parts[1], 10, 64)
+		if err != nil || suffix <= 0 { return 0, 0, false }
+		if suffix > size { suffix = size }
+		return size - suffix, size - 1, true
+	}
+	start, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || start < 0 || start >= size { return 0, 0, false }
+	end := size - 1
+	if parts[1] != "" {
+		end, err = strconv.ParseInt(parts[1], 10, 64)
+		if err != nil || end < start { return 0, 0, false }
+		if end >= size { end = size - 1 }
+	}
+	return start, end, true
+}
+
 func parseContentDigest(value string) ([]byte, bool) {
 	const prefix = "sha-256=:"
 	if !strings.HasPrefix(value, prefix) || !strings.HasSuffix(value, ":") {

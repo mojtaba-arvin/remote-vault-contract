@@ -44,6 +44,16 @@ A conforming implementation MUST pass these cases for every supported language a
 | DEL-009 | A backup copy is restored after deletion was accepted | Restored copy is surfaced as outstanding backup retention; tombstone replay and re-erasure are required before completion |
 | COMP-001 | A supported-version response contains an unknown optional property at the top level or nested object | Client parses required/known properties and continues; it does not reject or round-trip the unknown property. Missing required or malformed known properties still fail. |
 | COMP-002 | Request targets a syntactically valid but unsupported path major (for example `/v2/session`) | Server returns 400 with `UNSUPPORTED_API_VERSION` and `retryable:false` before lookup/mutation; client surfaces a terminal compatibility failure and never retries/falls back to `/v1`. |
+| DL-001 | Owner downloads an available recording without Range | 200; exact verified bytes, Content-Length, strong SHA-256 ETag and Content-Digest |
+| DL-002 | Missing, expired or revoked bearer on full or range request | 401 before object-store read; no bytes |
+| DL-003 | Another subject requests an existing recording's content | 404 NOT_FOUND; no existence disclosure or object-store read |
+| DL-004 | Owner requests one satisfiable byte range | 206 with exact Content-Range, Content-Length, range Content-Digest and unchanged strong full-object ETag |
+| DL-005 | Resume with matching If-Range ETag, then retry with a stale ETag | Matching ETag returns 206; stale ETag ignores Range and returns the full 200 representation |
+| DL-006 | Multiple, malformed or unsatisfiable range | 416 RANGE_NOT_SATISFIABLE with `Content-Range: bytes */<total>`; no partial bytes |
+| DL-007 | Client assembles a resumed download | Temporary file is promoted only after exact full size and SHA-256 match recording metadata |
+| DL-008 | Download a recording that is not available or has entered deletion | 409 STATE_CONFLICT; no media bytes |
+| DL-009 | API attempts a cross-origin redirect for an authenticated download | Server emits no redirect; client does not follow 3xx or forward Authorization to another origin |
+| DL-010 | A valid single range exceeds the 8 MiB response limit | 413 `SIZE_LIMIT`; no partial bytes |
 | SIZE-001 | Oversized request or part | 413 before unbounded buffering |
 
 Deletion summary precedence is deterministic: `local_cleanup_pending` > `provider_pending` > `backup_retention_pending` > `retention_exception` > `completed`. Aggregate counters MUST be reported independently of the summary state. A zero counter set MUST NOT produce `completed` unless the implementation has verified absence of every required local, provider and backup copy. Releasing a hold or reaching backup expiry schedules cleanup; it is not proof that cleanup has finished.
@@ -57,11 +67,6 @@ Each test MUST assert status, stable error code, ownership behavior and idempote
 | ACCDEL-003 | Provider erasure is outstanding | State remains `provider_pending`; no false completion |
 | ACCDEL-004 | Repeat same idempotency key and receipt | Same deletion operation is returned |
 | ACCDEL-005 | Use a different receipt for an existing operation | 409 conflict; no second deletion operation |
-| DEL-005 | Local copy is deleted but a required backup snapshot remains | Account deletion reports backup_retention_pending with a non-zero backup count; not completed |
-| DEL-006 | A documented legal hold prevents deletion of a required copy | Account deletion reports retention_exception with a non-zero exception count; not completed |
-| DEL-007 | Backup retention expires or legal hold is released | Durable cleanup is scheduled; completed is reported only after absence is verified |
-| DEL-008 | Provider and backup copies remain simultaneously | Aggregate counts report both categories; summary state follows the documented precedence |
-| DEL-009 | A backup is restored after deletion was accepted | Tombstone/deletion state is reapplied; deleted data is not resurrected |
 
 
 ## Compatibility vector details

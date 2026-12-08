@@ -16,6 +16,9 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 | DEL-003 | no | no | no |
 | DEL-004..009 | mock-only | mock-only | mock-only |
 | COMP-001..002 | yes | yes | yes |
+| DL-001..006, DL-008 | yes | yes | yes |
+| DL-007, DL-009 | no | yes | yes |
+| DL-010 | yes | no | no |
 | SIZE-001 | yes | yes | yes |
 | ACCDEL-001..005 | yes | yes | yes |
 
@@ -29,6 +32,7 @@ The cases below remain production-deferred regardless of mock adapter coverage. 
 
 - **UP-009:** Go asserts the internal cleanup-scheduled transition. Kotlin/Swift use the loopback-only, token-gated mock clock to assert the public expired state, retained part receipt pending cleanup, and rejected part/finalize writes. Durable cleanup, persistence, crash/restart and recovery acceptance remain open under #19.
 - **DEL-003:** crash/retry safety after object deletion requires a durable storage adapter and a restartable cleanup worker; tracked by #19.
+- **DL-001..009:** the mock/adapters exercise byte/range/redirect behavior with synthetic content only. Production object-store streaming, per-range authorization/revocation, deletion-race fencing, origin controls, rate/quota enforcement and real-object integrity remain deployment acceptance under #18–#21/#24.
 - **DEL-004..009:** adapters assert deterministic synthetic state projections and precedence only. Real provider erasure, backup expiry, legal-hold enforcement, restored-backup tombstone replay and operational evidence remain production-deferred under #21. The test-control endpoint is loopback-mock-only and is not part of the public API.
 
 The production security profiles and evidence gates are split across #18 (identity/tenant authorization), #19 (durability/recovery), #20 (receipt/cursor cryptography and abuse controls) and #21 (provider erasure, retention and incident operations), under umbrella #12. COMP-001/002 are implemented in the draft compatibility harness and tracked by #15. None of these mock results may be reported as production acceptance.

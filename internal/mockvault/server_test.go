@@ -112,6 +112,124 @@ func TestExpiredUploadRejectsPartsAndFinalizeAndSchedulesCleanup(t *testing.T) {
 	}
 }
 
+func TestRecordingDownloadRangeResumeAndAuthorization(t *testing.T) {
+	server := New()
+	h := server.Handler()
+	recording := request(t, h, http.MethodPost, "/v1/recordings", "mock:download-owner", `{}`)
+	if recording.Code != http.StatusCreated { t.Fatalf("create recording: %d %s", recording.Code, recording.Body) }
+	recordingID := decodeBody(t, recording)["recording_id"].(string)
+	content := []byte("abc")
+	sum := sha256.Sum256(content)
+	upload := request(t, h, http.MethodPost, "/v1/recordings/"+recordingID+"/uploads", "mock:download-owner",
+		`{"expected_size_bytes":3,"expected_sha256":"`+hex.EncodeToString(sum[:])+`"}`)
+	if upload.Code != http.StatusCreated { t.Fatalf("create upload: %d %s", upload.Code, upload.Body) }
+	uploadID := decodeBody(t, upload)["upload_id"].(string)
+	part := httptest.NewRequest(http.MethodPut, "/v1/uploads/"+uploadID+"/parts/1", bytes.NewReader(content))
+	part.Header.Set("Authorization", "Bearer mock:download-owner")
+	part.Header.Set("Content-Range", "bytes 0-2/3")
+	part.Header.Set("Content-Digest", "sha-256=:"+base64.StdEncoding.EncodeToString(sum[:])+":")
+	partResponse := httptest.NewRecorder(); h.ServeHTTP(partResponse, part)
+	if partResponse.Code != http.StatusOK { t.Fatalf("upload part: %d %s", partResponse.Code, partResponse.Body) }
+	complete := request(t, h, http.MethodPost, "/v1/uploads/"+uploadID+"/complete", "mock:download-owner", `{}`)
+	if complete.Code != http.StatusOK { t.Fatalf("complete upload: %d %s", complete.Code, complete.Body) }
+
+	fullReq := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	fullReq.Header.Set("Authorization", "Bearer mock:download-owner")
+	full := httptest.NewRecorder(); h.ServeHTTP(full, fullReq)
+	if full.Code != http.StatusOK || full.Body.String() != "abc" || full.Header().Get("Content-Length") != "3" ||
+		full.Header().Get("Accept-Ranges") != "bytes" || full.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("DL-001 full download mismatch: %d headers=%v body=%q", full.Code, full.Header(), full.Body.String())
+	}
+	etag := full.Header().Get("ETag")
+	if etag == "" || etag != `"sha256-`+hex.EncodeToString(sum[:])+`"` { t.Fatalf("expected immutable strong SHA-256 ETag, got %q", etag) }
+	if full.Header().Get("Content-Digest") != "sha-256=:"+base64.StdEncoding.EncodeToString(sum[:])+":" {
+		t.Fatalf("full Content-Digest mismatch: %q", full.Header().Get("Content-Digest"))
+	}
+
+	rangeReq := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	rangeReq.Header.Set("Authorization", "Bearer mock:download-owner")
+	rangeReq.Header.Set("Range", "bytes=1-2")
+	rangeReq.Header.Set("If-Range", etag)
+	ranged := httptest.NewRecorder(); h.ServeHTTP(ranged, rangeReq)
+	rangeDigest := sha256.Sum256([]byte("bc"))
+	if ranged.Code != http.StatusPartialContent || ranged.Body.String() != "bc" ||
+		ranged.Header().Get("Content-Range") != "bytes 1-2/3" ||
+		ranged.Header().Get("ETag") != etag ||
+		ranged.Header().Get("Content-Digest") != "sha-256=:"+base64.StdEncoding.EncodeToString(rangeDigest[:])+":" {
+		t.Fatalf("DL-004 range response mismatch: %d headers=%v body=%q", ranged.Code, ranged.Header(), ranged.Body.String())
+	}
+
+	staleReq := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	staleReq.Header.Set("Authorization", "Bearer mock:download-owner")
+	staleReq.Header.Set("Range", "bytes=1-2")
+	staleReq.Header.Set("If-Range", `"stale"`)
+	stale := httptest.NewRecorder(); h.ServeHTTP(stale, staleReq)
+	if stale.Code != http.StatusOK || stale.Body.String() != "abc" { t.Fatalf("DL-005 stale If-Range must return full representation: %d %q", stale.Code, stale.Body.String()) }
+
+	cross := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	cross.Header.Set("Authorization", "Bearer mock:other-subject")
+	crossResponse := httptest.NewRecorder(); h.ServeHTTP(crossResponse, cross)
+	if crossResponse.Code != http.StatusNotFound { t.Fatalf("DL-003 cross-subject download must be hidden: %d", crossResponse.Code) }
+	unauth := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	unauthResponse := httptest.NewRecorder(); h.ServeHTTP(unauthResponse, unauth)
+	if unauthResponse.Code != http.StatusUnauthorized { t.Fatalf("DL-002 missing bearer must fail: %d", unauthResponse.Code) }
+	revoked := request(t, h, http.MethodDelete, "/v1/session", "mock:download-revoked", "")
+	if revoked.Code != http.StatusNoContent { t.Fatalf("revoke download token: %d", revoked.Code) }
+	revokedDownload := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	revokedDownload.Header.Set("Authorization", "Bearer mock:download-revoked")
+	revokedResponse := httptest.NewRecorder(); h.ServeHTTP(revokedResponse, revokedDownload)
+	if revokedResponse.Code != http.StatusUnauthorized { t.Fatalf("DL-002 revoked bearer must fail: %d", revokedResponse.Code) }
+
+	for _, raw := range []string{"bytes=0-1,2-2", "bytes=8-9", "bytes=bogus"} {
+		invalid := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+		invalid.Header.Set("Authorization", "Bearer mock:download-owner")
+		invalid.Header.Set("Range", raw)
+		response := httptest.NewRecorder(); h.ServeHTTP(response, invalid)
+		if response.Code != http.StatusRequestedRangeNotSatisfiable || response.Header().Get("Content-Range") != "bytes */3" {
+			t.Fatalf("DL-006 invalid range %q: %d headers=%v", raw, response.Code, response.Header())
+		}
+	}
+	server.recordings[recordingID]["size_bytes"] = maxPartBytes + 1
+	server.recordingBytes[recordingID] = make([]byte, maxPartBytes+1)
+	large := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	large.Header.Set("Authorization", "Bearer mock:download-owner")
+	large.Header.Set("Range", "bytes=0-8388608")
+	largeResponse := httptest.NewRecorder(); h.ServeHTTP(largeResponse, large)
+	if largeResponse.Code != http.StatusRequestEntityTooLarge { t.Fatalf("DL-010 oversized range must fail: %d", largeResponse.Code) }
+
+	if got := request(t, h, http.MethodGet, "/v1/recordings/"+recordingID+"/content", "mock:other-subject", "").Code; got != http.StatusNotFound {
+		t.Fatalf("download must not disclose recording existence: %d", got)
+	}
+}
+
+func TestRecordingDownloadRejectsUnavailableAndRedirect(t *testing.T) {
+	server := NewWithTestControlToken("mock:redirect-control")
+	h := server.Handler()
+	recording := request(t, h, http.MethodPost, "/v1/recordings", "mock:download-owner", `{}`)
+	recordingID := decodeBody(t, recording)["recording_id"].(string)
+	unavailable := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	unavailable.Header.Set("Authorization", "Bearer mock:download-owner")
+	unavailableResponse := httptest.NewRecorder(); h.ServeHTTP(unavailableResponse, unavailable)
+	if unavailableResponse.Code != http.StatusConflict || decodeBody(t, unavailableResponse)["error"].(map[string]any)["code"] != "STATE_CONFLICT" {
+		t.Fatalf("DL-008 unavailable recording must fail closed: %d %s", unavailableResponse.Code, unavailableResponse.Body)
+	}
+	redirect := httptest.NewRequest(http.MethodGet, "/__test/redirect", nil)
+	redirect.Header.Set("Authorization", "Bearer mock:redirect-control")
+	redirectResponse := httptest.NewRecorder(); h.ServeHTTP(redirectResponse, redirect)
+	if redirectResponse.Code != http.StatusFound || redirectResponse.Header().Get("Location") != "https://redirect.invalid/capture" {
+		t.Fatalf("DL-009 redirect test fixture: %d %v", redirectResponse.Code, redirectResponse.Header())
+	}
+	if deleted := request(t, h, http.MethodDelete, "/v1/recordings/"+recordingID, "mock:download-owner", ""); deleted.Code != http.StatusAccepted {
+		t.Fatalf("delete recording before download retry: %d %s", deleted.Code, deleted.Body)
+	}
+	deletedDownload := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	deletedDownload.Header.Set("Authorization", "Bearer mock:download-owner")
+	deletedResponse := httptest.NewRecorder(); h.ServeHTTP(deletedResponse, deletedDownload)
+	if deletedResponse.Code != http.StatusConflict || decodeBody(t, deletedResponse)["error"].(map[string]any)["code"] != "STATE_CONFLICT" {
+		t.Fatalf("DL-008 deletion-pending recording must not be downloaded: %d %s", deletedResponse.Code, deletedResponse.Body)
+	}
+}
+
 func TestProtectedRoutesRejectMissingIdentity(t *testing.T) {
 	h := New().Handler()
 	for _, path := range []string{"/v1/session", "/v1/devices", "/v1/recordings"} {
