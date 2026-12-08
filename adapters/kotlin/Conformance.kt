@@ -31,6 +31,7 @@ private fun configuredToken(name: String, fallback: String): String {
     require(host in setOf("127.0.0.1", "localhost", "::1")) {
         "$name is required when REMOTE_VAULT_BASE_URL is not loopback"
     }
+    return fallback
 }
 
 private val sessionOnly = System.getenv("REMOTE_VAULT_SESSION_ONLY")?.equals("true", ignoreCase = true) == true
