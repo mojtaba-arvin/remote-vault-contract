@@ -9,11 +9,16 @@ struct AdapterFailure: Error, CustomStringConvertible {
 
 let base = ProcessInfo.processInfo.environment["REMOTE_VAULT_BASE_URL"] ?? "http://127.0.0.1:8090"
 let isLoopback = ["127.0.0.1", "localhost", "::1"].contains(URL(string: base)?.host?.lowercased() ?? "")
+let liveServer = ProcessInfo.processInfo.environment["REMOTE_VAULT_LIVE_SERVER"]?.lowercased() == "true"
 let allowMutatingLive = ProcessInfo.processInfo.environment["REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE"]?.lowercased() == "true"
 let disposableIdentities = ProcessInfo.processInfo.environment["REMOTE_VAULT_DISPOSABLE_IDENTITIES"]?.lowercased() == "true"
 
 func configuredToken(_ name: String, _ fallback: String) -> String {
-    if let value = ProcessInfo.processInfo.environment[name], !value.isEmpty {
+    let supplied = ProcessInfo.processInfo.environment[name].flatMap { $0.isEmpty ? nil : $0 }
+    if liveServer && supplied == nil {
+        fatalError(name + " is required for live Ghif conformance")
+    }
+    if let value = supplied {
         return value
     }
     let host = URL(string: base)?.host?.lowercased()
@@ -125,7 +130,7 @@ func field(_ data: Data, _ name: String) throws -> String {
 @main
 struct SwiftConformance {
     static func main() async throws {
-        guard isLoopback || (allowMutatingLive && disposableIdentities) else {
+        guard liveServer ? (isLoopback && allowMutatingLive && disposableIdentities) : (isLoopback || (allowMutatingLive && disposableIdentities)) else {
             throw AdapterFailure(description: "non-loopback mutating conformance requires REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true and REMOTE_VAULT_DISPOSABLE_IDENTITIES=true")
         }
         if sessionOnly {
@@ -194,7 +199,7 @@ struct SwiftConformance {
         try expect(crossDeviceStatus == 404, "DEV-009 cross-subject device must be hidden")
         let (unknownDeviceStatus, _) = try await request("DELETE", "/v1/devices/not-a-device", token: tokenA)
         try expect(unknownDeviceStatus == 404, "DEV-009 unknown device must be hidden")
-        if isLoopback {
+        if isLoopback && !liveServer {
             let boundToken = tokenA + ":" + deviceID
             let (beforeStatus, beforeData) = try await request("GET", "/v1/session", token: boundToken)
             let beforeObject = try JSONSerialization.jsonObject(with: beforeData) as? [String: Any]
@@ -207,7 +212,7 @@ struct SwiftConformance {
         try expect(ownerRevokeStatus == 204, "DEV-008 owner can revoke device")
         let (repeatRevokeStatus, _) = try await request("DELETE", "/v1/devices/" + deviceID, token: tokenA)
         try expect(repeatRevokeStatus == 204, "DEV-008 repeated device revocation is idempotent")
-        if isLoopback {
+        if isLoopback && !liveServer {
             let boundToken = tokenA + ":" + deviceID
             let (afterStatus, afterData) = try await request("GET", "/v1/session", token: boundToken)
             let afterObject = try JSONSerialization.jsonObject(with: afterData) as? [String: Any]
@@ -324,10 +329,12 @@ struct SwiftConformance {
         try expect(crossDownload.0 == 404, "DL-003 cross-subject download is hidden")
         let unauthDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content")
         try expect(unauthDownload.0 == 401, "DL-002 missing bearer is rejected")
-        let revokeDownloadToken = try await request("DELETE", "/v1/session", token: "mock:download-revoked")
-        try expect(revokeDownloadToken.0 == 204, "DL-002 test identity is revoked")
-        let revokedDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: "mock:download-revoked")
-        try expect(revokedDownload.0 == 401, "DL-002 revoked bearer is rejected on range/download retry")
+        if !liveServer {
+            let revokeDownloadToken = try await request("DELETE", "/v1/session", token: "mock:download-revoked")
+            try expect(revokeDownloadToken.0 == 204, "DL-002 test identity is revoked")
+            let revokedDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: "mock:download-revoked")
+            try expect(revokedDownload.0 == 401, "DL-002 revoked bearer is rejected on range/download retry")
+        }
         let invalidRange = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenA,
             headers: ["Range": "bytes=0-1,2-2"])
         try expect(invalidRange.0 == 416, "DL-006 multiple ranges are rejected")
@@ -342,7 +349,7 @@ struct SwiftConformance {
         let unavailableID = try field(unavailableRecording.1, "recording_id")
         let unavailableDownload = try await request("GET", "/v1/recordings/" + unavailableID + "/content", token: tokenA)
         try expect(unavailableDownload.0 == 409, "DL-008 unavailable recording cannot be downloaded")
-        if isLoopback {
+        if isLoopback && !liveServer {
             let redirect = try await request("GET", "/__test/redirect", token: mockControlToken)
             try expect(redirect.0 == 302, "DL-009 authenticated client refuses cross-origin redirects")
         }
@@ -379,7 +386,11 @@ struct SwiftConformance {
             body: #"{"confirm":true}"#,
             headers: ["Idempotency-Key": "adapter-swift-account-delete-0001", "X-Deletion-Receipt": receipt])
         let deletionBody = String(decoding: deletionData, as: UTF8.self)
-        try expect(deletionStatus == 202 && deletionBody.contains("\"provider_pending\""), "ACCDEL-001 deletion remains provider_pending")
+        let deletionState = try? field(deletionData, "state")
+        let validLiveDeletionState = ["provider_pending", "backup_retention_pending", "retention_exception"].contains(deletionState ?? "")
+        try expect(deletionStatus == 202 &&
+                   (liveServer ? validLiveDeletionState : deletionBody.contains("\"provider_pending\"")),
+                   "ACCDEL-001 deletion remains pending until provider/backup evidence is verified")
         let accountDeletionID = try field(deletionData, "deletion_id")
         let (accountReplayStatus, accountReplayData) = try await request("POST", "/v1/account/deletions", token: tokenB,
             body: #"{"confirm":true}"#,
@@ -397,7 +408,7 @@ struct SwiftConformance {
         let (invalidReceiptStatus, _) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": "invalid"])
         try expect(invalidReceiptStatus == 401, "ACCDEL-003 invalid receipt must be rejected")
 
-        if isLoopback {
+        if isLoopback && !liveServer {
             func projectDeletionState(provider: Int, backup: Int?, exceptions: Int, absenceVerified: Bool, local: Int = 0) async throws -> String {
                 let backupJSON = backup.map { String($0) } ?? "null"
                 let controlBody = "{\"deletion_id\":\""+accountDeletionID+"\",\"local_cleanup_remaining\":\(local),\"provider_erasure_pending\":\(provider),\"backup_retention_pending\":\(backupJSON),\"retention_exception_count\":\(exceptions),\"absence_verified\":\(absenceVerified)}"
@@ -451,6 +462,7 @@ struct SwiftConformance {
         try expect(oversizedStatus == 413 && String(decoding: oversizedData, as: UTF8.self).contains("SIZE_LIMIT"),
                    "SIZE-001 oversized JSON is rejected before buffering")
 
+        if !liveServer {
         let (expiryRecordingStatus, expiryRecordingData) = try await request("POST", "/v1/recordings", token: tokenA,
             body: "{}", headers: ["Idempotency-Key": "adapter-swift-expiry-recording-0001"])
         try expect(expiryRecordingStatus == 201, "UP-009 expiry recording create")
@@ -479,6 +491,7 @@ struct SwiftConformance {
             token: tokenA, body: "{}", headers: ["Idempotency-Key": "adapter-swift-expiry-complete-0001"])
         try expect(expiredCompleteStatus == 409 && String(decoding: expiredCompleteData, as: UTF8.self).contains("STATE_CONFLICT"),
                    "UP-009 expired upload rejects finalization")
+        }
 
         let (sessionDeleteStatus, _) = try await request("DELETE", "/v1/session", token: tokenA)
         let (revokedSessionStatus, _) = try await request("GET", "/v1/session", token: tokenA)
