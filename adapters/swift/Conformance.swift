@@ -316,8 +316,8 @@ struct SwiftConformance {
         let (invalidReceiptStatus, _) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": "invalid"])
         try expect(invalidReceiptStatus == 401, "ACCDEL-003 invalid receipt must be rejected")
 
-        func projectDeletionState(provider: Int, backup: Int, exceptions: Int, absenceVerified: Bool) async throws -> String {
-            let controlBody = "{\"deletion_id\":\""+accountDeletionID+"\",\"local_cleanup_remaining\":0,\"provider_erasure_pending\":\(provider),\"backup_retention_pending\":\(backup),\"retention_exception_count\":\(exceptions),\"absence_verified\":\(absenceVerified)}"
+        func projectDeletionState(provider: Int, backup: Int, exceptions: Int, absenceVerified: Bool, local: Int = 0) async throws -> String {
+            let controlBody = "{\"deletion_id\":\""+accountDeletionID+"\",\"local_cleanup_remaining\":\(local),\"provider_erasure_pending\":\(provider),\"backup_retention_pending\":\(backup),\"retention_exception_count\":\(exceptions),\"absence_verified\":\(absenceVerified)}"
             let (controlStatus, controlData) = try await request("POST", "/__test/deletion-state", token: mockControlToken, body: controlBody, autoIdempotency: false)
             try expect(controlStatus == 200, "deletion-state fixture control: " + String(decoding: controlData, as: UTF8.self))
             let (statusCode, statusData) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": receipt])
@@ -338,6 +338,9 @@ struct SwiftConformance {
         try expect(combined.contains("\"state\":\"provider_pending\"") && combined.contains("\"provider_erasure_pending\":2") && combined.contains("\"backup_retention_pending\":3"), "DEL-008 precedence preserves both aggregate counts")
         let restored = try await projectDeletionState(provider: 0, backup: 1, exceptions: 0, absenceVerified: false)
         try expect(restored.contains("\"state\":\"backup_retention_pending\""), "DEL-009 restored backup re-applies deletion tombstone")
+
+        let localPrecedence = try await projectDeletionState(provider: 2, backup: 3, exceptions: 4, absenceVerified: false, local: 1)
+        try expect(localPrecedence.contains("\"state\":\"local_cleanup_pending\"") && localPrecedence.contains("\"provider_erasure_pending\":2") && localPrecedence.contains("\"backup_retention_pending\":3") && localPrecedence.contains("\"retention_exception_count\":4"), "local cleanup has highest precedence without hiding external counters")
         let invalidControl = try await request("POST", "/__test/deletion-state", token: mockControlToken,
             body: "{\"deletion_id\":\""+accountDeletionID+"\",\"provider_erasure_pending\":-1}", autoIdempotency: false)
         try expect(invalidControl.0 == 400, "negative synthetic retention counters fail closed")
