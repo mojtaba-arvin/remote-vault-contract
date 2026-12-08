@@ -183,6 +183,8 @@ func TestRecordingDownloadRangeResumeAndAuthorization(t *testing.T) {
 			t.Fatalf("DL-006 invalid range %q: %d headers=%v", raw, response.Code, response.Header())
 		}
 	}
+	server.recordings[recordingID]["size_bytes"] = maxPartBytes + 1
+	server.recordingBytes[recordingID] = make([]byte, maxPartBytes+1)
 	large := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
 	large.Header.Set("Authorization", "Bearer mock:download-owner")
 	large.Header.Set("Range", "bytes=0-8388608")
