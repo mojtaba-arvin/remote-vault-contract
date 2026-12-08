@@ -1,0 +1,10 @@
+{
+  "deletion_id": "deletion_backup_unknown_01",
+  "state": "backup_retention_pending",
+  "requested_at": "2026-12-08T00:00:00Z",
+  "local_cleanup_remaining": 0,
+  "provider_erasure_pending": 0,
+  "backup_retention_pending": null,
+  "retention_exception_count": 0,
+  "completed_at": null
+}
