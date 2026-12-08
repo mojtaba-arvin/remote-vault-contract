@@ -456,7 +456,14 @@ func (s *Server) listRecordings(w http.ResponseWriter,r *http.Request,subject st
 	}
 	items:=make([]map[string]any,0)
 	for _,v:=range s.recordings { if v["subject"]==subject { items=append(items,public(v)) } }
-	sort.Slice(items,func(i,j int)bool{return items[i]["recording_id"].(string)<items[j]["recording_id"].(string)})
+	sort.Slice(items, func(i, j int) bool {
+		createdI, _ := time.Parse(time.RFC3339Nano, items[i]["created_at"].(string))
+		createdJ, _ := time.Parse(time.RFC3339Nano, items[j]["created_at"].(string))
+		if !createdI.Equal(createdJ) {
+			return createdI.After(createdJ)
+		}
+		return items[i]["recording_id"].(string) > items[j]["recording_id"].(string)
+	})
 	if offset>len(items) { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 	end:=offset+limit; if end>len(items) { end=len(items) }
 	next:=any(nil); if end<len(items) { b,_:=json.Marshal(map[string]any{"subject":subject,"offset":end}); next=base64.RawURLEncoding.EncodeToString(b) }
