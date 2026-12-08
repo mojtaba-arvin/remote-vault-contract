@@ -249,7 +249,7 @@ struct SwiftConformance {
         let (pageTwoStatus, pageTwoData) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: tokenA)
         try expect(pageTwoStatus == 200 && !String(decoding: pageTwoData, as: UTF8.self).contains(secondRecordingID), "PAGE-001 pages must not repeat prior resources")
         let (recordingDeleteStatus, recordingDeleteData) = try await request("DELETE", "/v1/recordings/" + secondRecordingID, token: tokenA)
-        try expect(recordingDeleteStatus == 202, "DEL-001 deletion must remain pending")
+        try expect(recordingDeleteStatus == 202 && String(decoding: recordingDeleteData, as: UTF8.self).contains("\"state\":\"pending\""), "DEL-001 deletion status must use the pending enum")
         let deletionID = try field(recordingDeleteData, "deletion_id")
         let (deletionRetryStatus, deletionRetryData) = try await request("DELETE", "/v1/recordings/" + secondRecordingID, token: tokenA)
         let retryDeletionID = try field(deletionRetryData, "deletion_id")
