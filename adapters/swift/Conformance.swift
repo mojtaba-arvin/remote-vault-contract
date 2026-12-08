@@ -315,7 +315,8 @@ struct SwiftConformance {
             headers: ["Range": "bytes=1-2", "If-Range": "\"stale\""])
         try expect(staleRange.0 == 200 && String(decoding: staleRange.1, as: UTF8.self) == "abc",
                    "DL-005 stale If-Range restarts from full representation")
-        let assembled = Data([0x61]) + rangeDownload.1
+        var assembled = Data([0x61])
+        assembled.append(rangeDownload.1)
         try expect(assembled == fullDownload.1 && hex(sha256(assembled)) == expectedSHA,
                    "DL-007 resumed bytes are verified against full size and SHA-256")
         let crossDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenB)
