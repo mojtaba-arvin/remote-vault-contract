@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-06  
 **Contract surface refreshed:** 2026-12-08 (no newer Ghif source revision was audited)  
 **Ghif source revision audited:** `4a6d1e03ef06b02ea44e175d313a52b3eccf1020`  
-**Remote Vault contract revision:** `1.0.0-draft.6` (this compatibility-map update is a contract-surface refresh; the Ghif source baseline remains the explicitly pinned revision below)  
+**Remote Vault contract revision:** `1.0.0-draft.7` (this compatibility-map update is a contract-surface refresh; the Ghif source baseline remains the explicitly pinned revision below)  
 **Status:** source-level assessment only. Ghif does not currently claim full conformance to this public draft.
 
 ## 1. Product boundary
@@ -28,6 +28,7 @@ Public routes below are taken from this repository's `openapi/v1.yaml`. Ghif rou
 | Upload completion | POST `/v1/uploads/{upload_id}/complete` | POST `/v1/recordings/uploads/{sessionID}/finalize` | Route and response state mapping required |
 | Upload cancellation | DELETE `/v1/uploads/{upload_id}` | DELETE `/v1/recordings/uploads/{sessionID}` | Route and cleanup acknowledgement mapping required |
 | Account deletion | POST `/v1/account/deletions`; GET `/v1/account/deletions/status` | DELETE `/v1/account`; GET `/v1/account/deletion` | Method and route differ; both use X-Deletion-Receipt |
+| Backup inventory projection | `backup_retention_pending` is an authoritative non-negative integer or `null` when inventory is unknown; `null` is never zero and prevents `completed` | Ghif may return `null` until it has authoritative backup inventory; it must not fabricate zero | Contract-side semantics defined; durable inventory and real backup evidence remain Ghif/production work |
 | Recording deletion status | GET `/v1/recording-deletions/{deletion_id}` | DELETE recording returns 202; cleanup ledger is internal | Public status projection needs a route/mapping |
 | Media download | GET `/v1/recordings/{recording_id}/content` with owner auth, byte ranges, strong ETag, Content-Digest and same-origin/no-redirect rules | No matching public-contract download projection in the audited Ghif source baseline; Ghif has separate internal media delivery routes | Contract now defines the portable restore surface; Ghif must add an opt-in projection and run DL-001..009 before claiming compatibility |
 | Validation/events/processing | Not part of current public storage surface | `/v1/recording-validations/*`, `/v1/recording-events/*`, `/v1/recordings/{id}/processing*` | Separate product/VoxPipe integration; keep outside core storage contract |
