@@ -242,6 +242,10 @@ fun main() {
         val redirect = call("GET", "/__test/redirect", mockControlToken)
         expect(redirect.statusCode() == 302, "DL-009 authenticated client refuses cross-origin redirects")
     }
+    expect(call("DELETE", "/v1/recordings/$recordingID", tokenA).statusCode() == 202,
+        "DL-008 deletion request is accepted before media restore retry")
+    expect(call("GET", "/v1/recordings/$recordingID/content", tokenA).statusCode() == 409,
+        "DL-008 deletion-pending recording cannot be downloaded")
 
     val mismatchRecording = call("POST", "/v1/recordings", tokenA, json("{}"), mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-recording-0001"))
     val mismatchRecordingID = field(mismatchRecording.body(), "recording_id") ?: error("missing mismatch recording ID")
