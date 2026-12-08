@@ -8,7 +8,7 @@ import java.time.OffsetDateTime
 
 private val base = System.getenv("REMOTE_VAULT_BASE_URL") ?: "http://127.0.0.1:8090"
 private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build()
-private val host = URI(base).host?.trim('[', ']')?.toLowerCase(Locale.ROOT)
+private val host = URI(base).host?.trim('[', ']')?.lowercase(Locale.ROOT)
 private val loopback = host in setOf("127.0.0.1", "localhost", "::1")
 
 private fun required(name: String, fallback: String): String {
