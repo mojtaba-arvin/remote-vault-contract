@@ -399,7 +399,8 @@ struct SwiftConformance {
 
         if isLoopback {
             func projectDeletionState(provider: Int, backup: Int?, exceptions: Int, absenceVerified: Bool, local: Int = 0) async throws -> String {
-                let controlBody = "{\"deletion_id\":\""+accountDeletionID+"\",\"local_cleanup_remaining\":\(local),\"provider_erasure_pending\":\(provider),\"backup_retention_pending\":\(backup),\"retention_exception_count\":\(exceptions),\"absence_verified\":\(absenceVerified)}"
+                let backupJSON = backup.map { String($0) } ?? "null"
+                let controlBody = "{\"deletion_id\":\""+accountDeletionID+"\",\"local_cleanup_remaining\":\(local),\"provider_erasure_pending\":\(provider),\"backup_retention_pending\":\(backupJSON),\"retention_exception_count\":\(exceptions),\"absence_verified\":\(absenceVerified)}"
                 let (controlStatus, controlData) = try await request("POST", "/__test/deletion-state", token: mockControlToken, body: controlBody, autoIdempotency: false)
                 try expect(controlStatus == 200, "deletion-state fixture control: " + String(decoding: controlData, as: UTF8.self))
                 let (statusCode, statusData) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": receipt])
