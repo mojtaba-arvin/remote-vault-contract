@@ -45,7 +45,7 @@ class ContractManifestTests(unittest.TestCase):
             self.assertEqual(parsed[adapter]["yes"], set())
             self.assertEqual(parsed[adapter]["mock-only"], {f"DEL-{n:03d}" for n in range(4, 10)})
         self.assertEqual(MODULE.validate_matrix(
-            {f"DEL-{n:03d}" for n in range(3, 10)}, parsed), [])
+            {f"DEL-{n:03d}" for n in range(3, 10)} | {"UP-009"}, parsed), [])
 
     def test_matrix_rejects_production_pass_claim_for_mock_only_deletion_cases(self):
         matrix = """| Case IDs | Go mock-server tests | Kotlin adapter | Swift adapter |
