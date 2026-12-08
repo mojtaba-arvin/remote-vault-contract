@@ -247,10 +247,10 @@ func (s *Server) testDeletionState(w http.ResponseWriter, r *http.Request) {
 // all-copy absence must also be verified.
 func deletionProjectionState(local, provider, backup, exceptions int64, absenceVerified bool) string {
 	switch {
-	case exceptions > 0: return "retention_exception"
+	case local > 0 || !absenceVerified: return "local_cleanup_pending"
 	case provider > 0: return "provider_pending"
 	case backup > 0: return "backup_retention_pending"
-	case local > 0 || !absenceVerified: return "local_cleanup_pending"
+	case exceptions > 0: return "retention_exception"
 	default: return "completed"
 	}
 }
@@ -409,7 +409,7 @@ func (s *Server) accountDelete(w http.ResponseWriter,r *http.Request,subject str
 		if prior["subject"]!=subject { writeError(w,http.StatusConflict,"IDEMPOTENCY_CONFLICT"); return }
 		body:=public(prior); s.remember(subject,"account.delete",r.Header.Get("Idempotency-Key"),fingerprint,http.StatusAccepted,body); write(w,http.StatusAccepted,body); return
 	}
-	id:=s.id(); v:=map[string]any{"deletion_id":id,"state":"provider_pending","requested_at":s.nowTime(),"local_cleanup_remaining":0,"provider_erasure_pending":1,"subject":subject}
+	id:=s.id(); v:=map[string]any{"deletion_id":id,"state":"provider_pending","requested_at":s.nowTime(),"local_cleanup_remaining":0,"provider_erasure_pending":1,"backup_retention_pending":0,"retention_exception_count":0,"completed_at":nil,"subject":subject}
 	s.deletions[id]=v; s.deletionByReceipt[hash]=v; s.accountDeletionReceiptBySubject[subject]=hash
 	s.receiptHashes[hash]=id; s.revokedSubjects[subject]=true
 	body:=public(v); s.remember(subject,"account.delete",r.Header.Get("Idempotency-Key"),fingerprint,http.StatusAccepted,body); write(w,http.StatusAccepted,body)
