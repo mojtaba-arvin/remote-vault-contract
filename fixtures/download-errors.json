@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {"case_id":"DL-002","status":401,"error":{"code":"UNAUTHENTICATED","message":"UNAUTHENTICATED","retryable":false,"request_id":"mock-request"}},
+    {"case_id":"DL-003","status":404,"error":{"code":"NOT_FOUND","message":"NOT_FOUND","retryable":false,"request_id":"mock-request"}},
+    {"case_id":"DL-006","status":416,"headers":{"content-range":"bytes */3"},"error":{"code":"RANGE_NOT_SATISFIABLE","message":"RANGE_NOT_SATISFIABLE","retryable":false,"request_id":"mock-request"}},
+    {"case_id":"DL-008","status":409,"error":{"code":"STATE_CONFLICT","message":"STATE_CONFLICT","retryable":false,"request_id":"mock-request"}},
+    {"case_id":"DL-009","status":302,"location":"https://redirect.invalid/capture","client_action":"reject_without_following_or_forwarding_authorization"}
+  ]
+}
