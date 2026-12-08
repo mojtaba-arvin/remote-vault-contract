@@ -145,7 +145,7 @@ fun main() {
     expect(otherSubject.statusCode() == 201 && field(otherSubject.body(), "device_id") != deviceID, "DEV-007 idempotency keys are subject-scoped")
     expect(call("DELETE", "/v1/devices/$deviceID", tokenB).statusCode() == 404, "DEV-009 cross-subject device must be hidden")
     expect(call("DELETE", "/v1/devices/not-a-device", tokenA).statusCode() == 404, "DEV-009 unknown device must be hidden")
-    if (isLoopback) {
+    if (isLoopback && !liveServer) {
         val boundToken = "$tokenA:$deviceID"
         val beforeRevoke = call("GET", "/v1/session", boundToken)
         expect(beforeRevoke.statusCode() == 200 && beforeRevoke.body().contains("\"active\":true"), "DEV-010 device-bound session starts active")
@@ -153,7 +153,7 @@ fun main() {
     }
     expect(call("DELETE", "/v1/devices/$deviceID", tokenA).statusCode() == 204, "DEV-008 owner can revoke device")
     expect(call("DELETE", "/v1/devices/$deviceID", tokenA).statusCode() == 204, "DEV-008 repeated device revocation is idempotent")
-    if (isLoopback) {
+    if (isLoopback && !liveServer) {
         val boundToken = "$tokenA:$deviceID"
         val afterRevoke = call("GET", "/v1/session", boundToken)
         expect(afterRevoke.statusCode() == 200 && afterRevoke.body().contains("\"active\":false"), "DEV-010 device revocation marks bound session inactive")
@@ -261,7 +261,7 @@ fun main() {
     val unavailableID = field(unavailableRecording.body(), "recording_id")
     expect(call("GET", "/v1/recordings/$unavailableID/content", tokenA).statusCode() == 409,
         "DL-008 unavailable recording cannot be downloaded")
-    if (isLoopback) {
+    if (isLoopback && !liveServer) {
         val redirect = call("GET", "/__test/redirect", mockControlToken)
         expect(redirect.statusCode() == 302, "DL-009 authenticated client refuses cross-origin redirects")
     }
@@ -303,7 +303,7 @@ fun main() {
     expect(status.statusCode() == 200, "ACCDEL-002 receipt polling after session revocation")
     expect(call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to "invalid")).statusCode() == 401, "ACCDEL-003 invalid receipt must be rejected")
 
-    if (isLoopback) {
+    if (isLoopback && !liveServer) {
         fun projectDeletionState(provider: Int, backup: Int?, exceptions: Int, absenceVerified: Boolean, local: Int = 0): String {
             val backupJSON = backup?.toString() ?: "null"
             val body = """{"deletion_id":"$accountDeletionID","local_cleanup_remaining":$local,"provider_erasure_pending":$provider,"backup_retention_pending":$backupJSON,"retention_exception_count":$exceptions,"absence_verified":$absenceVerified}"""
