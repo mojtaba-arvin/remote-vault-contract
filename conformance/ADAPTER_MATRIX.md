@@ -14,7 +14,7 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 | PAGE-001..002 | yes | yes | yes |
 | DEL-001..002 | yes | yes | yes |
 | DEL-003 | no | no | no |
-| DEL-004..009 | yes (synthetic projection only) | yes (synthetic projection only) | yes (synthetic projection only) |
+| DEL-004..009 | yes | yes | yes |
 | COMP-001..002 | yes | yes | yes |
 | SIZE-001 | yes | yes | yes |
 | ACCDEL-001..005 | yes | yes | yes |
