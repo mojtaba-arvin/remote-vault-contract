@@ -313,6 +313,9 @@ fun main() {
         expect(combined.contains("\"state\":\"provider_pending\"") && combined.contains("\"provider_erasure_pending\":2") && combined.contains("\"backup_retention_pending\":3"), "DEL-008 precedence preserves both aggregate counts")
         val restored = projectDeletionState(0, 1, 0, false)
         expect(restored.contains("\"state\":\"backup_retention_pending\""), "DEL-009 restored backup remains outstanding pending tombstone reapplication and erasure")
+        val unknownBackupControl = call("POST", "/__test/deletion-state", mockControlToken,
+            json("""{"deletion_id":"$accountDeletionID","local_cleanup_remaining":0,"provider_erasure_pending":0,"backup_retention_pending":null,"retention_exception_count":0,"absence_verified":true}"""), autoIdempotency = false)
+        expect(unknownBackupControl.statusCode() == 200 && unknownBackupControl.body().contains("\"backup_retention_pending\":null") && unknownBackupControl.body().contains("\"state\":\"backup_retention_pending\"") && !unknownBackupControl.body().contains("\"completed_at\":"), "DEL-010 unknown backup inventory remains fail-closed")
         val localPrecedence = projectDeletionState(2, 3, 4, false, local = 1)
         expect(localPrecedence.contains("\"state\":\"local_cleanup_pending\"") && localPrecedence.contains("\"provider_erasure_pending\":2") && localPrecedence.contains("\"backup_retention_pending\":3") && localPrecedence.contains("\"retention_exception_count\":4"), "local cleanup has highest precedence without hiding external counters")
         val invalidControl = call("POST", "/__test/deletion-state", mockControlToken,
