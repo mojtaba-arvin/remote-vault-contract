@@ -363,6 +363,17 @@ func TestDeletionRetentionStateProjections(t *testing.T) {
 	assert(project(0, 2, 3, 0, false), "provider_pending", 2, 3, 0) // DEL-008
 	assert(project(1, 2, 3, 4, false), "local_cleanup_pending", 2, 3, 4) // local precedence preserves all counters
 	assert(project(0, 0, 1, 0, false), "backup_retention_pending", 0, 1, 0) // DEL-009
+	unknownBody := fmt.Sprintf(`{"deletion_id":%q,"local_cleanup_remaining":0,"provider_erasure_pending":0,"backup_retention_pending":null,"retention_exception_count":0,"absence_verified":true}`, deletionID)
+	unknownReq := httptest.NewRequest(http.MethodPost, "/__test/deletion-state", bytes.NewBufferString(unknownBody))
+	unknownReq.Header.Set("Authorization", "Bearer mock:clock-control")
+	unknownResponse := httptest.NewRecorder(); h.ServeHTTP(unknownResponse, unknownReq)
+	if unknownResponse.Code != http.StatusOK { t.Fatalf("unknown backup inventory projection: %d %s", unknownResponse.Code, unknownResponse.Body) }
+	unknownStatus := decodeBody(t, unknownResponse)
+	if unknownStatus["backup_retention_pending"] != nil || unknownStatus["state"] != "backup_retention_pending" || unknownStatus["completed_at"] != nil {
+		t.Fatalf("DEL-010 null backup inventory must fail closed: %#v", unknownStatus)
+	}
+	assert(project(0, 0, 0, 0, true), "completed", 0, 0, 0) // DEL-011 known zero + verified absence
+	assert(project(0, 0, 2, 0, false), "backup_retention_pending", 0, 2, 0) // DEL-012 positive authoritative count
 	invalid := httptest.NewRequest(http.MethodPost, "/__test/deletion-state", bytes.NewBufferString(fmt.Sprintf(`{"deletion_id":%q,"provider_erasure_pending":-1}`, deletionID)))
 	invalid.Header.Set("Authorization", "Bearer mock:clock-control")
 	invalidResponse := httptest.NewRecorder(); h.ServeHTTP(invalidResponse, invalid)
