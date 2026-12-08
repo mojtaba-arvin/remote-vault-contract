@@ -173,6 +173,8 @@ struct SwiftConformance {
         let deviceID = try field(firstData, "device_id")
         let replayDeviceID = try field(replayData, "device_id")
         try expect(deviceID == replayDeviceID, "device replay must return the same opaque ID")
+        let (otherTenantStatus, otherTenantData) = try await request("GET", "/v1/devices", token: tokenB)
+        try expect(otherTenantStatus == 200 && !String(decoding: otherTenantData, as: UTF8.self).contains(deviceID), "AUTH-002 registered device must not be visible to another tenant")
         let changedDevice = try await request("POST", "/v1/devices", token: tokenA,
             body: #"{"client_device_id":"different-device","display_name":"Swift conformance","platform":"ios"}"#)
         try expect(changedDevice.0 == 409, "DEV-005 same key with changed payload must conflict")
