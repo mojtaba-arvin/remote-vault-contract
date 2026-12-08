@@ -164,7 +164,7 @@ struct SwiftConformance {
 
         let spoofed = try await request("POST", "/v1/devices", token: tokenA, body: #"{"client_device_id":"spoofed","platform":"ios","subject":"other-tenant"}"#,
             headers: ["Idempotency-Key": "adapter-swift-spoof-key-0001"])
-        try expect(spoofed.0 == 201 && !String(decoding: spoofed.1, as: UTF8.self).contains("other-tenant"), "AUTH-002 caller-supplied tenant identity must be ignored")
+        try expect(spoofed.0 == 400 && String(decoding: spoofed.1, as: UTF8.self).contains("INVALID_REQUEST"), "AUTH-002 unknown caller-supplied tenant field must be rejected")
 
         let payload = #"{"client_device_id":"swift-device-1","display_name":"Swift conformance","platform":"ios"}"#
         let (firstStatus, firstData) = try await request("POST", "/v1/devices", token: tokenA, body: payload)
