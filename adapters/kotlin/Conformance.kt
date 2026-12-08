@@ -230,6 +230,10 @@ fun main() {
         "DL-003 cross-subject download is hidden")
     expect(call("GET", "/v1/recordings/$recordingID/content").statusCode() == 401,
         "DL-002 missing bearer is rejected")
+    expect(call("DELETE", "/v1/session", "mock:download-revoked").statusCode() == 204,
+        "DL-002 test identity is revoked")
+    expect(call("GET", "/v1/recordings/$recordingID/content", "mock:download-revoked").statusCode() == 401,
+        "DL-002 revoked bearer is rejected on range/download retry")
     val invalidRange = call("GET", "/v1/recordings/$recordingID/content", tokenA,
         headers = mapOf("Range" to "bytes=0-1,2-2"))
     expect(invalidRange.statusCode() == 416, "DL-006 multiple ranges are rejected")
