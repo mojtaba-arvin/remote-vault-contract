@@ -100,8 +100,10 @@ fun main() {
         Regex("\"code\":\"UNSUPPORTED_API_VERSION\"").containsMatchIn(unsupportedVersion.body()) &&
         Regex("\"retryable\":false").containsMatchIn(unsupportedVersion.body()),
         "COMP-002 unsupported major fails closed; client does not retry or fall back") 
-    val health = call("GET", "/healthz")
-    expect(health.statusCode() == 200 && health.body().contains("\"status\":\"ok\""), "mock health")
+    if (!liveServer) {
+        val health = call("GET", "/healthz")
+        expect(health.statusCode() == 200 && health.body().contains("\"status\":\"ok\""), "mock health")
+    }
 
     val unauthenticated = call("GET", "/v1/session")
     expect(unauthenticated.statusCode() == 401, "AUTH-001 missing bearer must be rejected")
