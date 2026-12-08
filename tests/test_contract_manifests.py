@@ -38,14 +38,14 @@ class ContractManifestTests(unittest.TestCase):
     def test_matrix_parses_mock_only_coverage_separately(self):
         matrix = """| Case IDs | Go mock-server tests | Kotlin adapter | Swift adapter |
 |---|---|---|---|
-| DEL-004..009 | mock-only | mock-only | mock-only |
+| DEL-004..012 | mock-only | mock-only | mock-only |
 """
         parsed = MODULE.parse_adapter_matrix(matrix)
         for adapter in ("Go mock-server tests", "Kotlin adapter", "Swift adapter"):
             self.assertEqual(parsed[adapter]["yes"], set())
-            self.assertEqual(parsed[adapter]["mock-only"], {f"DEL-{n:03d}" for n in range(4, 10)})
+            self.assertEqual(parsed[adapter]["mock-only"], {f"DEL-{n:03d}" for n in range(4, 13)})
         self.assertEqual(MODULE.validate_matrix(
-            {f"DEL-{n:03d}" for n in range(3, 10)} | {"UP-009"}, parsed), [])
+            {f"DEL-{n:03d}" for n in range(3, 13)} | {"UP-009"}, parsed), [])
 
     def test_matrix_rejects_production_pass_claim_for_mock_only_deletion_cases(self):
         matrix = """| Case IDs | Go mock-server tests | Kotlin adapter | Swift adapter |
