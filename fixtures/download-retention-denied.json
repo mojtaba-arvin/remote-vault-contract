@@ -1,0 +1,22 @@
+{
+  "case_id": "DL-011",
+  "account_deletion": {
+    "state": "backup_retention_pending",
+    "backup_retention_pending": 2
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/recordings/fixture-recording/content"
+  },
+  "response": {
+    "status": 401,
+    "error": {
+      "code": "UNAUTHENTICATED",
+      "message": "UNAUTHENTICATED",
+      "retryable": false,
+      "request_id": "mock-request"
+    },
+    "body_bytes": 0
+  },
+  "assertion": "Retention preserves required copies but never restores former-owner download access"
+}

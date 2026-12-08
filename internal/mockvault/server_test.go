@@ -230,6 +230,38 @@ func TestRecordingDownloadRejectsUnavailableAndRedirect(t *testing.T) {
 	}
 }
 
+func TestRetentionHeldAccountCannotDownload(t *testing.T) {
+	server := NewWithTestControlToken("mock:retention-control")
+	h := server.Handler()
+	owner := "mock:retention-download-owner"
+	recording := request(t, h, http.MethodPost, "/v1/recordings", owner, `{}`)
+	recordingID := decodeBody(t, recording)["recording_id"].(string)
+	server.recordings[recordingID]["state"] = "available"
+	server.recordings[recordingID]["size_bytes"] = 3
+	server.recordingBytes[recordingID] = []byte("abc")
+
+	receipt := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	deleteReq := httptest.NewRequest(http.MethodPost, "/v1/account/deletions", bytes.NewBufferString(`{"confirm":true}`))
+	deleteReq.Header.Set("Authorization", "Bearer "+owner)
+	deleteReq.Header.Set("Idempotency-Key", "retention-account-delete-0001")
+	deleteReq.Header.Set("X-Deletion-Receipt", receipt)
+	deleteResponse := httptest.NewRecorder(); h.ServeHTTP(deleteResponse, deleteReq)
+	if deleteResponse.Code != http.StatusAccepted { t.Fatalf("account deletion request: %d %s", deleteResponse.Code, deleteResponse.Body) }
+	deletionID := decodeBody(t, deleteResponse)["deletion_id"].(string)
+
+	controlBody := fmt.Sprintf(`{"deletion_id":%q,"local_cleanup_remaining":0,"provider_erasure_pending":0,"backup_retention_pending":2,"retention_exception_count":0,"absence_verified":false}`, deletionID)
+	control := request(t, h, http.MethodPost, "/__test/deletion-state", "mock:retention-control", controlBody)
+	if control.Code != http.StatusOK || decodeBody(t, control)["state"] != "backup_retention_pending" {
+		t.Fatalf("DL-011 retention projection: %d %s", control.Code, control.Body)
+	}
+	download := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	download.Header.Set("Authorization", "Bearer "+owner)
+	downloadResponse := httptest.NewRecorder(); h.ServeHTTP(downloadResponse, download)
+	if downloadResponse.Code != http.StatusUnauthorized || downloadResponse.Body.Len() == 0 && downloadResponse.Code == http.StatusOK {
+		t.Fatalf("DL-011 retention-held account must not regain download access: %d %s", downloadResponse.Code, downloadResponse.Body)
+	}
+}
+
 func TestProtectedRoutesRejectMissingIdentity(t *testing.T) {
 	h := New().Handler()
 	for _, path := range []string{"/v1/session", "/v1/devices", "/v1/recordings"} {
@@ -363,6 +395,17 @@ func TestDeletionRetentionStateProjections(t *testing.T) {
 	assert(project(0, 2, 3, 0, false), "provider_pending", 2, 3, 0) // DEL-008
 	assert(project(1, 2, 3, 4, false), "local_cleanup_pending", 2, 3, 4) // local precedence preserves all counters
 	assert(project(0, 0, 1, 0, false), "backup_retention_pending", 0, 1, 0) // DEL-009
+	unknownBody := fmt.Sprintf(`{"deletion_id":%q,"local_cleanup_remaining":0,"provider_erasure_pending":0,"backup_retention_pending":null,"retention_exception_count":0,"absence_verified":true}`, deletionID)
+	unknownReq := httptest.NewRequest(http.MethodPost, "/__test/deletion-state", bytes.NewBufferString(unknownBody))
+	unknownReq.Header.Set("Authorization", "Bearer mock:clock-control")
+	unknownResponse := httptest.NewRecorder(); h.ServeHTTP(unknownResponse, unknownReq)
+	if unknownResponse.Code != http.StatusOK { t.Fatalf("unknown backup inventory projection: %d %s", unknownResponse.Code, unknownResponse.Body) }
+	unknownStatus := decodeBody(t, unknownResponse)
+	if unknownStatus["backup_retention_pending"] != nil || unknownStatus["state"] != "backup_retention_pending" || unknownStatus["completed_at"] != nil {
+		t.Fatalf("DEL-010 null backup inventory must fail closed: %#v", unknownStatus)
+	}
+	assert(project(0, 0, 0, 0, true), "completed", 0, 0, 0) // DEL-011 known zero + verified absence
+	assert(project(0, 0, 2, 0, false), "backup_retention_pending", 0, 2, 0) // DEL-012 positive authoritative count
 	invalid := httptest.NewRequest(http.MethodPost, "/__test/deletion-state", bytes.NewBufferString(fmt.Sprintf(`{"deletion_id":%q,"provider_erasure_pending":-1}`, deletionID)))
 	invalid.Header.Set("Authorization", "Bearer mock:clock-control")
 	invalidResponse := httptest.NewRecorder(); h.ServeHTTP(invalidResponse, invalid)

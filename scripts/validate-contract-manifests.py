@@ -131,14 +131,14 @@ def validate_matrix(case_ids: set[str], coverage: dict[str, set[str] | dict[str,
     if not coverage:
         return ["adapter matrix contains no executable coverage columns"]
     required_deferred = {f"UP-{n:03d}" for n in (9,)} | {
-        f"DEL-{n:03d}" for n in range(3, 10)
+        f"DEL-{n:03d}" for n in range(3, 13)
     }
     # Mock-only vectors exercise public projections against the deterministic
     # fixture. They are executable coverage, never production acceptance.
     allowed_mock_only = {
-        "Go mock-server tests": {"UP-009", *{f"DEL-{n:03d}" for n in range(4, 10)}},
-        "Kotlin adapter": {"UP-009", *{f"DEL-{n:03d}" for n in range(4, 10)}},
-        "Swift adapter": {"UP-009", *{f"DEL-{n:03d}" for n in range(4, 10)}},
+        "Go mock-server tests": {"UP-009", *{f"DEL-{n:03d}" for n in range(4, 13)}},
+        "Kotlin adapter": {"UP-009", *{f"DEL-{n:03d}" for n in range(4, 13)}},
+        "Swift adapter": {"UP-009", *{f"DEL-{n:03d}" for n in range(4, 13)}},
     }
     for adapter, entry in coverage.items():
         if isinstance(entry, dict):
