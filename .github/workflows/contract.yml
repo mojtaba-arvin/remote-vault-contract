@@ -3,7 +3,7 @@ name: contract checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'fix/kotlin-compiler-compat']
 
 permissions:
   contents: read
