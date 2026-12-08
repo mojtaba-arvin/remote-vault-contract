@@ -1,7 +1,7 @@
 {
   "profile": "remote-vault-deletion-projection-draft",
   "mock_only": true,
-  "state_precedence": ["retention_exception", "provider_pending", "backup_retention_pending", "local_cleanup_pending", "completed"],
+  "state_precedence": ["local_cleanup_pending", "provider_pending", "backup_retention_pending", "retention_exception", "completed"],
   "vectors": [
     {"case_id":"DEL-004","provider_erasure_pending":1,"backup_retention_pending":0,"retention_exception_count":0,"absence_verified":false,"expected_state":"provider_pending"},
     {"case_id":"DEL-005","provider_erasure_pending":0,"backup_retention_pending":2,"retention_exception_count":0,"absence_verified":false,"expected_state":"backup_retention_pending"},
