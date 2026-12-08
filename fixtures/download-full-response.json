@@ -1,0 +1,16 @@
+{
+  "case_id": "DL-001",
+  "recording_id": "fixture-recording-available-001",
+  "status": 200,
+  "headers": {
+    "content-type": "application/octet-stream",
+    "content-length": "3",
+    "accept-ranges": "bytes",
+    "etag": "\"sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"",
+    "content-digest": "sha-256=:ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBDxHyv1R3k=:",
+    "cache-control": "private, no-store"
+  },
+  "body_utf8": "abc",
+  "verified_size_bytes": 3,
+  "verified_sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+}
