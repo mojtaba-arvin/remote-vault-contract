@@ -9,20 +9,28 @@ import java.util.Base64
 private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build()
 private val base = System.getenv("REMOTE_VAULT_BASE_URL") ?: "http://127.0.0.1:8090"
 private val isLoopback = URI(base).host?.trim('[', ']')?.lowercase() in setOf("127.0.0.1", "localhost", "::1")
+private val liveServer = System.getenv("REMOTE_VAULT_LIVE_SERVER")?.equals("true", ignoreCase = true) == true
 private val allowMutatingLive = System.getenv("REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE")?.equals("true", ignoreCase = true) == true
 private val disposableIdentities = System.getenv("REMOTE_VAULT_DISPOSABLE_IDENTITIES")?.equals("true", ignoreCase = true) == true
 private fun validateLiveMode() {
-    require(isLoopback || (allowMutatingLive && disposableIdentities)) {
-        "non-loopback mutating conformance requires REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true and REMOTE_VAULT_DISPOSABLE_IDENTITIES=true"
+    if (liveServer) {
+        require(isLoopback && allowMutatingLive && disposableIdentities) {
+            "live Ghif conformance requires loopback plus explicit disposable identity authorization"
+        }
+    } else {
+        require(isLoopback || (allowMutatingLive && disposableIdentities)) {
+            "non-loopback mutating conformance requires REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true and REMOTE_VAULT_DISPOSABLE_IDENTITIES=true"
+        }
     }
 }
 private fun configuredToken(name: String, fallback: String): String {
-    System.getenv(name)?.takeIf { it.isNotBlank() }?.let { return it }
+    val supplied = System.getenv(name)?.takeIf { it.isNotBlank() }
+    if (liveServer) require(supplied != null) { "$name is required for live Ghif conformance" }
+    supplied?.let { return it }
     val host = URI(base).host?.trim('[', ']')?.lowercase()
     require(host in setOf("127.0.0.1", "localhost", "::1")) {
         "$name is required when REMOTE_VAULT_BASE_URL is not loopback"
     }
-    return fallback
 }
 
 private val sessionOnly = System.getenv("REMOTE_VAULT_SESSION_ONLY")?.equals("true", ignoreCase = true) == true
