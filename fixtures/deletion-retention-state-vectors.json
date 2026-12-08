@@ -1,0 +1,14 @@
+{
+  "profile": "remote-vault-deletion-projection-draft",
+  "mock_only": true,
+  "state_precedence": ["retention_exception", "provider_pending", "backup_retention_pending", "local_cleanup_pending", "completed"],
+  "vectors": [
+    {"case_id":"DEL-004","provider_erasure_pending":1,"backup_retention_pending":0,"retention_exception_count":0,"absence_verified":false,"expected_state":"provider_pending"},
+    {"case_id":"DEL-005","provider_erasure_pending":0,"backup_retention_pending":2,"retention_exception_count":0,"absence_verified":false,"expected_state":"backup_retention_pending"},
+    {"case_id":"DEL-006","provider_erasure_pending":0,"backup_retention_pending":1,"retention_exception_count":1,"absence_verified":false,"expected_state":"retention_exception"},
+    {"case_id":"DEL-007","provider_erasure_pending":0,"backup_retention_pending":0,"retention_exception_count":0,"absence_verified":false,"expected_state":"local_cleanup_pending"},
+    {"case_id":"DEL-007","provider_erasure_pending":0,"backup_retention_pending":0,"retention_exception_count":0,"absence_verified":true,"expected_state":"completed"},
+    {"case_id":"DEL-008","provider_erasure_pending":2,"backup_retention_pending":3,"retention_exception_count":0,"absence_verified":false,"expected_state":"provider_pending"},
+    {"case_id":"DEL-009","provider_erasure_pending":0,"backup_retention_pending":1,"retention_exception_count":0,"absence_verified":false,"expected_state":"backup_retention_pending"}
+  ]
+}
