@@ -230,6 +230,38 @@ func TestRecordingDownloadRejectsUnavailableAndRedirect(t *testing.T) {
 	}
 }
 
+func TestRetentionHeldAccountCannotDownload(t *testing.T) {
+	server := NewWithTestControlToken("mock:retention-control")
+	h := server.Handler()
+	owner := "mock:retention-download-owner"
+	recording := request(t, h, http.MethodPost, "/v1/recordings", owner, `{}`)
+	recordingID := decodeBody(t, recording)["recording_id"].(string)
+	server.recordings[recordingID]["state"] = "available"
+	server.recordings[recordingID]["size_bytes"] = 3
+	server.recordingBytes[recordingID] = []byte("abc")
+
+	receipt := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	deleteReq := httptest.NewRequest(http.MethodPost, "/v1/account/deletions", bytes.NewBufferString(`{"confirm":true}`))
+	deleteReq.Header.Set("Authorization", "Bearer "+owner)
+	deleteReq.Header.Set("Idempotency-Key", "retention-account-delete-0001")
+	deleteReq.Header.Set("X-Deletion-Receipt", receipt)
+	deleteResponse := httptest.NewRecorder(); h.ServeHTTP(deleteResponse, deleteReq)
+	if deleteResponse.Code != http.StatusAccepted { t.Fatalf("account deletion request: %d %s", deleteResponse.Code, deleteResponse.Body) }
+	deletionID := decodeBody(t, deleteResponse)["deletion_id"].(string)
+
+	controlBody := fmt.Sprintf(`{"deletion_id":%q,"local_cleanup_remaining":0,"provider_erasure_pending":0,"backup_retention_pending":2,"retention_exception_count":0,"absence_verified":false}`, deletionID)
+	control := request(t, h, http.MethodPost, "/__test/deletion-state", "mock:retention-control", controlBody)
+	if control.Code != http.StatusOK || decodeBody(t, control)["state"] != "backup_retention_pending" {
+		t.Fatalf("DL-011 retention projection: %d %s", control.Code, control.Body)
+	}
+	download := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	download.Header.Set("Authorization", "Bearer "+owner)
+	downloadResponse := httptest.NewRecorder(); h.ServeHTTP(downloadResponse, download)
+	if downloadResponse.Code != http.StatusUnauthorized || downloadResponse.Body.Len() == 0 && downloadResponse.Code == http.StatusOK {
+		t.Fatalf("DL-011 retention-held account must not regain download access: %d %s", downloadResponse.Code, downloadResponse.Body)
+	}
+}
+
 func TestProtectedRoutesRejectMissingIdentity(t *testing.T) {
 	h := New().Handler()
 	for _, path := range []string{"/v1/session", "/v1/devices", "/v1/recordings"} {
