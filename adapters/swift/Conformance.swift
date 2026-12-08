@@ -435,7 +435,7 @@ struct SwiftConformance {
             let positiveBackup = try await projectDeletionState(provider: 0, backup: 2, exceptions: 0, absenceVerified: false)
             try expect(positiveBackup.contains("\"backup_retention_pending\":2") &&
                        positiveBackup.contains("\"state\":\"backup_retention_pending\""),
-                       "DEL-012 positive backup inventory remains pending")    
+                       "DEL-012 positive backup inventory remains pending")
             let localPrecedence = try await projectDeletionState(provider: 2, backup: 3, exceptions: 4, absenceVerified: false, local: 1)
             try expect(localPrecedence.contains("\"state\":\"local_cleanup_pending\"") && localPrecedence.contains("\"provider_erasure_pending\":2") && localPrecedence.contains("\"backup_retention_pending\":3") && localPrecedence.contains("\"retention_exception_count\":4"), "local cleanup has highest precedence without hiding external counters")
             let invalidControl = try await request("POST", "/__test/deletion-state", token: mockControlToken,
