@@ -33,7 +33,8 @@ Primary threats: cross-tenant IDOR, forged/expired/replayed credentials, receipt
 - [ ] Fuzz/property tests cover parsers, ranges, cursors, idempotency and receipt decoding.
 - [ ] Production identity validation and authorization integration profile is independently tested (#18).
 - [ ] Durable upload finalization, idempotency and restart/recovery behavior are proven against supported storage adapters (#19).
-- [ ] Receipt/cursor cryptography, key lifecycle and abuse controls are production-tested (#20).\n- [ ] Authenticated media download authorization, range resume, redirect/origin handling, deletion races and object integrity are production-tested.
+- [ ] Receipt/cursor cryptography, key lifecycle and abuse controls are production-tested (#20).
+- [ ] Authenticated media download authorization, range resume, redirect/origin handling, deletion races and object integrity are production-tested.
 - [ ] Provider deletion, backup retention, legal-hold states, incident response and operational recovery are evidence-backed (#21).
 - [ ] Compatibility and deprecation policy is approved (#15).
 - [ ] A security review of the production implementation and deployment configuration is completed.
