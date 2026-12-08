@@ -183,7 +183,7 @@ paths:
             Content-Digest: {schema: {type: string}}
             Cache-Control: {schema: {type: string, const: "private, no-store"}}
           content:
-            '*/*':
+            application/octet-stream:
               schema: {type: string, format: binary}
         "206":
           description: One verified byte range
@@ -195,7 +195,7 @@ paths:
             Content-Digest: {schema: {type: string}}
             Cache-Control: {schema: {type: string, const: "private, no-store"}}
           content:
-            '*/*':
+            application/octet-stream:
               schema: {type: string, format: binary}
         "401": {description: Missing, expired or revoked bearer credential}
         "404": {$ref: "#/components/responses/NotFound"}
