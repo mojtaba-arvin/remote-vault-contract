@@ -338,7 +338,7 @@ func (s *Server) recordingRoute(w http.ResponseWriter,r *http.Request,subject st
 			return
 		}
 		fullDigest:=sha256.Sum256(data)
-		etag:=\"\"sha256-\"+hex.EncodeToString(fullDigest[:])+\"\"\" 
+		etag := "\"sha256-" + hex.EncodeToString(fullDigest[:]) + "\""
 		start,end:=int64(0),int64(len(data))-1
 		status:=http.StatusOK
 		if rawRange:=r.Header.Get("Range"); rawRange!="" {
