@@ -211,7 +211,7 @@ fun main() {
         fullDownload.headers().firstValue("Content-Length").orElse("") == "3" &&
         fullDownload.headers().firstValue("Accept-Ranges").orElse("") == "bytes" &&
         fullETag == "\"sha256-" + expectedSHA + "\"" &&
-        fullDownload.headers().firstValue("Content-Digest").orElse("") == digestHeader(abc),
+        fullDownload.headers().firstValue("Content-Digest").orElse("") == digestHeader(data),
         "DL-001 full download carries verified bytes, size, ETag and Content-Digest")
     val rangeDownload = call("GET", "/v1/recordings/$recordingID/content", tokenA,
         headers = mapOf("Range" to "bytes=1-2", "If-Range" to fullETag))
