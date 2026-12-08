@@ -317,7 +317,7 @@ struct SwiftConformance {
         try expect(invalidReceiptStatus == 401, "ACCDEL-003 invalid receipt must be rejected")
 
         func projectDeletionState(provider: Int, backup: Int, exceptions: Int, absenceVerified: Bool) async throws -> String {
-            let controlBody = "{\\"deletion_id\\":\\""+accountDeletionID+"\\",\\"local_cleanup_remaining\\":0,\\"provider_erasure_pending\\":\\(provider),\\"backup_retention_pending\\":\\(backup),\\"retention_exception_count\\":\\(exceptions),\\"absence_verified\\":\\(absenceVerified)}"
+            let controlBody = "{\"deletion_id\":\""+accountDeletionID+"\",\"local_cleanup_remaining\":0,\"provider_erasure_pending\":\(provider),\"backup_retention_pending\":\(backup),\"retention_exception_count\":\(exceptions),\"absence_verified\":\(absenceVerified)}"
             let (controlStatus, controlData) = try await request("POST", "/__test/deletion-state", token: mockControlToken, body: controlBody, autoIdempotency: false)
             try expect(controlStatus == 200, "deletion-state fixture control: " + String(decoding: controlData, as: UTF8.self))
             let (statusCode, statusData) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": receipt])
@@ -325,21 +325,21 @@ struct SwiftConformance {
             return String(decoding: statusData, as: UTF8.self)
         }
         let providerPending = try await projectDeletionState(provider: 1, backup: 0, exceptions: 0, absenceVerified: false)
-        try expect(providerPending.contains("\\"state\\":\\"provider_pending\\"") && providerPending.contains("\\"provider_erasure_pending\\":1"), "DEL-004 provider copy prevents completion")
+        try expect(providerPending.contains("\"state\":\"provider_pending\"") && providerPending.contains("\"provider_erasure_pending\":1"), "DEL-004 provider copy prevents completion")
         let backupPending = try await projectDeletionState(provider: 0, backup: 2, exceptions: 0, absenceVerified: false)
-        try expect(backupPending.contains("\\"state\\":\\"backup_retention_pending\\"") && backupPending.contains("\\"backup_retention_pending\\":2"), "DEL-005 retained backup prevents completion")
+        try expect(backupPending.contains("\"state\":\"backup_retention_pending\"") && backupPending.contains("\"backup_retention_pending\":2"), "DEL-005 retained backup prevents completion")
         let legalHold = try await projectDeletionState(provider: 0, backup: 1, exceptions: 1, absenceVerified: false)
-        try expect(legalHold.contains("\\"state\\":\\"retention_exception\\"") && legalHold.contains("\\"retention_exception_count\\":1"), "DEL-006 legal hold is explicit and non-complete")
+        try expect(legalHold.contains("\"state\":\"retention_exception\"") && legalHold.contains("\"retention_exception_count\":1"), "DEL-006 legal hold is explicit and non-complete")
         let releasedHold = try await projectDeletionState(provider: 0, backup: 0, exceptions: 0, absenceVerified: false)
-        try expect(releasedHold.contains("\\"state\\":\\"local_cleanup_pending\\""), "DEL-007 release/expiry does not claim completion before absence verification")
+        try expect(releasedHold.contains("\"state\":\"local_cleanup_pending\""), "DEL-007 release/expiry does not claim completion before absence verification")
         let verified = try await projectDeletionState(provider: 0, backup: 0, exceptions: 0, absenceVerified: true)
-        try expect(verified.contains("\\"state\\":\\"completed\\"") && verified.contains("\\"completed_at\\""), "DEL-007 completion requires verified absence")
+        try expect(verified.contains("\"state\":\"completed\"") && verified.contains("\"completed_at\""), "DEL-007 completion requires verified absence")
         let combined = try await projectDeletionState(provider: 2, backup: 3, exceptions: 0, absenceVerified: false)
-        try expect(combined.contains("\\"state\\":\\"provider_pending\\"") && combined.contains("\\"provider_erasure_pending\\":2") && combined.contains("\\"backup_retention_pending\\":3"), "DEL-008 precedence preserves both aggregate counts")
+        try expect(combined.contains("\"state\":\"provider_pending\"") && combined.contains("\"provider_erasure_pending\":2") && combined.contains("\"backup_retention_pending\":3"), "DEL-008 precedence preserves both aggregate counts")
         let restored = try await projectDeletionState(provider: 0, backup: 1, exceptions: 0, absenceVerified: false)
-        try expect(restored.contains("\\"state\\":\\"backup_retention_pending\\""), "DEL-009 restored backup re-applies deletion tombstone")
+        try expect(restored.contains("\"state\":\"backup_retention_pending\""), "DEL-009 restored backup re-applies deletion tombstone")
         let invalidControl = try await request("POST", "/__test/deletion-state", token: mockControlToken,
-            body: "{\\"deletion_id\\":\\""+accountDeletionID+"\\",\\"provider_erasure_pending\\":-1}", autoIdempotency: false)
+            body: "{\"deletion_id\":\""+accountDeletionID+"\",\"provider_erasure_pending\":-1}", autoIdempotency: false)
         try expect(invalidControl.0 == 400, "negative synthetic retention counters fail closed")
 
         let oversizedBody = #"{"client_reference":""# + String(repeating: "x", count: 70_000) + #""}"#
