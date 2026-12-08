@@ -1,0 +1,11 @@
+{
+  "case_id": "DEL-012",
+  "deletion_id": "fixture-deletion-backup-positive",
+  "state": "backup_retention_pending",
+  "requested_at": "2026-01-01T00:00:00Z",
+  "local_cleanup_remaining": 0,
+  "provider_erasure_pending": 0,
+  "backup_retention_pending": 2,
+  "retention_exception_count": 0,
+  "completed_at": null
+}
