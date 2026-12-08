@@ -195,7 +195,7 @@ func TestRecordingDownloadRangeResumeAndAuthorization(t *testing.T) {
 	large.Header.Set("Authorization", "Bearer mock:download-owner")
 	large.Header.Set("Range", "bytes=0-8388608")
 	largeResponse := httptest.NewRecorder(); h.ServeHTTP(largeResponse, large)
-	if largeResponse.Code != http.StatusRequestEntityTooLarge { t.Fatalf("DL-006 oversized range must fail: %d", largeResponse.Code) }
+	if largeResponse.Code != http.StatusRequestEntityTooLarge { t.Fatalf("DL-010 oversized range must fail: %d", largeResponse.Code) }
 
 	if got := request(t, h, http.MethodGet, "/v1/recordings/"+recordingID+"/content", "mock:other-subject", "").Code; got != http.StatusNotFound {
 		t.Fatalf("download must not disclose recording existence: %d", got)
@@ -219,7 +219,6 @@ func TestRecordingDownloadRejectsUnavailableAndRedirect(t *testing.T) {
 	if redirectResponse.Code != http.StatusFound || redirectResponse.Header().Get("Location") != "https://redirect.invalid/capture" {
 		t.Fatalf("DL-009 redirect test fixture: %d %v", redirectResponse.Code, redirectResponse.Header())
 	}
-}
 	if deleted := request(t, h, http.MethodDelete, "/v1/recordings/"+recordingID, "mock:download-owner", ""); deleted.Code != http.StatusAccepted {
 		t.Fatalf("delete recording before download retry: %d %s", deleted.Code, deleted.Body)
 	}
