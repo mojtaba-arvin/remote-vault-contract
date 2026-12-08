@@ -42,6 +42,9 @@ A conforming implementation MUST pass these cases for every supported language a
 | DEL-007 | Backup retention expires or legal hold is released | Cleanup is scheduled; `completed` is reported only after absence is verified |
 | DEL-008 | Provider and backup copies remain simultaneously | Aggregate counts report both categories; provider-pending takes precedence over backup-retention-pending |
 | DEL-009 | A backup copy is restored after deletion was accepted | Restored copy is surfaced as outstanding backup retention; tombstone replay and re-erasure are required before completion |
+| DEL-010 | Backup inventory is unknown at account deletion time | `backup_retention_pending` is `null`; state remains `backup_retention_pending`; never infer zero or completion |
+| DEL-011 | Backup inventory is authoritatively known to be zero and all other counts are zero | `completed` is allowed only after absence verification; `completed_at` is present |
+| DEL-012 | Backup inventory authoritatively reports one or more retained copies | `backup_retention_pending` remains positive and state is `backup_retention_pending` |
 | COMP-001 | A supported-version response contains an unknown optional property at the top level or nested object | Client parses required/known properties and continues; it does not reject or round-trip the unknown property. Missing required or malformed known properties still fail. |
 | COMP-002 | Request targets a syntactically valid but unsupported path major (for example `/v2/session`) | Server returns 400 with `UNSUPPORTED_API_VERSION` and `retryable:false` before lookup/mutation; client surfaces a terminal compatibility failure and never retries/falls back to `/v1`. |
 | DL-001 | Owner downloads an available recording without Range | 200; exact verified bytes, Content-Length, strong SHA-256 ETag and Content-Digest |
@@ -54,6 +57,7 @@ A conforming implementation MUST pass these cases for every supported language a
 | DL-008 | Download a recording that is not available or has entered deletion | 409 STATE_CONFLICT; no media bytes |
 | DL-009 | API attempts a cross-origin redirect for an authenticated download | Server emits no redirect; client does not follow 3xx or forward Authorization to another origin |
 | DL-010 | A valid single range exceeds the 8 MiB response limit | 413 `SIZE_LIMIT`; no partial bytes |
+| DL-011 | Account deletion is active with backup retention or a legal hold | Retention does not grant user download access; revoked bearer returns 401 (or 409 during a fenced revocation race), with no bytes |
 | SIZE-001 | Oversized request or part | 413 before unbounded buffering |
 
 Deletion summary precedence is deterministic: `local_cleanup_pending` > `provider_pending` > `backup_retention_pending` > `retention_exception` > `completed`. Aggregate counters MUST be reported independently of the summary state. A zero counter set MUST NOT produce `completed` unless the implementation has verified absence of every required local, provider and backup copy. Releasing a hold or reaching backup expiry schedules cleanup; it is not proof that cleanup has finished.
