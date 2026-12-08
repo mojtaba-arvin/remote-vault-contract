@@ -384,9 +384,16 @@ func (s *Server) recordingRoute(w http.ResponseWriter,r *http.Request,subject st
 	if len(parts)==3 && parts[1]=="recordings" && r.Method==http.MethodDelete {
 		id:=parts[2]; v:=s.recordings[id]
 		if v==nil || v["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
-		if v["state"]=="deletion_pending" { write(w,http.StatusAccepted,map[string]any{"deletion_id":"mock-delete-"+id,"state":"pending","local_cleanup_remaining":1,"provider_erasure_pending":0}); return }
-		v["state"]="deletion_pending"; deletionID:="mock-delete-"+id
-		d:=map[string]any{"deletion_id":deletionID,"state":"pending","local_cleanup_remaining":1,"provider_erasure_pending":0,"subject":subject}
+		deletionID:="mock-delete-"+id
+		if existing:=s.deletions[deletionID]; existing!=nil { write(w,http.StatusAccepted,public(existing)); return }
+		if v["state"]=="created" {
+			v["state"]="deleted"
+			now:=s.nowTime()
+			d:=map[string]any{"deletion_id":deletionID,"state":"completed","local_cleanup_remaining":0,"provider_erasure_pending":0,"requested_at":now,"completed_at":now,"subject":subject}
+			s.deletions[deletionID]=d; write(w,http.StatusAccepted,public(d)); return
+		}
+		v["state"]="deletion_pending"
+		d:=map[string]any{"deletion_id":deletionID,"state":"pending","local_cleanup_remaining":1,"provider_erasure_pending":0,"requested_at":s.nowTime(),"subject":subject}
 		s.deletions[deletionID]=d; write(w,http.StatusAccepted,public(d)); return
 	}
 	writeError(w,http.StatusNotFound,"NOT_FOUND")
