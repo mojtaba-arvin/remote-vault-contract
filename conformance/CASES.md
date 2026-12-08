@@ -42,6 +42,7 @@ A conforming implementation MUST pass these cases for every supported language a
 | DEL-007 | Backup retention expires or legal hold is released | Cleanup is scheduled; `completed` is reported only after absence is verified |
 | DEL-008 | Provider and backup copies remain simultaneously | Aggregate counts report both categories; provider-pending takes precedence over backup-retention-pending |
 | DEL-009 | A backup copy is restored after deletion was accepted | Restored copy is surfaced as outstanding backup retention; tombstone replay and re-erasure are required before completion |
+| DEL-010 | Backup-retention inventory is unavailable or not authoritative | `backup_retention_pending` is `null`, state remains `backup_retention_pending` (unless a higher-precedence state applies), and completion is forbidden |
 | COMP-001 | A supported-version response contains an unknown optional property at the top level or nested object | Client parses required/known properties and continues; it does not reject or round-trip the unknown property. Missing required or malformed known properties still fail. |
 | COMP-002 | Request targets a syntactically valid but unsupported path major (for example `/v2/session`) | Server returns 400 with `UNSUPPORTED_API_VERSION` and `retryable:false` before lookup/mutation; client surfaces a terminal compatibility failure and never retries/falls back to `/v1`. |
 | DL-001 | Owner downloads an available recording without Range | 200; exact verified bytes, Content-Length, strong SHA-256 ETag and Content-Digest |
