@@ -322,6 +322,10 @@ struct SwiftConformance {
         try expect(crossDownload.0 == 404, "DL-003 cross-subject download is hidden")
         let unauthDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content")
         try expect(unauthDownload.0 == 401, "DL-002 missing bearer is rejected")
+        let revokeDownloadToken = try await request("DELETE", "/v1/session", token: "mock:download-revoked")
+        try expect(revokeDownloadToken.0 == 204, "DL-002 test identity is revoked")
+        let revokedDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: "mock:download-revoked")
+        try expect(revokedDownload.0 == 401, "DL-002 revoked bearer is rejected on range/download retry")
         let invalidRange = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenA,
             headers: ["Range": "bytes=0-1,2-2"])
         try expect(invalidRange.0 == 416, "DL-006 multiple ranges are rejected")
