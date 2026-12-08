@@ -163,7 +163,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/v1/devices" && r.Method == http.MethodPost:
 		var in map[string]any
 		if !decode(w,r,&in) { return }
-		if !onlyKeys(in,"client_device_id","display_name","platform","subject") { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
+		if !onlyKeys(in,"client_device_id","display_name","platform") { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		clientID,_:=in["client_device_id"].(string)
 		platform,_:=in["platform"].(string)
 		if (platform!="" && platform!="android" && platform!="ios" && platform!="web" && platform!="desktop" && platform!="other") || strings.TrimSpace(clientID)=="" || len(clientID)>128 { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
