@@ -35,6 +35,27 @@ class ContractManifestTests(unittest.TestCase):
         errors = MODULE.validate_matrix(cases, {"Go": {"UP-009", "DEL-003"}})
         self.assertTrue(any("production-deferred" in error for error in errors))
 
+    def test_matrix_parses_mock_only_coverage_separately(self):
+        matrix = """| Case IDs | Go mock-server tests | Kotlin adapter | Swift adapter |
+|---|---|---|---|
+| DEL-004..009 | mock-only | mock-only | mock-only |
+"""
+        parsed = MODULE.parse_adapter_matrix(matrix)
+        for adapter in ("Go mock-server tests", "Kotlin adapter", "Swift adapter"):
+            self.assertEqual(parsed[adapter]["yes"], set())
+            self.assertEqual(parsed[adapter]["mock-only"], {f"DEL-{n:03d}" for n in range(4, 10)})
+        self.assertEqual(MODULE.validate_matrix(
+            {f"DEL-{n:03d}" for n in range(3, 10)} | {"UP-009"}, parsed), [])
+
+    def test_matrix_rejects_production_pass_claim_for_mock_only_deletion_cases(self):
+        matrix = """| Case IDs | Go mock-server tests | Kotlin adapter | Swift adapter |
+|---|---|---|---|
+| DEL-004..009 | yes | mock-only | mock-only |
+"""
+        parsed = MODULE.parse_adapter_matrix(matrix)
+        errors = MODULE.validate_matrix({f"DEL-{n:03d}" for n in range(3, 10)}, parsed)
+        self.assertTrue(any("production-deferred" in error for error in errors))
+
     def test_identity_manifest_rejects_wrong_auth_status(self):
         vectors = [
             {"id": f"IDN-{n:03d}", "expected": {"status": MODULE.IDN_EXPECTED[f"IDN-{n:03d}"], "error_code": "UNAUTHENTICATED"}}

@@ -238,6 +238,38 @@ fun main() {
     expect(status.statusCode() == 200, "ACCDEL-002 receipt polling after session revocation")
     expect(call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to "invalid")).statusCode() == 401, "ACCDEL-003 invalid receipt must be rejected")
 
+    if (isLoopback) {
+        fun projectDeletionState(provider: Int, backup: Int, exceptions: Int, absenceVerified: Boolean, local: Int = 0): String {
+            val body = """{"deletion_id":"$accountDeletionID","local_cleanup_remaining":$local,"provider_erasure_pending":$provider,"backup_retention_pending":$backup,"retention_exception_count":$exceptions,"absence_verified":$absenceVerified}"""
+            val controlled = call("POST", "/__test/deletion-state", mockControlToken, json(body), autoIdempotency = false)
+            expect(controlled.statusCode() == 200, "deletion-state fixture control: " + controlled.body())
+            val projected = call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to receipt))
+            expect(projected.statusCode() == 200, "deletion status remains pollable after account revocation")
+            return projected.body()
+        }
+        val providerPending = projectDeletionState(1, 0, 0, false)
+        expect(providerPending.contains("\"state\":\"provider_pending\"") && providerPending.contains("\"provider_erasure_pending\":1"), "DEL-004 provider copy prevents completion")
+        val backupPending = projectDeletionState(0, 2, 0, false)
+        expect(backupPending.contains("\"state\":\"backup_retention_pending\"") && backupPending.contains("\"backup_retention_pending\":2"), "DEL-005 retained backup prevents completion")
+        val legalHold = projectDeletionState(0, 0, 1, false)
+        expect(legalHold.contains("\"state\":\"retention_exception\"") && legalHold.contains("\"retention_exception_count\":1"), "DEL-006 legal hold is explicit and non-complete")
+        val releasedHold = projectDeletionState(0, 0, 0, false)
+        expect(releasedHold.contains("\"state\":\"local_cleanup_pending\""), "DEL-007 release/expiry does not claim completion before absence verification")
+        val verified = projectDeletionState(0, 0, 0, true)
+        expect(verified.contains("\"state\":\"completed\"") && verified.contains("\"completed_at\":"), "DEL-007 completion requires verified absence")
+        val combined = projectDeletionState(2, 3, 0, false)
+        expect(combined.contains("\"state\":\"provider_pending\"") && combined.contains("\"provider_erasure_pending\":2") && combined.contains("\"backup_retention_pending\":3"), "DEL-008 precedence preserves both aggregate counts")
+        val restored = projectDeletionState(0, 1, 0, false)
+        expect(restored.contains("\"state\":\"backup_retention_pending\""), "DEL-009 restored backup remains outstanding pending tombstone reapplication and erasure")
+        val localPrecedence = projectDeletionState(2, 3, 4, false, local = 1)
+        expect(localPrecedence.contains("\"state\":\"local_cleanup_pending\"") && localPrecedence.contains("\"provider_erasure_pending\":2") && localPrecedence.contains("\"backup_retention_pending\":3") && localPrecedence.contains("\"retention_exception_count\":4"), "local cleanup has highest precedence without hiding external counters")
+        val invalidControl = call("POST", "/__test/deletion-state", mockControlToken,
+            json("""{"deletion_id":"$accountDeletionID","provider_erasure_pending":-1}"""), autoIdempotency = false)
+        expect(invalidControl.statusCode() == 400, "negative synthetic retention counters fail closed")
+    
+    
+    }
+
     val oversizedBody = """{"client_reference":"${"x".repeat(70_000)}"}"""
     val oversized = call("POST", "/v1/recordings", tokenA, json(oversizedBody), mapOf("Idempotency-Key" to "adapter-kotlin-size-limit-0001"))
     expect(oversized.statusCode() == 413 && oversized.body().contains("SIZE_LIMIT"), "SIZE-001 oversized JSON is rejected before buffering")

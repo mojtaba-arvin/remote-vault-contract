@@ -36,10 +36,17 @@ A conforming implementation MUST pass these cases for every supported language a
 | DEL-001 | Delete recording | 202 and state `deletion_pending` until object absence is verified |
 | DEL-002 | Retry deletion request | Same deletion operation; no duplicate cleanup |
 | DEL-003 | Cleanup worker crashes after object deletion | Retry is safe; absence is verified before `deleted` |
-| DEL-004 | External provider copy remains | Deletion stays pending or returns explicit retention exception |
+| DEL-004 | External provider copy remains | Account deletion remains `provider_pending` with a non-zero provider count; no false completion |
+| DEL-005 | Local copy is deleted but a required backup snapshot remains | Account deletion reports `backup_retention_pending` with a non-zero backup count; not completed |
+| DEL-006 | A documented legal hold prevents deletion of a required copy | Account deletion reports `retention_exception` with a non-zero exception count; not completed |
+| DEL-007 | Backup retention expires or legal hold is released | Cleanup is scheduled; `completed` is reported only after absence is verified |
+| DEL-008 | Provider and backup copies remain simultaneously | Aggregate counts report both categories; provider-pending takes precedence over backup-retention-pending |
+| DEL-009 | A backup copy is restored after deletion was accepted | Restored copy is surfaced as outstanding backup retention; tombstone replay and re-erasure are required before completion |
 | COMP-001 | A supported-version response contains an unknown optional property at the top level or nested object | Client parses required/known properties and continues; it does not reject or round-trip the unknown property. Missing required or malformed known properties still fail. |
 | COMP-002 | Request targets a syntactically valid but unsupported path major (for example `/v2/session`) | Server returns 400 with `UNSUPPORTED_API_VERSION` and `retryable:false` before lookup/mutation; client surfaces a terminal compatibility failure and never retries/falls back to `/v1`. |
 | SIZE-001 | Oversized request or part | 413 before unbounded buffering |
+
+Deletion summary precedence is deterministic: `local_cleanup_pending` > `provider_pending` > `backup_retention_pending` > `retention_exception` > `completed`. Aggregate counters MUST be reported independently of the summary state. A zero counter set MUST NOT produce `completed` unless the implementation has verified absence of every required local, provider and backup copy. Releasing a hold or reaching backup expiry schedules cleanup; it is not proof that cleanup has finished.
 
 Each test MUST assert status, stable error code, ownership behavior and idempotency. Tests MUST NOT depend on a specific database schema, object-store product, mobile framework or cloud provider.
 

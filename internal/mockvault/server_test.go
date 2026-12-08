@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -207,6 +208,50 @@ func TestAccountDeletionReplayAndReceiptConflictAfterRevocation(t *testing.T) {
 	if response.Code != http.StatusConflict || decodeBody(t, response)["error"].(map[string]any)["code"] != "IDEMPOTENCY_CONFLICT" {
 		t.Fatalf("ACCDEL-005 different receipt must conflict: %d %s", response.Code, response.Body)
 	}
+}
+
+func TestDeletionRetentionStateProjections(t *testing.T) {
+	server := NewWithTestControlToken("mock:clock-control")
+	h := server.Handler()
+	created := request(t, h, http.MethodPost, "/v1/account/deletions", "mock:retention-user", `{"confirm":true}`)
+	if created.Code != http.StatusAccepted { t.Fatalf("create account deletion: %d %s", created.Code, created.Body) }
+	deletionID, _ := decodeBody(t, created)["deletion_id"].(string)
+	if deletionID == "" { t.Fatal("missing deletion ID") }
+	project := func(local, provider, backup, exceptions int, absenceVerified bool) map[string]any {
+		t.Helper()
+		body := fmt.Sprintf(`{"deletion_id":%q,"local_cleanup_remaining":%d,"provider_erasure_pending":%d,"backup_retention_pending":%d,"retention_exception_count":%d,"absence_verified":%t}`, deletionID, local, provider, backup, exceptions, absenceVerified)
+		req := httptest.NewRequest(http.MethodPost, "/__test/deletion-state", bytes.NewBufferString(body))
+		req.Header.Set("Authorization", "Bearer mock:clock-control")
+		response := httptest.NewRecorder(); h.ServeHTTP(response, req)
+		if response.Code != http.StatusOK { t.Fatalf("set synthetic deletion state: %d %s", response.Code, response.Body) }
+		status := httptest.NewRequest(http.MethodGet, "/v1/account/deletions/status", nil)
+		status.Header.Set("X-Deletion-Receipt", testReceipt)
+		statusResponse := httptest.NewRecorder(); h.ServeHTTP(statusResponse, status)
+		if statusResponse.Code != http.StatusOK { t.Fatalf("poll deletion state: %d %s", statusResponse.Code, statusResponse.Body) }
+		return decodeBody(t, statusResponse)
+	}
+	assert := func(value map[string]any, state string, provider, backup, exceptions int) {
+		t.Helper()
+		if value["state"] != state { t.Fatalf("expected state %s, got %#v", state, value["state"]) }
+		if value["provider_erasure_pending"] != float64(provider) || value["backup_retention_pending"] != float64(backup) ||
+			value["retention_exception_count"] != float64(exceptions) { t.Fatalf("unexpected aggregate counters: %#v", value) }
+	}
+	assert(project(0, 1, 0, 0, false), "provider_pending", 1, 0, 0) // DEL-004
+	assert(project(0, 0, 2, 0, false), "backup_retention_pending", 0, 2, 0) // DEL-005
+	assert(project(0, 0, 0, 1, false), "retention_exception", 0, 0, 1) // DEL-006
+	assert(project(0, 0, 0, 0, false), "local_cleanup_pending", 0, 0, 0) // DEL-007
+	completed := project(0, 0, 0, 0, true); assert(completed, "completed", 0, 0, 0)
+	if completed["completed_at"] == nil { t.Fatal("completed state requires completed_at") }
+	assert(project(0, 2, 3, 0, false), "provider_pending", 2, 3, 0) // DEL-008
+	assert(project(1, 2, 3, 4, false), "local_cleanup_pending", 2, 3, 4) // local precedence preserves all counters
+	assert(project(0, 0, 1, 0, false), "backup_retention_pending", 0, 1, 0) // DEL-009
+	invalid := httptest.NewRequest(http.MethodPost, "/__test/deletion-state", bytes.NewBufferString(fmt.Sprintf(`{"deletion_id":%q,"provider_erasure_pending":-1}`, deletionID)))
+	invalid.Header.Set("Authorization", "Bearer mock:clock-control")
+	invalidResponse := httptest.NewRecorder(); h.ServeHTTP(invalidResponse, invalid)
+	if invalidResponse.Code != http.StatusBadRequest { t.Fatalf("negative counters must fail closed: %d %s", invalidResponse.Code, invalidResponse.Body) }
+	unauthorized := httptest.NewRequest(http.MethodPost, "/__test/deletion-state", bytes.NewBufferString(`{}`))
+	unauthorizedResponse := httptest.NewRecorder(); h.ServeHTTP(unauthorizedResponse, unauthorized)
+	if unauthorizedResponse.Code != http.StatusUnauthorized { t.Fatalf("test control endpoint must require its token: %d", unauthorizedResponse.Code) }
 }
 
 func TestOversizedJSONRequestReturnsSizeLimit(t *testing.T) {
