@@ -56,6 +56,7 @@ def expand_case_group(group: str) -> set[str]:
 
 
 def parse_adapter_matrix(markdown: str):
+    """Parse executable coverage separately from mock-only coverage."""
     headers = None
     coverage = {}
     for cells in markdown_table_rows(markdown):
@@ -68,10 +69,12 @@ def parse_adapter_matrix(markdown: str):
         for token in cells[0].split(","):
             groups.update(expand_case_group(token.strip()))
         for column, value in zip(headers, cells[1:]):
-            if value.lower() == "yes":
-                coverage.setdefault(column, set()).update(groups)
-            elif value.lower() != "no":
+            value = value.lower()
+            if value not in {"yes", "no", "mock-only"}:
                 raise ValueError(f"unexpected matrix value {value!r} for {column}")
+            entry = coverage.setdefault(column, {"yes": set(), "mock-only": set()})
+            if value in {"yes", "mock-only"}:
+                entry[value].update(groups)
     if not headers:
         raise ValueError("adapter matrix header is missing")
     return coverage
@@ -123,30 +126,39 @@ def validate_identity_manifest(manifest: dict) -> list[str]:
     return errors
 
 
-def validate_matrix(case_ids: set[str], coverage: dict[str, set[str]]) -> list[str]:
+def validate_matrix(case_ids: set[str], coverage: dict[str, set[str] | dict[str, set[str]]]) -> list[str]:
     errors = []
     if not coverage:
         return ["adapter matrix contains no executable coverage columns"]
-    for adapter, covered in coverage.items():
-        unknown = sorted(covered - case_ids)
-        if unknown:
-            errors.append(f"{adapter} claims cases absent from CASES.md: {unknown}")
     required_deferred = {f"UP-{n:03d}" for n in (9,)} | {
         f"DEL-{n:03d}" for n in range(3, 10)
     }
-    # UP-009 is mock-only across all adapters: each can exercise the public expiry
-    # boundary against the deterministic server, but none proves durable cleanup.
-    # Production acceptance therefore remains deferred under the production profile.
-    mock_only_coverage = {
-        "Go mock-server tests": {"UP-009"},
-        "Kotlin adapter": {"UP-009"},
-        "Swift adapter": {"UP-009"},
+    # Mock-only vectors exercise public projections against the deterministic
+    # fixture. They are executable coverage, never production acceptance.
+    allowed_mock_only = {
+        "Go mock-server tests": {"UP-009", *{f"DEL-{n:03d}" for n in range(4, 10)}},
+        "Kotlin adapter": {"UP-009", *{f"DEL-{n:03d}" for n in range(4, 10)}},
+        "Swift adapter": {"UP-009", *{f"DEL-{n:03d}" for n in range(4, 10)}},
     }
-    for adapter, covered in coverage.items():
-        allowed_mock_only = mock_only_coverage.get(adapter, set())
-        falsely_claimed = sorted((required_deferred - allowed_mock_only) & covered)
-        if falsely_claimed:
-            errors.append(f"{adapter} claims production-deferred cases as passing: {falsely_claimed}")
+    for adapter, entry in coverage.items():
+        if isinstance(entry, dict):
+            passed = entry.get("yes", set())
+            mock_only = entry.get("mock-only", set())
+            covered = passed | mock_only
+        else:
+            # Backward-compatible input for unit callers and existing tests.
+            passed = entry
+            mock_only = set()
+            covered = entry
+        unknown = sorted(covered - case_ids)
+        if unknown:
+            errors.append(f"{adapter} claims cases absent from CASES.md: {unknown}")
+        false_passes = sorted(required_deferred & passed)
+        if false_passes:
+            errors.append(f"{adapter} claims production-deferred cases as passing: {false_passes}")
+        disallowed_mock = sorted((required_deferred - allowed_mock_only.get(adapter, set())) & mock_only)
+        if disallowed_mock:
+            errors.append(f"{adapter} claims unsupported mock-only deferred cases: {disallowed_mock}")
     missing_deferred = sorted(required_deferred - case_ids)
     if missing_deferred:
         errors.append(f"deferred cases are missing from CASES.md: {missing_deferred}")
