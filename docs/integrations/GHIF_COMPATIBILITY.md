@@ -1,6 +1,7 @@
 # Ghif reference implementation compatibility map
 
-**Audit date:** 2026-12-08  
+**Audit date:** 2026-12-06  
+**Contract surface refreshed:** 2026-12-08 (no newer Ghif source revision was audited)  
 **Ghif source revision audited:** `4a6d1e03ef06b02ea44e175d313a52b3eccf1020`  
 **Remote Vault contract revision:** `1.0.0-draft.6` (this compatibility-map update is a contract-surface refresh; the Ghif source baseline remains the explicitly pinned revision below)  
 **Status:** source-level assessment only. Ghif does not currently claim full conformance to this public draft.
