@@ -49,10 +49,11 @@ A conforming implementation MUST pass these cases for every supported language a
 | DL-003 | Another subject requests an existing recording's content | 404 NOT_FOUND; no existence disclosure or object-store read |
 | DL-004 | Owner requests one satisfiable byte range | 206 with exact Content-Range, Content-Length, range Content-Digest and unchanged strong full-object ETag |
 | DL-005 | Resume with matching If-Range ETag, then retry with a stale ETag | Matching ETag returns 206; stale ETag ignores Range and returns the full 200 representation |
-| DL-006 | Multiple, malformed, unsatisfiable or over-limit range | 416 RANGE_NOT_SATISFIABLE (or 413 SIZE_LIMIT for a valid range over 8 MiB); no partial bytes |
+| DL-006 | Multiple, malformed or unsatisfiable range | 416 RANGE_NOT_SATISFIABLE with `Content-Range: bytes */<total>`; no partial bytes |
 | DL-007 | Client assembles a resumed download | Temporary file is promoted only after exact full size and SHA-256 match recording metadata |
 | DL-008 | Download a recording that is not available or has entered deletion | 409 STATE_CONFLICT; no media bytes |
 | DL-009 | API attempts a cross-origin redirect for an authenticated download | Server emits no redirect; client does not follow 3xx or forward Authorization to another origin |
+| DL-010 | A valid single range exceeds the 8 MiB response limit | 413 `SIZE_LIMIT`; no partial bytes |
 | SIZE-001 | Oversized request or part | 413 before unbounded buffering |
 
 Deletion summary precedence is deterministic: `local_cleanup_pending` > `provider_pending` > `backup_retention_pending` > `retention_exception` > `completed`. Aggregate counters MUST be reported independently of the summary state. A zero counter set MUST NOT produce `completed` unless the implementation has verified absence of every required local, provider and backup copy. Releasing a hold or reaching backup expiry schedules cleanup; it is not proof that cleanup has finished.
