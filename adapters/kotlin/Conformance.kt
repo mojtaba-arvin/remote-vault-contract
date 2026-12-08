@@ -238,8 +238,8 @@ fun main() {
     expect(status.statusCode() == 200, "ACCDEL-002 receipt polling after session revocation")
     expect(call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to "invalid")).statusCode() == 401, "ACCDEL-003 invalid receipt must be rejected")
 
-    fun projectDeletionState(provider: Int, backup: Int, exceptions: Int, absenceVerified: Boolean): String {
-        val body = """{"deletion_id":"$accountDeletionID","local_cleanup_remaining":0,"provider_erasure_pending":$provider,"backup_retention_pending":$backup,"retention_exception_count":$exceptions,"absence_verified":$absenceVerified}"""
+    fun projectDeletionState(provider: Int, backup: Int, exceptions: Int, absenceVerified: Boolean, local: Int = 0): String {
+        val body = """{"deletion_id":"$accountDeletionID","local_cleanup_remaining":$local,"provider_erasure_pending":$provider,"backup_retention_pending":$backup,"retention_exception_count":$exceptions,"absence_verified":$absenceVerified}"""
         val controlled = call("POST", "/__test/deletion-state", mockControlToken, json(body), autoIdempotency = false)
         expect(controlled.statusCode() == 200, "deletion-state fixture control: " + controlled.body())
         val projected = call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to receipt))
@@ -260,6 +260,8 @@ fun main() {
     expect(combined.contains("\"state\":\"provider_pending\"") && combined.contains("\"provider_erasure_pending\":2") && combined.contains("\"backup_retention_pending\":3"), "DEL-008 precedence preserves both aggregate counts")
     val restored = projectDeletionState(0, 1, 0, false)
     expect(restored.contains("\"state\":\"backup_retention_pending\""), "DEL-009 restored backup re-applies deletion tombstone")
+    val localPrecedence = projectDeletionState(2, 3, 4, false, local = 1)
+    expect(localPrecedence.contains("\"state\":\"local_cleanup_pending\"") && localPrecedence.contains("\"provider_erasure_pending\":2") && localPrecedence.contains("\"backup_retention_pending\":3") && localPrecedence.contains("\"retention_exception_count\":4"), "local cleanup has highest precedence without hiding external counters")
     val invalidControl = call("POST", "/__test/deletion-state", mockControlToken,
         json("""{"deletion_id":"$accountDeletionID","provider_erasure_pending":-1}"""), autoIdempotency = false)
     expect(invalidControl.statusCode() == 400, "negative synthetic retention counters fail closed")
