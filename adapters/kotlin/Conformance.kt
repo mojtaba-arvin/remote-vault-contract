@@ -237,6 +237,12 @@ fun main() {
     val invalidRange = call("GET", "/v1/recordings/$recordingID/content", tokenA,
         headers = mapOf("Range" to "bytes=0-1,2-2"))
     expect(invalidRange.statusCode() == 416, "DL-006 multiple ranges are rejected")
+    expect(call("GET", "/v1/recordings/$recordingID/content", tokenA,
+        headers = mapOf("Range" to "bytes=bad")).statusCode() == 416,
+        "DL-006 malformed ranges are rejected")
+    expect(call("GET", "/v1/recordings/$recordingID/content", tokenA,
+        headers = mapOf("Range" to "bytes=9-10")).statusCode() == 416,
+        "DL-006 unsatisfiable ranges are rejected")
     val unavailableRecording = call("POST", "/v1/recordings", tokenA, json("{}"),
         mapOf("Idempotency-Key" to "adapter-kotlin-download-unavailable-0001"))
     val unavailableID = field(unavailableRecording.body(), "recording_id")
