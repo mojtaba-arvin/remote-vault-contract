@@ -65,7 +65,7 @@ This repository-level review distinguishes deterministic mock coverage from prod
 
 ## Deletion projection conformance — mock-only
 
-The deterministic mock and Go/Kotlin/Swift adapters exercise DEL-004..DEL-009 using synthetic provider, backup and legal-hold counters. The public projection reports aggregate counters independently and uses this summary precedence: `retention_exception`, `provider_pending`, `backup_retention_pending`, `local_cleanup_pending`, then `completed`. Completion additionally requires explicit verified absence; zero counters alone are insufficient. The loopback-only test-control endpoint can inject synthetic states but is not part of the public OpenAPI surface and does not perform deletion, provider erasure, backup expiry, legal-hold enforcement or restore-time tombstone replay. Those remain production acceptance requirements under #19/#21.
+The deterministic mock and Go/Kotlin/Swift adapters exercise DEL-004..DEL-009 using synthetic provider, backup and legal-hold counters. The public projection reports aggregate counters independently and uses this summary precedence: `local_cleanup_pending`, `provider_pending`, `backup_retention_pending`, `retention_exception`, then `completed`. Completion additionally requires explicit verified absence; zero counters alone are insufficient. The loopback-only test-control endpoint can inject synthetic states but is not part of the public OpenAPI surface and does not perform deletion, provider erasure, backup expiry, legal-hold enforcement or restore-time tombstone replay. Those remain production acceptance requirements under #19/#21.
 
 ## Production workstream ownership
 
