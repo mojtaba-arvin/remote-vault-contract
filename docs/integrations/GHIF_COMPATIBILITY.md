@@ -1,15 +1,15 @@
 # Ghif reference implementation compatibility map
 
-**Audit date:** 2026-12-06  
+**Audit date:** 2026-12-08  
 **Ghif source revision audited:** `4a6d1e03ef06b02ea44e175d313a52b3eccf1020`  
-**Remote Vault contract revision:** `eee85f951c5123c68122f89a768b167fa380f3b9` (`1.0.0-draft.4`)  
+**Remote Vault contract revision:** `1.0.0-draft.6` (this compatibility-map update is a contract-surface refresh; the Ghif source baseline remains the explicitly pinned revision below)  
 **Status:** source-level assessment only. Ghif does not currently claim full conformance to this public draft.
 
 ## 1. Product boundary
 
 The Remote Vault repository owns the public, provider-neutral protocol, OpenAPI description and conformance suite. Ghif owns its self-hosted Go implementation, identity service, recording storage and local operations. The Ghif document `docs/contracts/REMOTE_VAULT_V1_DRAFT.md` explicitly marks its internal draft as not stable/not implemented and says exact paths/schemas are provisional. Do not treat that internal note or route-name similarity as public v1 compatibility.
 
-**Recommended direction:** continue implementing the contract's v1 routes additively behind the existing explicit feature/configuration boundary, preserving Ghif's core routes for current clients. Session, device and metadata-only recording projections plus upload-session creation for an existing metadata recording are implemented source-level slices; part transfer/state/finalization/cancellation mapping, recording deletion/status and live conformance remain gaps. Do not make the self-hosted core depend on an unstable contract. A translation adapter is a fallback only if a documented architecture review rejects native routes; it must be versioned and deployable independently.
+**Recommended direction:** continue implementing the contract's v1 routes additively behind the existing explicit feature/configuration boundary, preserving Ghif's core routes for current clients. Session, device and metadata-only recording projections plus upload-session creation for an existing metadata recording are implemented source-level slices; part transfer/state/finalization/cancellation mapping, recording deletion/status, authenticated media download mapping and live conformance remain gaps. Do not make the self-hosted core depend on an unstable contract. A translation adapter is a fallback only if a documented architecture review rejects native routes; it must be versioned and deployable independently.
 
 ## 2. Route and behavior mapping
 
@@ -28,7 +28,7 @@ Public routes below are taken from this repository's `openapi/v1.yaml`. Ghif rou
 | Upload cancellation | DELETE `/v1/uploads/{upload_id}` | DELETE `/v1/recordings/uploads/{sessionID}` | Route and cleanup acknowledgement mapping required |
 | Account deletion | POST `/v1/account/deletions`; GET `/v1/account/deletions/status` | DELETE `/v1/account`; GET `/v1/account/deletion` | Method and route differ; both use X-Deletion-Receipt |
 | Recording deletion status | GET `/v1/recording-deletions/{deletion_id}` | DELETE recording returns 202; cleanup ledger is internal | Public status projection needs a route/mapping |
-| Media delivery | No matching route in current public draft | GET `/v1/recording-media/{recordingID}`, GET `/v1/recording-downloads/{recordingID}` | Ghif-specific extension; do not silently add to v1 without contract review |
+| Media download | GET `/v1/recordings/{recording_id}/content` with owner auth, byte ranges, strong ETag, Content-Digest and same-origin/no-redirect rules | No matching public-contract download projection in the audited Ghif source baseline; Ghif has separate internal media delivery routes | Contract now defines the portable restore surface; Ghif must add an opt-in projection and run DL-001..009 before claiming compatibility |
 | Validation/events/processing | Not part of current public storage surface | `/v1/recording-validations/*`, `/v1/recording-events/*`, `/v1/recordings/{id}/processing*` | Separate product/VoxPipe integration; keep outside core storage contract |
 
 For the public `created` state, `expected_size_bytes`, `expected_sha256` and verified `content_type` remain `null` until upload creation; implementations MUST NOT synthesize zero. Ghif creates a durable metadata-only `created` recording without an object-store placeholder. PR #128 then added an opt-in `POST /remote-vault/v1/recordings/{recordingID}/uploads` route that attaches a new upload session to that stable recording ID and emits `upload_started`. This implements session creation only; part transfer, upload state, finalization and cancellation still use Ghif's core upload routes and do not yet match the public upload resource hierarchy.
