@@ -53,7 +53,7 @@ class ContractManifestTests(unittest.TestCase):
 | DEL-004..009 | yes | mock-only | mock-only |
 """
         parsed = MODULE.parse_adapter_matrix(matrix)
-        errors = MODULE.validate_matrix({f"DEL-{n:03d}" for n in range(3, 10)}, parsed)
+        errors = MODULE.validate_matrix({f"DEL-{n:03d}" for n in range(3, 13)}, parsed)
         self.assertTrue(any("production-deferred" in error for error in errors))
 
     def test_identity_manifest_rejects_wrong_auth_status(self):
