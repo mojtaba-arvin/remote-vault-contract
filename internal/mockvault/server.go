@@ -247,10 +247,11 @@ func (s *Server) testDeletionState(w http.ResponseWriter, r *http.Request) {
 // all-copy absence must also be verified.
 func deletionProjectionState(local, provider, backup, exceptions int64, absenceVerified bool) string {
 	switch {
-	case local > 0 || !absenceVerified: return "local_cleanup_pending"
+	case local > 0: return "local_cleanup_pending"
 	case provider > 0: return "provider_pending"
 	case backup > 0: return "backup_retention_pending"
 	case exceptions > 0: return "retention_exception"
+	case !absenceVerified: return "local_cleanup_pending"
 	default: return "completed"
 	}
 }
