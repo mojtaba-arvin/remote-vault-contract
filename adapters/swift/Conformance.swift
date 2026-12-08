@@ -68,10 +68,12 @@ func downloadRequest(_ path: String, token: String? = nil, headers: [String: Str
     for (key, value) in headers { req.setValue(value, forHTTPHeaderField: key) }
     let (data, response) = try await session.data(for: req)
     guard let http = response as? HTTPURLResponse else { throw AdapterFailure(description: "non-HTTP response") }
-    let responseHeaders = Dictionary(uniqueKeysWithValues: http.allHeaderFields.compactMap { key, value -> (String, String)? in
-        guard let key = key as? String else { return nil }
-        return (key.lowercased(), String(describing: value))
-    })
+    var responseHeaders: [String: String] = [:]
+    for (key, value) in http.allHeaderFields {
+        if let key = key as? String {
+            responseHeaders[key.lowercased()] = String(describing: value)
+        }
+    }
     return (http.statusCode, data, responseHeaders)
 }
 
