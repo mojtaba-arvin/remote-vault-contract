@@ -420,6 +420,10 @@ struct SwiftConformance {
             try expect(combined.contains("\"state\":\"provider_pending\"") && combined.contains("\"provider_erasure_pending\":2") && combined.contains("\"backup_retention_pending\":3"), "DEL-008 precedence preserves both aggregate counts")
             let restored = try await projectDeletionState(provider: 0, backup: 1, exceptions: 0, absenceVerified: false)
             try expect(restored.contains("\"state\":\"backup_retention_pending\""), "DEL-009 restored backup remains outstanding pending tombstone reapplication and erasure")
+            let unknownBackupBody = "{\\\"deletion_id\\\":\\\""+accountDeletionID+"\\\",\\\"local_cleanup_remaining\\\":0,\\\"provider_erasure_pending\\\":0,\\\"backup_retention_pending\\\":null,\\\"retention_exception_count\\\":0,\\\"absence_verified\\\":true}"
+            let (unknownBackupStatus, unknownBackupData) = try await request("POST", "/__test/deletion-state", token: mockControlToken, body: unknownBackupBody, autoIdempotency: false)
+            let unknownBackupProjection = String(decoding: unknownBackupData, as: UTF8.self)
+            try expect(unknownBackupStatus == 200 && unknownBackupProjection.contains("\"backup_retention_pending\":null") && unknownBackupProjection.contains("\"state\":\"backup_retention_pending\"") && !unknownBackupProjection.contains("\"completed_at\":"), "DEL-010 unknown backup inventory remains fail-closed")
     
             let localPrecedence = try await projectDeletionState(provider: 2, backup: 3, exceptions: 4, absenceVerified: false, local: 1)
             try expect(localPrecedence.contains("\"state\":\"local_cleanup_pending\"") && localPrecedence.contains("\"provider_erasure_pending\":2") && localPrecedence.contains("\"backup_retention_pending\":3") && localPrecedence.contains("\"retention_exception_count\":4"), "local cleanup has highest precedence without hiding external counters")
