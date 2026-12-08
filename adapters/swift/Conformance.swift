@@ -334,6 +334,10 @@ struct SwiftConformance {
             let redirect = try await request("GET", "/__test/redirect", token: mockControlToken)
             try expect(redirect.0 == 302, "DL-009 authenticated client refuses cross-origin redirects")
         }
+        let deleteForDownloadRetry = try await request("DELETE", "/v1/recordings/" + recordingID, token: tokenA)
+        try expect(deleteForDownloadRetry.0 == 202, "DL-008 deletion request is accepted before media restore retry")
+        let deletedDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenA)
+        try expect(deletedDownload.0 == 409, "DL-008 deletion-pending recording cannot be downloaded")
 
         let (mismatchRecordingStatus, mismatchRecordingData) = try await request("POST", "/v1/recordings", token: tokenA, body: "{}",
             headers: ["Idempotency-Key": "adapter-swift-mismatch-recording-0001"])
