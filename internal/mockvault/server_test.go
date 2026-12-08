@@ -214,6 +214,16 @@ func TestRecordingDownloadRejectsUnavailableAndRedirect(t *testing.T) {
 		t.Fatalf("DL-009 redirect test fixture: %d %v", redirectResponse.Code, redirectResponse.Header())
 	}
 }
+	if deleted := request(t, h, http.MethodDelete, "/v1/recordings/"+recordingID, "mock:download-owner", ""); deleted.Code != http.StatusAccepted {
+		t.Fatalf("delete recording before download retry: %d %s", deleted.Code, deleted.Body)
+	}
+	deletedDownload := httptest.NewRequest(http.MethodGet, "/v1/recordings/"+recordingID+"/content", nil)
+	deletedDownload.Header.Set("Authorization", "Bearer mock:download-owner")
+	deletedResponse := httptest.NewRecorder(); h.ServeHTTP(deletedResponse, deletedDownload)
+	if deletedResponse.Code != http.StatusConflict || decodeBody(t, deletedResponse)["error"].(map[string]any)["code"] != "STATE_CONFLICT" {
+		t.Fatalf("DL-008 deletion-pending recording must not be downloaded: %d %s", deletedResponse.Code, deletedResponse.Body)
+	}
+}
 
 func TestProtectedRoutesRejectMissingIdentity(t *testing.T) {
 	h := New().Handler()
