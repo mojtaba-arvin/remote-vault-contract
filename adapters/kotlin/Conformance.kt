@@ -178,7 +178,7 @@ fun main() {
     val pageTwo = call("GET", "/v1/recordings?limit=1&cursor=$cursor", tokenA)
     expect(pageTwo.statusCode() == 200 && !pageTwo.body().contains(secondRecordingID), "PAGE-001 pages must not repeat prior resources")
     val recordingDeletion = call("DELETE", "/v1/recordings/$secondRecordingID", tokenA)
-    expect(recordingDeletion.statusCode() == 202 && recordingDeletion.body().contains("deletion_pending"), "DEL-001 deletion must remain pending")
+    expect(recordingDeletion.statusCode() == 202 && recordingDeletion.body().contains("\"state\":\"pending\""), "DEL-001 deletion status must use the pending enum")
     val deletionID = field(recordingDeletion.body(), "deletion_id") ?: error("missing deletion ID")
     val deletionRetry = call("DELETE", "/v1/recordings/$secondRecordingID", tokenA)
     expect(deletionRetry.statusCode() == 202 && field(deletionRetry.body(), "deletion_id") == deletionID, "DEL-002 deletion retry returns same operation")
