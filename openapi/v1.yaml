@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Remote Vault Contract
-  version: 1.0.0-draft.4
+  version: 1.0.0-draft.5
   description: Draft-only independent user recording and resumable upload contract. Not stable or published.
 servers:
   - url: https://vault.example.invalid
@@ -308,7 +308,7 @@ components:
         provider_erasure_pending: {type: integer, minimum: 0}
         backup_retention_pending: {type: integer, minimum: 0, description: Aggregate number of backup copies awaiting expiry or verified erasure}
         retention_exception_count: {type: integer, minimum: 0, description: Aggregate number of approved legal-hold or mandatory-retention exceptions}
-        completed_at: {type: [string, "null"], format: date-time}
+        completed_at: {type: [string, "null"], format: date-time, description: Present only after verified absence of every required local, provider and backup copy}
     Device:
       type: object
       additionalProperties: true
