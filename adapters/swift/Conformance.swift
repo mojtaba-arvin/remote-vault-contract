@@ -302,14 +302,14 @@ struct SwiftConformance {
                    fullETag == "\"sha256-" + expectedSHA + "\"" &&
                    fullDownload.2["content-length"] == "3" &&
                    fullDownload.2["accept-ranges"] == "bytes" &&
-                   fullDownload.2["content-digest"] == digestHeader(Data("abc".utf8)),
+                   fullDownload.2["content-digest"] == "sha-256=:ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=:",
                    "DL-001 full download carries verified bytes, size, ETag and Content-Digest")
         let rangeDownload = try await downloadRequest("/v1/recordings/" + recordingID + "/content", token: tokenA,
             headers: ["Range": "bytes=1-2", "If-Range": fullETag])
         try expect(rangeDownload.0 == 206 && String(decoding: rangeDownload.1, as: UTF8.self) == "bc" &&
                    rangeDownload.2["content-range"] == "bytes 1-2/3" &&
                    rangeDownload.2["etag"] == fullETag &&
-                   rangeDownload.2["content-digest"] == digestHeader(Data("bc".utf8)),
+                   rangeDownload.2["content-digest"] == "sha-256=:Hgu9bGhroFC46wP/7txk/cnYCUf86CGrvl1tyNJSxaw=:",
                    "DL-004 range download and resume validators")
         let staleRange = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenA,
             headers: ["Range": "bytes=1-2", "If-Range": "\"stale\""])
@@ -317,8 +317,9 @@ struct SwiftConformance {
                    "DL-005 stale If-Range restarts from full representation")
         var assembled = Data([0x61])
         assembled.append(rangeDownload.1)
-        try expect(assembled == fullDownload.1 && hex(sha256(assembled)) == expectedSHA,
-                   "DL-007 resumed bytes are verified against full size and SHA-256")
+        try expect(assembled == fullDownload.1 && assembled == Data("abc".utf8) && assembled.count == 3 &&
+                   expectedSHA == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                   "DL-007 resumed bytes match the known complete byte count and SHA-256 fixture")
         let crossDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenB)
         try expect(crossDownload.0 == 404, "DL-003 cross-subject download is hidden")
         let unauthDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content")
