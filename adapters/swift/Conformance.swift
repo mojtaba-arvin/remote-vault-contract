@@ -307,7 +307,7 @@ struct SwiftConformance {
         try expect(digestProbeCancelStatus == 202, "UP-005 digest probe upload is cancelled")
         let rangeHeaders = ["Content-Range": "bytes 0-2/3", "Content-Digest": digest]
         let (partStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
-                                                token: tokenA, raw: digestProbeData,
+                                                token: tokenA, raw: abc,
             headers: ["Content-Range": "bytes 0-15/16",
                       "Content-Digest": "sha-256=:YVqaZjjB/BxegUMsh8Yvm9AcIlKuE4PumOuwZtFl3Jw=:"])
         try expect(partStatus == 200, "UP-001 valid part receipt")
@@ -396,7 +396,9 @@ struct SwiftConformance {
         try expect(mismatchUploadStatus == 201, "mismatch upload create")
         let mismatchUploadID = try field(mismatchUploadData, "upload_id")
         let (mismatchPartStatus, _) = try await request("PUT", "/v1/uploads/" + mismatchUploadID + "/parts/1",
-            token: tokenA, raw: abc, headers: rangeHeaders)
+            token: tokenA, raw: digestProbeData,
+            headers: ["Content-Range": "bytes 0-15/16",
+                      "Content-Digest": "sha-256=:YVqaZjjB/BxegUMsh8Yvm9AcIlKuE4PumOuwZtFl3Jw=:"])
         try expect(mismatchPartStatus == 200, "valid part with mismatched whole-object declaration")
         let (mismatchCompleteStatus, mismatchCompleteData) = try await request("POST", "/v1/uploads/" + mismatchUploadID + "/complete",
             token: tokenA, body: "{}", headers: ["Idempotency-Key": "adapter-swift-mismatch-complete-0001"])
