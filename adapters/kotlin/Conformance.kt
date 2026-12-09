@@ -205,7 +205,7 @@ fun main() {
     val legacyDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data,
         mapOf("Content-Range" to "bytes 0-2/3", "Digest" to digestHeader(data)))
     expect(legacyDigest.statusCode() == 400, "UP-011 legacy Digest header must fail")
-    val digestProbeRecording = call("POST", "/v1/recordings", tokenA, json("{}"))
+    val digestProbeRecording = call("POST", "/v1/recordings", tokenA, json("{}"), headers = mapOf("Idempotency-Key" to "adapter-kotlin-key-0002"))
     expect(digestProbeRecording.statusCode() == 201, "UP-005 digest probe metadata create")
     val digestProbeRecordingID = field(digestProbeRecording.body(), "recording_id")
         ?: error("missing digest probe recording ID")
@@ -214,6 +214,7 @@ fun main() {
     val digestProbe = call(
         "POST", "/v1/recordings/$digestProbeRecordingID/uploads", tokenA,
         json("""{"expected_size_bytes":16,"expected_sha256":"$digestProbeSHA"}"""),
+        headers = mapOf("Idempotency-Key" to "adapter-kotlin-key-0003"),
     )
     expect(digestProbe.statusCode() == 201, "UP-005 digest probe upload create")
     val digestProbeID = field(digestProbe.body(), "upload_id") ?: error("missing digest probe upload ID")
