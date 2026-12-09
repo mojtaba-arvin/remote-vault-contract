@@ -163,7 +163,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/v1/devices" && r.Method == http.MethodPost:
 		var in map[string]any
 		if !decode(w,r,&in) { return }
-		if !onlyKeys(in,"client_device_id","display_name","platform","subject") { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
+		if !onlyKeys(in,"client_device_id","display_name","platform") { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 		clientID,_:=in["client_device_id"].(string)
 		platform,_:=in["platform"].(string)
 		if (platform!="" && platform!="android" && platform!="ios" && platform!="web" && platform!="desktop" && platform!="other") || strings.TrimSpace(clientID)=="" || len(clientID)>128 { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
@@ -384,9 +384,16 @@ func (s *Server) recordingRoute(w http.ResponseWriter,r *http.Request,subject st
 	if len(parts)==3 && parts[1]=="recordings" && r.Method==http.MethodDelete {
 		id:=parts[2]; v:=s.recordings[id]
 		if v==nil || v["subject"]!=subject { writeError(w,http.StatusNotFound,"NOT_FOUND"); return }
-		if v["state"]=="deletion_pending" { write(w,http.StatusAccepted,map[string]any{"deletion_id":"mock-delete-"+id,"state":"deletion_pending","local_cleanup_remaining":1,"provider_erasure_pending":0}); return }
-		v["state"]="deletion_pending"; deletionID:="mock-delete-"+id
-		d:=map[string]any{"deletion_id":deletionID,"state":"deletion_pending","local_cleanup_remaining":1,"provider_erasure_pending":0,"subject":subject}
+		deletionID:="mock-delete-"+id
+		if existing:=s.deletions[deletionID]; existing!=nil { write(w,http.StatusAccepted,public(existing)); return }
+		if v["state"]=="created" {
+			v["state"]="deleted"
+			now:=s.nowTime()
+			d:=map[string]any{"deletion_id":deletionID,"state":"completed","local_cleanup_remaining":0,"provider_erasure_pending":0,"requested_at":now,"completed_at":now,"subject":subject}
+			s.deletions[deletionID]=d; write(w,http.StatusAccepted,public(d)); return
+		}
+		v["state"]="deletion_pending"
+		d:=map[string]any{"deletion_id":deletionID,"state":"pending","local_cleanup_remaining":1,"provider_erasure_pending":0,"requested_at":s.nowTime(),"subject":subject}
 		s.deletions[deletionID]=d; write(w,http.StatusAccepted,public(d)); return
 	}
 	writeError(w,http.StatusNotFound,"NOT_FOUND")
@@ -456,11 +463,30 @@ func (s *Server) listRecordings(w http.ResponseWriter,r *http.Request,subject st
 	}
 	items:=make([]map[string]any,0)
 	for _,v:=range s.recordings { if v["subject"]==subject { items=append(items,public(v)) } }
-	sort.Slice(items,func(i,j int)bool{return items[i]["recording_id"].(string)<items[j]["recording_id"].(string)})
+	sort.Slice(items, func(i, j int) bool {
+		createdI := mockRecordingCreatedAt(items[i]["created_at"])
+		createdJ := mockRecordingCreatedAt(items[j]["created_at"])
+		if !createdI.Equal(createdJ) {
+			return createdI.After(createdJ)
+		}
+		return items[i]["recording_id"].(string) > items[j]["recording_id"].(string)
+	})
 	if offset>len(items) { writeError(w,http.StatusBadRequest,"INVALID_REQUEST"); return }
 	end:=offset+limit; if end>len(items) { end=len(items) }
 	next:=any(nil); if end<len(items) { b,_:=json.Marshal(map[string]any{"subject":subject,"offset":end}); next=base64.RawURLEncoding.EncodeToString(b) }
 	write(w,http.StatusOK,map[string]any{"items":items[offset:end],"next_cursor":next,"limit":limit})
+}
+
+func mockRecordingCreatedAt(value any) time.Time {
+	switch createdAt := value.(type) {
+	case time.Time:
+		return createdAt
+	case string:
+		parsed, _ := time.Parse(time.RFC3339Nano, createdAt)
+		return parsed
+	default:
+		return time.Time{}
+	}
 }
 
 func (s *Server) accountDelete(w http.ResponseWriter,r *http.Request,subject string) {

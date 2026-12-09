@@ -121,7 +121,7 @@ fun main() {
     expect(session.statusCode() == 200 && session.body().contains("\"active\":true"), "SESS-001 authenticated session projection")
 
     val spoofed = call("POST", "/v1/devices", tokenA, json("""{"client_device_id":"spoofed","platform":"android","subject":"other-tenant"}"""), mapOf("Idempotency-Key" to "adapter-kotlin-spoof-key-0001"))
-    expect(spoofed.statusCode() == 201 && !spoofed.body().contains("other-tenant"), "AUTH-002 caller-supplied tenant identity must be ignored")
+    expect(spoofed.statusCode() == 400 && spoofed.body().contains("INVALID_REQUEST"), "AUTH-002 unknown caller-supplied tenant field must be rejected")
 
     val payload = json("""{"client_device_id":"kotlin-device-1","display_name":"Kotlin conformance","platform":"android"}""")
     val first = call("POST", "/v1/devices", tokenA, payload)
@@ -129,6 +129,8 @@ fun main() {
     expect(first.statusCode() == 201 && replay.statusCode() == 200, "DEV-003/004 idempotent registration: first="+first.statusCode()+" replay="+replay.statusCode())
     val deviceID = field(first.body(), "device_id") ?: error("missing device ID")
     expect(deviceID == field(replay.body(), "device_id"), "device replay must return the same opaque ID")
+    val otherTenantDevices = call("GET", "/v1/devices", tokenB)
+    expect(otherTenantDevices.statusCode() == 200 && !otherTenantDevices.body().contains(deviceID), "AUTH-002 registered device must not be visible to another tenant")
     val changedDevice = call("POST", "/v1/devices", tokenA,
         json("""{"client_device_id":"different-device","display_name":"Kotlin conformance","platform":"android"}"""))
     expect(changedDevice.statusCode() == 409, "DEV-005 same key with changed payload must conflict")
@@ -143,7 +145,7 @@ fun main() {
     expect(otherSubject.statusCode() == 201 && field(otherSubject.body(), "device_id") != deviceID, "DEV-007 idempotency keys are subject-scoped")
     expect(call("DELETE", "/v1/devices/$deviceID", tokenB).statusCode() == 404, "DEV-009 cross-subject device must be hidden")
     expect(call("DELETE", "/v1/devices/not-a-device", tokenA).statusCode() == 404, "DEV-009 unknown device must be hidden")
-    if (isLoopback) {
+    if (isLoopback && !liveServer) {
         val boundToken = "$tokenA:$deviceID"
         val beforeRevoke = call("GET", "/v1/session", boundToken)
         expect(beforeRevoke.statusCode() == 200 && beforeRevoke.body().contains("\"active\":true"), "DEV-010 device-bound session starts active")
@@ -151,7 +153,7 @@ fun main() {
     }
     expect(call("DELETE", "/v1/devices/$deviceID", tokenA).statusCode() == 204, "DEV-008 owner can revoke device")
     expect(call("DELETE", "/v1/devices/$deviceID", tokenA).statusCode() == 204, "DEV-008 repeated device revocation is idempotent")
-    if (isLoopback) {
+    if (isLoopback && !liveServer) {
         val boundToken = "$tokenA:$deviceID"
         val afterRevoke = call("GET", "/v1/session", boundToken)
         expect(afterRevoke.statusCode() == 200 && afterRevoke.body().contains("\"active\":false"), "DEV-010 device revocation marks bound session inactive")
@@ -170,12 +172,14 @@ fun main() {
     expect(secondRecording.statusCode() == 201, "second recording for pagination")
     val secondRecordingID = field(secondRecording.body(), "recording_id") ?: error("missing second recording ID")
     val pageOne = call("GET", "/v1/recordings?limit=1", tokenA)
+    expect(pageOne.statusCode() == 200 && pageOne.body().contains(secondRecordingID), "PAGE-001 first page returns newest recording")
     val cursor = field(pageOne.body(), "next_cursor") ?: error("missing next cursor")
     expect(call("GET", "/v1/recordings?limit=1&cursor=$cursor", tokenB).statusCode() == 400, "PAGE-002 cursor must be subject-bound")
     val pageTwo = call("GET", "/v1/recordings?limit=1&cursor=$cursor", tokenA)
-    expect(pageTwo.statusCode() == 200 && !pageTwo.body().contains(recordingID), "PAGE-001 pages must not repeat prior resources")
+    expect(pageTwo.statusCode() == 200 && !pageTwo.body().contains(secondRecordingID), "PAGE-001 pages must not repeat prior resources")
     val recordingDeletion = call("DELETE", "/v1/recordings/$secondRecordingID", tokenA)
-    expect(recordingDeletion.statusCode() == 202 && recordingDeletion.body().contains("deletion_pending"), "DEL-001 deletion must remain pending")
+    val recordingDeletionState = field(recordingDeletion.body(), "state")
+    expect(recordingDeletion.statusCode() == 202 && recordingDeletionState == "completed", "DEL-001 metadata-only deletion completes immediately; status=${recordingDeletion.statusCode()} state=$recordingDeletionState")
     val deletionID = field(recordingDeletion.body(), "deletion_id") ?: error("missing deletion ID")
     val deletionRetry = call("DELETE", "/v1/recordings/$secondRecordingID", tokenA)
     expect(deletionRetry.statusCode() == 202 && field(deletionRetry.body(), "deletion_id") == deletionID, "DEL-002 deletion retry returns same operation")
@@ -259,7 +263,7 @@ fun main() {
     val unavailableID = field(unavailableRecording.body(), "recording_id")
     expect(call("GET", "/v1/recordings/$unavailableID/content", tokenA).statusCode() == 409,
         "DL-008 unavailable recording cannot be downloaded")
-    if (isLoopback) {
+    if (isLoopback && !liveServer) {
         val redirect = call("GET", "/__test/redirect", mockControlToken)
         expect(redirect.statusCode() == 302, "DL-009 authenticated client refuses cross-origin redirects")
     }
@@ -301,7 +305,7 @@ fun main() {
     expect(status.statusCode() == 200, "ACCDEL-002 receipt polling after session revocation")
     expect(call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to "invalid")).statusCode() == 401, "ACCDEL-003 invalid receipt must be rejected")
 
-    if (isLoopback) {
+    if (isLoopback && !liveServer) {
         fun projectDeletionState(provider: Int, backup: Int?, exceptions: Int, absenceVerified: Boolean, local: Int = 0): String {
             val backupJSON = backup?.toString() ?: "null"
             val body = """{"deletion_id":"$accountDeletionID","local_cleanup_remaining":$local,"provider_erasure_pending":$provider,"backup_retention_pending":$backupJSON,"retention_exception_count":$exceptions,"absence_verified":$absenceVerified}"""

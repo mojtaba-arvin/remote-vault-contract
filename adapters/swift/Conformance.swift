@@ -164,7 +164,7 @@ struct SwiftConformance {
 
         let spoofed = try await request("POST", "/v1/devices", token: tokenA, body: #"{"client_device_id":"spoofed","platform":"ios","subject":"other-tenant"}"#,
             headers: ["Idempotency-Key": "adapter-swift-spoof-key-0001"])
-        try expect(spoofed.0 == 201 && !String(decoding: spoofed.1, as: UTF8.self).contains("other-tenant"), "AUTH-002 caller-supplied tenant identity must be ignored")
+        try expect(spoofed.0 == 400 && String(decoding: spoofed.1, as: UTF8.self).contains("INVALID_REQUEST"), "AUTH-002 unknown caller-supplied tenant field must be rejected")
 
         let payload = #"{"client_device_id":"swift-device-1","display_name":"Swift conformance","platform":"ios"}"#
         let (firstStatus, firstData) = try await request("POST", "/v1/devices", token: tokenA, body: payload)
@@ -173,6 +173,8 @@ struct SwiftConformance {
         let deviceID = try field(firstData, "device_id")
         let replayDeviceID = try field(replayData, "device_id")
         try expect(deviceID == replayDeviceID, "device replay must return the same opaque ID")
+        let (otherTenantStatus, otherTenantData) = try await request("GET", "/v1/devices", token: tokenB)
+        try expect(otherTenantStatus == 200 && !String(decoding: otherTenantData, as: UTF8.self).contains(deviceID), "AUTH-002 registered device must not be visible to another tenant")
         let changedDevice = try await request("POST", "/v1/devices", token: tokenA,
             body: #"{"client_device_id":"different-device","display_name":"Swift conformance","platform":"ios"}"#)
         try expect(changedDevice.0 == 409, "DEV-005 same key with changed payload must conflict")
@@ -240,14 +242,15 @@ struct SwiftConformance {
         try expect(secondRecording.0 == 201, "second recording for pagination")
         let secondRecordingID = try field(secondRecording.1, "recording_id")
         let (pageStatus, pageData) = try await request("GET", "/v1/recordings?limit=1", token: tokenA)
-        try expect(pageStatus == 200, "PAGE-001 first page")
+        try expect(pageStatus == 200 && String(decoding: pageData, as: UTF8.self).contains(secondRecordingID), "PAGE-001 first page returns newest recording")
         let cursor = try field(pageData, "next_cursor")
         let (crossCursorStatus, _) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: tokenB)
         try expect(crossCursorStatus == 400, "PAGE-002 cursor must be subject-bound")
         let (pageTwoStatus, pageTwoData) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: tokenA)
-        try expect(pageTwoStatus == 200 && !String(decoding: pageTwoData, as: UTF8.self).contains(recordingID), "PAGE-001 pages must not repeat prior resources")
+        try expect(pageTwoStatus == 200 && !String(decoding: pageTwoData, as: UTF8.self).contains(secondRecordingID), "PAGE-001 pages must not repeat prior resources")
         let (recordingDeleteStatus, recordingDeleteData) = try await request("DELETE", "/v1/recordings/" + secondRecordingID, token: tokenA)
-        try expect(recordingDeleteStatus == 202, "DEL-001 deletion must remain pending")
+        let recordingDeletionState = try field(recordingDeleteData, "state")
+        try expect(recordingDeleteStatus == 202 && recordingDeletionState == "completed", "DEL-001 metadata-only deletion completes immediately; status=\(recordingDeleteStatus) state=\(recordingDeletionState)")
         let deletionID = try field(recordingDeleteData, "deletion_id")
         let (deletionRetryStatus, deletionRetryData) = try await request("DELETE", "/v1/recordings/" + secondRecordingID, token: tokenA)
         let retryDeletionID = try field(deletionRetryData, "deletion_id")
