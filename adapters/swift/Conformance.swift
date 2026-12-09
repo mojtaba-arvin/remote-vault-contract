@@ -226,7 +226,8 @@ struct SwiftConformance {
             try expect(rejectedStatus == 401, "DEV-010 revoked device-bound session cannot authorize requests")
         }
 
-        let (recordingStatus, recordingData) = try await request("POST", "/v1/recordings", token: tokenA, body: "{}")
+        let (recordingStatus, recordingData) = try await request("POST", "/v1/recordings", token: tokenA, body: "{}",
+            headers: ["Idempotency-Key": "adapter-swift-key-0002"])
         try expect(recordingStatus == 201, "recording metadata create")
         let metadataRecordingJSON = String(decoding: recordingData, as: UTF8.self)
         try expect(metadataRecordingJSON.contains("\"expected_size_bytes\":null"), "REC-001 metadata-only create must leave expected size unknown")
@@ -291,7 +292,8 @@ struct SwiftConformance {
         let digestProbeBody = #"{ "expected_size_bytes": 16, "expected_sha256": "\#(digestProbeSHA)" }"#
         let (digestProbeStatus, digestProbeResponse) = try await request(
             "POST", "/v1/recordings/" + digestProbeRecordingID + "/uploads",
-            token: tokenA, body: digestProbeBody)
+            token: tokenA, body: digestProbeBody,
+            headers: ["Idempotency-Key": "adapter-swift-key-0003"])
         try expect(digestProbeStatus == 201, "UP-005 digest probe upload create")
         let digestProbeID = try field(digestProbeResponse, "upload_id")
         let (badDigestStatus, _) = try await request(
