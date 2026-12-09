@@ -288,7 +288,7 @@ struct SwiftConformance {
         let digestProbeRecordingID = try field(digestProbeRecordingData, "recording_id")
         let digestProbeData = Data("RIFF0000WAVEdata".utf8)
         let digestProbeSHA = "615a9a6638c1fc1c5e81432c87c62f9bd01c2252ae1383ee98ebb066d165dc9c"
-        let digestProbeBody = "{\\"expected_size_bytes\\":16,\\"expected_sha256\\":\\"\\(digestProbeSHA)\\"}"
+        let digestProbeBody = #"{ "expected_size_bytes": 16, "expected_sha256": "\#(digestProbeSHA)" }"#
         let (digestProbeStatus, digestProbeResponse) = try await request(
             "POST", "/v1/recordings/" + digestProbeRecordingID + "/uploads",
             token: tokenA, body: digestProbeBody)
