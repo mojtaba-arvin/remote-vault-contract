@@ -40,7 +40,7 @@ jobs:
               .commit.author.name == "mojtaba-repository-automation[bot]" and
               .commit.author.email == "365439602+mojtaba-repository-automation[bot]@users.noreply.github.com" and
               (.parents | length) == 2 and
-              .commit.message == ("Merge branch \\u0027" + $base + "\\u0027 into " + $head)
+              .commit.message == ("Merge branch " + ([39] | implode) + $base + ([39] | implode) + " into " + $head)
             ) | not) |
             .commit.message | split("\n")[0]
           ' "$tmpdir/pages.json" > "$tmpdir/subjects"
