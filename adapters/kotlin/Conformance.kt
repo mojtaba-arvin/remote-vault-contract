@@ -382,7 +382,7 @@ fun main() {
     expect(expiryRecording.statusCode() == 201, "UP-009 expiry recording create")
     val expiryRecordingID = field(expiryRecording.body(), "recording_id") ?: error("missing expiry recording ID")
     val expiryUpload = call("POST", "/v1/recordings/$expiryRecordingID/uploads", tokenA,
-        json("""{"expected_size_bytes":16,"expected_sha256":"$digestProbeSHA"}"""),
+        json("""{"expected_size_bytes":3,"expected_sha256":"$expectedSHA"}"""),
         mapOf("Idempotency-Key" to "adapter-kotlin-expiry-upload-0001"))
     expect(expiryUpload.statusCode() == 201, "UP-009 expiry upload create")
     val expiryUploadID = field(expiryUpload.body(), "upload_id") ?: error("missing expiry upload ID")
