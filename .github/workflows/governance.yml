@@ -20,6 +20,8 @@ jobs:
           GH_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
           tmpdir=$(mktemp -d)
@@ -28,7 +30,20 @@ jobs:
 
           # --paginate --slurp retains every API page; any API or JSON error fails closed.
           gh api --paginate --slurp "repos/$GH_REPOSITORY/pulls/$PR_NUMBER/commits" > "$tmpdir/pages.json"
-          jq -r '.[][] | .commit.message | split("\n")[0]' "$tmpdir/pages.json" > "$tmpdir/subjects"
+          # Exclude only the exact Gateway App base-into-head merge commit.
+          # All ordinary commits, other bot authors, and malformed merge commits
+          # remain subject to the normal Conventional Commit validation.
+          jq -r --arg base "$BASE_BRANCH" --arg head "$HEAD_BRANCH" '
+            .[][] |
+            select((
+              .author.login == "mojtaba-repository-automation[bot]" and
+              .commit.author.name == "mojtaba-repository-automation[bot]" and
+              .commit.author.email == "365439602+mojtaba-repository-automation[bot]@users.noreply.github.com" and
+              (.parents | length) == 2 and
+              .commit.message == ("Merge branch \\u0027" + $base + "\\u0027 into " + $head)
+            ) | not) |
+            .commit.message | split("\n")[0]
+          ' "$tmpdir/pages.json" > "$tmpdir/subjects"
           bash scripts/check-pr-commit-subjects.sh "$tmpdir/title" "$tmpdir/subjects"
 
   branch-name-policy:
