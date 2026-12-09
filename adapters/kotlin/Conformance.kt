@@ -191,7 +191,7 @@ fun main() {
     expect(upload.statusCode() == 201, "upload session create")
     val uploadID = field(upload.body(), "upload_id") ?: error("missing upload ID")
 
-    val incomplete = call("POST", "/v1/uploads/$uploadID/complete", tokenA, json("{}"))
+    val incomplete = call("POST", "/v1/uploads/$uploadID/complete", tokenA)
     expect(incomplete.statusCode() == 409, "UP-006 incomplete upload must not finalize")
 
     val badRange = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, mapOf("Content-Range" to "bytes 1-3/3", "Content-Digest" to digestHeader(data)))
