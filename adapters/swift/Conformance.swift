@@ -226,7 +226,7 @@ struct SwiftConformance {
             try expect(rejectedStatus == 401, "DEV-010 revoked device-bound session cannot authorize requests")
         }
 
-        let (recordingStatus, recordingData) = try await request("POST", "/v1/recordings", token: tokenA, body: "{}")
+        let (recordingStatus, recordingData) = try await request("POST", "/v1/recordings", token: tokenA)
         try expect(recordingStatus == 201, "recording metadata create")
         let metadataRecordingJSON = String(decoding: recordingData, as: UTF8.self)
         try expect(metadataRecordingJSON.contains("\"expected_size_bytes\":null"), "REC-001 metadata-only create must leave expected size unknown")
