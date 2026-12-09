@@ -179,7 +179,7 @@ fun main() {
     expect(pageTwo.statusCode() == 200 && !pageTwo.body().contains(secondRecordingID), "PAGE-001 pages must not repeat prior resources")
     val recordingDeletion = call("DELETE", "/v1/recordings/$secondRecordingID", tokenA)
     val recordingDeletionState = field(recordingDeletion.body(), "state")
-    expect(recordingDeletion.statusCode() == 202 && recordingDeletionState == "pending", "DEL-001 deletion status must use pending enum; status=${recordingDeletion.statusCode()} state=$recordingDeletionState")
+    expect(recordingDeletion.statusCode() == 202 && recordingDeletionState == "completed", "DEL-001 metadata-only deletion completes immediately; status=${recordingDeletion.statusCode()} state=$recordingDeletionState")
     val deletionID = field(recordingDeletion.body(), "deletion_id") ?: error("missing deletion ID")
     val deletionRetry = call("DELETE", "/v1/recordings/$secondRecordingID", tokenA)
     expect(deletionRetry.statusCode() == 202 && field(deletionRetry.body(), "deletion_id") == deletionID, "DEL-002 deletion retry returns same operation")
