@@ -265,7 +265,7 @@ struct SwiftConformance {
         let uploadID = try field(uploadData, "upload_id")
 
         let (incompleteStatus, _) = try await request("POST", "/v1/uploads/" + uploadID + "/complete",
-                                                       token: tokenA, body: "{}")
+                                                       token: tokenA)
         try expect(incompleteStatus == 409, "UP-006 incomplete upload must not finalize")
 
         let abc = Data("abc".utf8)
