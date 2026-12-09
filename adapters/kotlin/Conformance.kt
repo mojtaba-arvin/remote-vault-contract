@@ -294,10 +294,11 @@ fun main() {
     val mismatchRecording = call("POST", "/v1/recordings", tokenA, json("{}"), mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-recording-0001"))
     val mismatchRecordingID = field(mismatchRecording.body(), "recording_id") ?: error("missing mismatch recording ID")
     val mismatchUpload = call("POST", "/v1/recordings/$mismatchRecordingID/uploads", tokenA,
-        json("""{"expected_size_bytes":16,"expected_sha256":"$digestProbeSHA"}"""),
+        json("""{"expected_size_bytes":16,"expected_sha256":"$expectedSHA"}"""),
         mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-upload-0001"))
     val mismatchUploadID = field(mismatchUpload.body(), "upload_id") ?: error("missing mismatch upload ID")
-    expect(call("PUT", "/v1/uploads/$mismatchUploadID/parts/1", tokenA, data, range).statusCode() == 200, "valid part with mismatched whole-object declaration")
+    expect(call("PUT", "/v1/uploads/$mismatchUploadID/parts/1", tokenA, digestProbeData,
+        mapOf("Content-Range" to "bytes 0-15/16", "Content-Digest" to "sha-256=:YVqaZjjB/BxegUMsh8Yvm9AcIlKuE4PumOuwZtFl3Jw=:")).statusCode() == 200, "valid part with mismatched whole-object declaration")
     val mismatchComplete = call("POST", "/v1/uploads/$mismatchUploadID/complete", tokenA, json("{}"), mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-complete-0001"))
     expect(mismatchComplete.statusCode() == 422, "UP-007 mismatched full-object digest must fail: "+mismatchComplete.statusCode()+" "+mismatchComplete.body())
     expect(call("GET", "/v1/recordings/$mismatchRecordingID", tokenA).body().contains("uploading"), "failed integrity check must not publish recording")
