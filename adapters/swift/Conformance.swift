@@ -282,9 +282,27 @@ struct SwiftConformance {
         let (legacyDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
             headers: ["Content-Range": "bytes 0-2/3", "Digest": digest])
         try expect(legacyDigestStatus == 400, "UP-011 legacy Digest header must fail")
-        let (badDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
-            headers: ["Content-Range": "bytes 0-2/3", "Content-Digest": "sha-256=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:"])
+        let (digestProbeRecordingStatus, digestProbeRecordingData) = try await request(
+            "POST", "/v1/recordings", token: tokenA, body: "{}")
+        try expect(digestProbeRecordingStatus == 201, "UP-005 digest probe metadata create")
+        let digestProbeRecordingID = try field(digestProbeRecordingData, "recording_id")
+        let digestProbeData = Data("RIFF0000WAVEdata".utf8)
+        let digestProbeSHA = "615a9a6638c1fc1c5e81432c87c62f9bd01c2252ae1383ee98ebb066d165dc9c"
+        let digestProbeBody = "{\\"expected_size_bytes\\":16,\\"expected_sha256\\":\\"\\(digestProbeSHA)\\"}"
+        let (digestProbeStatus, digestProbeResponse) = try await request(
+            "POST", "/v1/recordings/" + digestProbeRecordingID + "/uploads",
+            token: tokenA, body: digestProbeBody)
+        try expect(digestProbeStatus == 201, "UP-005 digest probe upload create")
+        let digestProbeID = try field(digestProbeResponse, "upload_id")
+        let (badDigestStatus, _) = try await request(
+            "PUT", "/v1/uploads/" + digestProbeID + "/parts/1",
+            token: tokenA, raw: digestProbeData,
+            headers: ["Content-Range": "bytes 0-15/16",
+                      "Content-Digest": "sha-256=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:"])
         try expect(badDigestStatus == 422, "UP-005 invalid part digest must fail")
+        let (digestProbeCancelStatus, _) = try await request(
+            "DELETE", "/v1/uploads/" + digestProbeID, token: tokenA)
+        try expect(digestProbeCancelStatus == 202, "UP-005 digest probe upload is cancelled")
         let rangeHeaders = ["Content-Range": "bytes 0-2/3", "Content-Digest": digest]
         let (partStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
                                                 token: tokenA, raw: abc, headers: rangeHeaders)
