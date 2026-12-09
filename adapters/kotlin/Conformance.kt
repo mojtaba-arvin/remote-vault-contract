@@ -187,7 +187,8 @@ fun main() {
     val data = "abc".toByteArray(Charsets.UTF_8)
     val expectedSHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     val upload = call("POST", "/v1/recordings/$recordingID/uploads", tokenA,
-        json("""{"expected_size_bytes":16,"expected_sha256":"$digestProbeSHA"}"""),
+        json("""{"expected_size_bytes":3,"expected_sha256":"$expectedSHA"}"""),
+    )
     expect(upload.statusCode() == 201, "upload session create")
     val uploadID = field(upload.body(), "upload_id") ?: error("missing upload ID")
 
