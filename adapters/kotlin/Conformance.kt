@@ -204,8 +204,25 @@ fun main() {
     val legacyDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data,
         mapOf("Content-Range" to "bytes 0-2/3", "Digest" to digestHeader(data)))
     expect(legacyDigest.statusCode() == 400, "UP-011 legacy Digest header must fail")
-    val badDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to "sha-256=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:"))
+    val digestProbeRecording = call("POST", "/v1/recordings", tokenA, json("{}"))
+    expect(digestProbeRecording.statusCode() == 201, "UP-005 digest probe metadata create")
+    val digestProbeRecordingID = field(digestProbeRecording.body(), "recording_id")
+        ?: error("missing digest probe recording ID")
+    val digestProbeData = "RIFF0000WAVEdata".toByteArray(Charsets.UTF_8)
+    val digestProbeSHA = "615a9a6638c1fc1c5e81432c87c62f9bd01c2252ae1383ee98ebb066d165dc9c"
+    val digestProbe = call(
+        "POST", "/v1/recordings/$digestProbeRecordingID/uploads", tokenA,
+        json("{\\"expected_size_bytes\\":16,\\"expected_sha256\\":\\"$digestProbeSHA\\"}"),
+    )
+    expect(digestProbe.statusCode() == 201, "UP-005 digest probe upload create")
+    val digestProbeID = field(digestProbe.body(), "upload_id") ?: error("missing digest probe upload ID")
+    val badDigest = call(
+        "PUT", "/v1/uploads/$digestProbeID/parts/1", tokenA, digestProbeData,
+        mapOf("Content-Range" to "bytes 0-15/16", "Content-Digest" to "sha-256=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:"),
+    )
     expect(badDigest.statusCode() == 422, "UP-005 invalid part digest must fail")
+    expect(call("DELETE", "/v1/uploads/$digestProbeID", tokenA).statusCode() == 202,
+        "UP-005 digest probe upload is cancelled")
     val range = mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to digestHeader(data))
     val part = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, range)
     expect(part.statusCode() == 200, "UP-001 valid part receipt")
