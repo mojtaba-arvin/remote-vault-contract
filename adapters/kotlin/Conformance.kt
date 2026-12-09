@@ -187,7 +187,7 @@ fun main() {
     val data = "abc".toByteArray(Charsets.UTF_8)
     val expectedSHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     val upload = call("POST", "/v1/recordings/$recordingID/uploads", tokenA,
-        json("{\"expected_size_bytes\":3,\"expected_sha256\":\"$expectedSHA\"}"))
+        json("""{"expected_size_bytes":16,"expected_sha256":"$digestProbeSHA"}"""),
     expect(upload.statusCode() == 201, "upload session create")
     val uploadID = field(upload.body(), "upload_id") ?: error("missing upload ID")
 
@@ -212,7 +212,7 @@ fun main() {
     val digestProbeSHA = "615a9a6638c1fc1c5e81432c87c62f9bd01c2252ae1383ee98ebb066d165dc9c"
     val digestProbe = call(
         "POST", "/v1/recordings/$digestProbeRecordingID/uploads", tokenA,
-        json("{\\"expected_size_bytes\\":16,\\"expected_sha256\\":\\"$digestProbeSHA\\"}"),
+        json("""{"expected_size_bytes":16,"expected_sha256":"$digestProbeSHA"}"""),
     )
     expect(digestProbe.statusCode() == 201, "UP-005 digest probe upload create")
     val digestProbeID = field(digestProbe.body(), "upload_id") ?: error("missing digest probe upload ID")
@@ -292,7 +292,7 @@ fun main() {
     val mismatchRecording = call("POST", "/v1/recordings", tokenA, json("{}"), mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-recording-0001"))
     val mismatchRecordingID = field(mismatchRecording.body(), "recording_id") ?: error("missing mismatch recording ID")
     val mismatchUpload = call("POST", "/v1/recordings/$mismatchRecordingID/uploads", tokenA,
-        json("""{"expected_size_bytes":3,"expected_sha256":"3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282"}"""),
+        json("""{"expected_size_bytes":16,"expected_sha256":"$digestProbeSHA"}"""),
         mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-upload-0001"))
     val mismatchUploadID = field(mismatchUpload.body(), "upload_id") ?: error("missing mismatch upload ID")
     expect(call("PUT", "/v1/uploads/$mismatchUploadID/parts/1", tokenA, data, range).statusCode() == 200, "valid part with mismatched whole-object declaration")
@@ -379,7 +379,7 @@ fun main() {
     expect(expiryRecording.statusCode() == 201, "UP-009 expiry recording create")
     val expiryRecordingID = field(expiryRecording.body(), "recording_id") ?: error("missing expiry recording ID")
     val expiryUpload = call("POST", "/v1/recordings/$expiryRecordingID/uploads", tokenA,
-        json("{\"expected_size_bytes\":3,\"expected_sha256\":\"$expectedSHA\"}"),
+        json("""{"expected_size_bytes":16,"expected_sha256":"$digestProbeSHA"}"""),
         mapOf("Idempotency-Key" to "adapter-kotlin-expiry-upload-0001"))
     expect(expiryUpload.statusCode() == 201, "UP-009 expiry upload create")
     val expiryUploadID = field(expiryUpload.body(), "upload_id") ?: error("missing expiry upload ID")
