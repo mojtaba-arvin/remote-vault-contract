@@ -264,10 +264,10 @@ struct SwiftConformance {
         let data = Data([
             0x52, 0x49, 0x46, 0x46, 0x26, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45,
             0x66, 0x6d, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
-            0x40, 0x1f, 0x00, 0x00, 0x80, 0x3e, 0x00, 0x00, 0x02, 0x00, 0x10, 0x00,
+            0x00, 0x20, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x02, 0x00, 0x10, 0x00,
             0x64, 0x61, 0x74, 0x61, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00
         ])
-        let expectedSHA = "4aebda3a657a0d8f532d11ceacb1679081d7bdf7d7d301a53f1096af3580be91"
+        let expectedSHA = "6115a824ff3dae3e4e56deac3f4dcd71560c9ffb9d5ad6ecee4251f11a3a21e4"
         let uploadBody = "{\"expected_size_bytes\":46,\"expected_sha256\":\"" + expectedSHA + "\"}"
         let (uploadStatus, uploadData) = try await request("POST", "/v1/recordings/" + recordingID + "/uploads",
                                                             token: tokenA, body: uploadBody)
@@ -279,7 +279,7 @@ struct SwiftConformance {
         try expect(incompleteStatus == 409, "UP-006 incomplete upload must not finalize")
 
         let abc = Data("abc".utf8)
-        let digest = "sha-256=:SuvaOmV6DY9TLRHOrLFnkIHXvffX0wGlPxCWrzWAvpE=:"
+        let digest = "sha-256=:YRWoJP89rj5OVt6sP03NcVYMn/udWtbs7kJR8Ro6IeQ=:"
         let (badRangeStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: data,
             headers: ["Content-Range": "bytes 1-46/46", "Content-Digest": digest])
         try expect(badRangeStatus == 400, "UP-004 invalid content range must fail")
@@ -331,11 +331,11 @@ struct SwiftConformance {
                                                     token: tokenA, raw: Data([
                                                         0x52, 0x49, 0x46, 0x46, 0x26, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45,
                                                         0x66, 0x6d, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
-                                                        0x40, 0x1f, 0x00, 0x00, 0x80, 0x3e, 0x00, 0x00, 0x02, 0x00, 0x10, 0x00,
+                                                        0x00, 0x20, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x02, 0x00, 0x10, 0x00,
                                                         0x64, 0x61, 0x74, 0x61, 0x02, 0x00, 0x00, 0x00, 0x00, 0x01
                                                     ]),
                                                     headers: ["Content-Range": "bytes 0-45/46",
-                                                              "Content-Digest": "sha-256=:SEUwsem6Rc6MnAQugn53fBfDlrpyPcC3bjTVqX5el+c=:"])
+                                                              "Content-Digest": "sha-256=:1XyHdHeGw40FlSxWJ4aWFkONN8xFMAfHvgUabb9M6cA=:"])
         try expect(conflictStatus == 409, "UP-003 conflicting bytes for a received part")
         let (completeStatus, completeData) = try await request("POST", "/v1/uploads/" + uploadID + "/complete",
                                                                 token: tokenA, body: "{}")
@@ -355,7 +355,7 @@ struct SwiftConformance {
         try expect(rangeDownload.0 == 206 && rangeDownload.1 == Data(data.dropFirst()) &&
                    rangeDownload.2["content-range"] == "bytes 1-45/46" &&
                    rangeDownload.2["etag"] == fullETag &&
-                   rangeDownload.2["content-digest"] == "sha-256=:XlKUMLYt+LOq1pR7PuvzOugYWqd6ci82/CQ4FHoqg0w=:",
+                   rangeDownload.2["content-digest"] == "sha-256=:alDcMU0BiaNEqjY9uRbyrtPy6G2HJNyQ6+PTCu9zzos=:",
                    "DL-004 range download and resume validators")
         let staleRange = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenA,
             headers: ["Range": "bytes=1-2", "If-Range": "\"stale\""])
@@ -364,7 +364,7 @@ struct SwiftConformance {
         var assembled = Data([data[0]])
         assembled.append(rangeDownload.1)
         try expect(assembled == fullDownload.1 && assembled == data && assembled.count == 46 &&
-                   expectedSHA == "4aebda3a657a0d8f532d11ceacb1679081d7bdf7d7d301a53f1096af3580be91",
+                   expectedSHA == "6115a824ff3dae3e4e56deac3f4dcd71560c9ffb9d5ad6ecee4251f11a3a21e4",
                    "DL-007 resumed bytes match the known complete byte count and SHA-256 fixture")
         let crossDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenB)
         try expect(crossDownload.0 == 404, "DL-003 cross-subject download is hidden")
