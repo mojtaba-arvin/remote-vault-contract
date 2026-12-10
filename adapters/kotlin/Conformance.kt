@@ -244,7 +244,8 @@ fun main() {
         mapOf("Content-Range" to "bytes 0-45/46", "Content-Digest" to digestHeader(different)))
     expect(conflict.statusCode() == 409, "UP-003 conflicting bytes for a received part")
     val complete = call("POST", "/v1/uploads/$uploadID/complete", tokenA, json("{}"))
-    expect(complete.statusCode() == 200 && complete.body().contains("\"state\":\"available\""), "UP-007 independently verified full-object digest")
+    expect(complete.statusCode() == 200 && complete.body().contains("\"state\":\"available\""),
+        "UP-007 independently verified full-object digest: ${complete.statusCode()} ${complete.body()}")
 
     val fullDownload = call("GET", "/v1/recordings/$recordingID/content", tokenA)
     val fullETag = fullDownload.headers().firstValue("ETag").orElse("")
