@@ -53,7 +53,11 @@ func request(_ method: String, _ path: String, token: String? = nil, body: Strin
     if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
     if method == "POST" && autoIdempotency { req.setValue("adapter-swift-key-0001", forHTTPHeaderField: "Idempotency-Key") }
     for (key, value) in headers { req.setValue(value, forHTTPHeaderField: key) }
-    if let raw { req.httpBody = raw }
+    if let raw {
+        // Upload-part bytes use the contract's octet-stream media type.
+        req.httpBody = raw
+        req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+    }
     if let body {
         req.httpBody = Data(body.utf8)
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -296,12 +300,13 @@ struct SwiftConformance {
             headers: ["Idempotency-Key": "adapter-swift-key-0003"])
         try expect(digestProbeStatus == 201, "UP-005 digest probe upload create")
         let digestProbeID = try field(digestProbeResponse, "upload_id")
-        let (badDigestStatus, _) = try await request(
+        let (badDigestStatus, badDigestData) = try await request(
             "PUT", "/v1/uploads/" + digestProbeID + "/parts/1",
             token: tokenA, raw: digestProbeData,
             headers: ["Content-Range": "bytes 0-15/16",
                       "Content-Digest": "sha-256=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:"])
-        try expect(badDigestStatus == 422, "UP-005 invalid part digest must fail")
+        try expect(badDigestStatus == 422,
+                   "UP-005 invalid part digest must fail: " + String(badDigestStatus) + " " + String(decoding: badDigestData, as: UTF8.self))
         let (digestProbeCancelStatus, _) = try await request(
             "DELETE", "/v1/uploads/" + digestProbeID, token: tokenA)
         try expect(digestProbeCancelStatus == 202, "UP-005 digest probe upload is cancelled")
