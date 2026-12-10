@@ -268,7 +268,7 @@ struct SwiftConformance {
             0x64, 0x61, 0x74, 0x61, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00
         ])
         let expectedSHA = "6115a824ff3dae3e4e56deac3f4dcd71560c9ffb9d5ad6ecee4251f11a3a21e4"
-        let uploadBody = "{\"expected_size_bytes\":46,\"expected_sha256\":\"" + expectedSHA + "\"}"
+        let uploadBody = "{\"expected_size_bytes\":46,\"expected_sha256\":\"" + expectedSHA + "\",\"content_type_hint\":\"audio/wav\"}"
         let (uploadStatus, uploadData) = try await request("POST", "/v1/recordings/" + recordingID + "/uploads",
                                                             token: tokenA, body: uploadBody)
         try expect(uploadStatus == 201, "upload session create")
@@ -404,7 +404,7 @@ struct SwiftConformance {
             headers: ["Idempotency-Key": "adapter-swift-mismatch-recording-0001"])
         try expect(mismatchRecordingStatus == 201, "mismatch recording create")
         let mismatchRecordingID = try field(mismatchRecordingData, "recording_id")
-        let mismatchUploadBody = #"{"expected_size_bytes":16,"expected_sha256":"3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282"}"#
+        let mismatchUploadBody = #"{ "expected_size_bytes": 16, "expected_sha256": "3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282", "content_type_hint": "audio/wav" }"#
         let (mismatchUploadStatus, mismatchUploadData) = try await request("POST", "/v1/recordings/" + mismatchRecordingID + "/uploads",
             token: tokenA, body: mismatchUploadBody,
             headers: ["Idempotency-Key": "adapter-swift-mismatch-upload-0001"])

@@ -194,7 +194,7 @@ fun main() {
     )
     val expectedSHA = "6115a824ff3dae3e4e56deac3f4dcd71560c9ffb9d5ad6ecee4251f11a3a21e4"
     val upload = call("POST", "/v1/recordings/$recordingID/uploads", tokenA,
-        json("{\"expected_size_bytes\":46,\"expected_sha256\":\"$expectedSHA\"}"))
+        json("{\"expected_size_bytes\":46,\"expected_sha256\":\"$expectedSHA\",\"content_type_hint\":\"audio/wav\"}"))
     expect(upload.statusCode() == 201, "upload session create")
     val uploadID = field(upload.body(), "upload_id") ?: error("missing upload ID")
 
@@ -303,7 +303,7 @@ fun main() {
     val mismatchRecording = call("POST", "/v1/recordings", tokenA, json("{}"), mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-recording-0001"))
     val mismatchRecordingID = field(mismatchRecording.body(), "recording_id") ?: error("missing mismatch recording ID")
     val mismatchUpload = call("POST", "/v1/recordings/$mismatchRecordingID/uploads", tokenA,
-        json("""{"expected_size_bytes":16,"expected_sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}"""),
+        json("""{"expected_size_bytes":16,"expected_sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","content_type_hint":"audio/wav"}"""),
         mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-upload-0001"))
     val mismatchUploadID = field(mismatchUpload.body(), "upload_id") ?: error("missing mismatch upload ID")
     expect(call("PUT", "/v1/uploads/$mismatchUploadID/parts/1", tokenA, digestProbeData,
