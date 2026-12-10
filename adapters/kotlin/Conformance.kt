@@ -186,25 +186,30 @@ fun main() {
     val deletionRetry = call("DELETE", "/v1/recordings/$secondRecordingID", tokenA)
     expect(deletionRetry.statusCode() == 202 && field(deletionRetry.body(), "deletion_id") == deletionID, "DEL-002 deletion retry returns same operation")
     expect(call("GET", "/v1/recording-deletions/$deletionID", tokenA).statusCode() == 200, "DEL-002 deletion status can be polled")
-    val data = "abc".toByteArray(Charsets.UTF_8)
-    val expectedSHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    val data = byteArrayOf(
+        0x52, 0x49, 0x46, 0x46, 0x26, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45,
+        0x66, 0x6d, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
+        0x00, 0x20, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x02, 0x00, 0x10, 0x00,
+        0x64, 0x61, 0x74, 0x61, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00,
+    )
+    val expectedSHA = "6115a824ff3dae3e4e56deac3f4dcd71560c9ffb9d5ad6ecee4251f11a3a21e4"
     val upload = call("POST", "/v1/recordings/$recordingID/uploads", tokenA,
-        json("{\"expected_size_bytes\":3,\"expected_sha256\":\"$expectedSHA\"}"))
+        json("{\"expected_size_bytes\":46,\"expected_sha256\":\"$expectedSHA\"}"))
     expect(upload.statusCode() == 201, "upload session create")
     val uploadID = field(upload.body(), "upload_id") ?: error("missing upload ID")
 
     val incomplete = call("POST", "/v1/uploads/$uploadID/complete", tokenA)
     expect(incomplete.statusCode() == 409, "UP-006 incomplete upload must not finalize")
 
-    val badRange = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, mapOf("Content-Range" to "bytes 1-3/3", "Content-Digest" to digestHeader(data)))
+    val badRange = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, mapOf("Content-Range" to "bytes 1-46/46", "Content-Digest" to digestHeader(data)))
     expect(badRange.statusCode() == 400, "UP-004 invalid content range must fail")
-    val missingDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, mapOf("Content-Range" to "bytes 0-2/3"))
+    val missingDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, mapOf("Content-Range" to "bytes 0-45/46"))
     expect(missingDigest.statusCode() == 400, "UP-010 missing Content-Digest must fail")
     val malformedDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data,
-        mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="))
+        mapOf("Content-Range" to "bytes 0-45/46", "Content-Digest" to "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="))
     expect(malformedDigest.statusCode() == 400, "UP-011 malformed Content-Digest must fail")
     val legacyDigest = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data,
-        mapOf("Content-Range" to "bytes 0-2/3", "Digest" to digestHeader(data)))
+        mapOf("Content-Range" to "bytes 0-45/46", "Digest" to digestHeader(data)))
     expect(legacyDigest.statusCode() == 400, "UP-011 legacy Digest header must fail")
     val digestProbeRecording = call("POST", "/v1/recordings", tokenA, json("{}"), headers = mapOf("Idempotency-Key" to "adapter-kotlin-key-0002"))
     expect(digestProbeRecording.statusCode() == 201, "UP-005 digest probe metadata create")
@@ -227,39 +232,39 @@ fun main() {
         "UP-005 invalid part digest must fail: ${badDigest.statusCode()} ${badDigest.body()}")
     expect(call("DELETE", "/v1/uploads/$digestProbeID", tokenA).statusCode() == 202,
         "UP-005 digest probe upload is cancelled")
-    val range = mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to digestHeader(data))
+    val range = mapOf("Content-Range" to "bytes 0-45/46", "Content-Digest" to digestHeader(data))
     val part = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, range)
     expect(part.statusCode() == 200, "UP-001 valid part receipt")
     // Deliberately ignore the PUT result as if the response were lost after the write.
     val recoveredUpload = call("GET", "/v1/uploads/$uploadID", tokenA)
     expect(recoveredUpload.statusCode() == 200 && recoveredUpload.body().contains("\"part_number\":1"), "UP-008 GET recovers a part after a lost PUT response")
     expect(call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, data, range).statusCode() == 200, "UP-002 identical part replay")
-    val different = "abd".toByteArray(Charsets.UTF_8)
+    val different = data.copyOf().apply { this[this.lastIndex] = 0x01 }
     val conflict = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, different,
-        mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to digestHeader(different)))
+        mapOf("Content-Range" to "bytes 0-45/46", "Content-Digest" to digestHeader(different)))
     expect(conflict.statusCode() == 409, "UP-003 conflicting bytes for a received part")
     val complete = call("POST", "/v1/uploads/$uploadID/complete", tokenA, json("{}"))
     expect(complete.statusCode() == 200 && complete.body().contains("\"state\":\"available\""), "UP-007 independently verified full-object digest")
 
     val fullDownload = call("GET", "/v1/recordings/$recordingID/content", tokenA)
     val fullETag = fullDownload.headers().firstValue("ETag").orElse("")
-    expect(fullDownload.statusCode() == 200 && fullDownload.body() == "abc" &&
-        fullDownload.headers().firstValue("Content-Length").orElse("") == "3" &&
+    expect(fullDownload.statusCode() == 200 && fullDownload.body().toByteArray().contentEquals(data) &&
+        fullDownload.headers().firstValue("Content-Length").orElse("") == "46" &&
         fullDownload.headers().firstValue("Accept-Ranges").orElse("") == "bytes" &&
         fullETag == "\"sha256-" + expectedSHA + "\"" &&
         fullDownload.headers().firstValue("Content-Digest").orElse("") == digestHeader(data),
         "DL-001 full download carries verified bytes, size, ETag and Content-Digest")
     val rangeDownload = call("GET", "/v1/recordings/$recordingID/content", tokenA,
-        headers = mapOf("Range" to "bytes=1-2", "If-Range" to fullETag))
-    expect(rangeDownload.statusCode() == 206 && rangeDownload.body() == "bc" &&
-        rangeDownload.headers().firstValue("Content-Range").orElse("") == "bytes 1-2/3" &&
+        headers = mapOf("Range" to "bytes=1-45", "If-Range" to fullETag))
+    expect(rangeDownload.statusCode() == 206 && rangeDownload.body().toByteArray().contentEquals(data.copyOfRange(1, data.size)) &&
+        rangeDownload.headers().firstValue("Content-Range").orElse("") == "bytes 1-45/46" &&
         rangeDownload.headers().firstValue("ETag").orElse("") == fullETag &&
-        rangeDownload.headers().firstValue("Content-Digest").orElse("") == digestHeader("bc".toByteArray()),
+        rangeDownload.headers().firstValue("Content-Digest").orElse("") == digestHeader(data.copyOfRange(1, data.size)),
         "DL-004 range download and resume validators")
     val staleRange = call("GET", "/v1/recordings/$recordingID/content", tokenA,
         headers = mapOf("Range" to "bytes=1-2", "If-Range" to "\"stale\""))
-    expect(staleRange.statusCode() == 200 && staleRange.body() == "abc", "DL-005 stale If-Range restarts from full representation")
-    val assembled = byteArrayOf(97) + rangeDownload.body().toByteArray()
+    expect(staleRange.statusCode() == 200 && staleRange.body().toByteArray().contentEquals(data), "DL-005 stale If-Range restarts from full representation")
+    val assembled = byteArrayOf(data[0]) + rangeDownload.body().toByteArray()
     expect(assembled.contentEquals(fullDownload.body().toByteArray()) &&
         hex(sha256(assembled)) == expectedSHA, "DL-007 resumed bytes are verified against full size and SHA-256")
     expect(call("GET", "/v1/recordings/$recordingID/content", tokenB).statusCode() == 404,
@@ -272,12 +277,13 @@ fun main() {
         "DL-002 revoked bearer is rejected on range/download retry")
     val invalidRange = call("GET", "/v1/recordings/$recordingID/content", tokenA,
         headers = mapOf("Range" to "bytes=0-1,2-2"))
-    expect(invalidRange.statusCode() == 416, "DL-006 multiple ranges are rejected")
+    expect(invalidRange.statusCode() == 416,
+        "DL-006 multiple ranges are rejected: ${invalidRange.statusCode()} ${invalidRange.body()}")
     expect(call("GET", "/v1/recordings/$recordingID/content", tokenA,
         headers = mapOf("Range" to "bytes=bad")).statusCode() == 416,
         "DL-006 malformed ranges are rejected")
     expect(call("GET", "/v1/recordings/$recordingID/content", tokenA,
-        headers = mapOf("Range" to "bytes=9-10")).statusCode() == 416,
+        headers = mapOf("Range" to "bytes=46-47")).statusCode() == 416,
         "DL-006 unsatisfiable ranges are rejected")
     val unavailableRecording = call("POST", "/v1/recordings", tokenA, json("{}"),
         mapOf("Idempotency-Key" to "adapter-kotlin-download-unavailable-0001"))
@@ -296,7 +302,7 @@ fun main() {
     val mismatchRecording = call("POST", "/v1/recordings", tokenA, json("{}"), mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-recording-0001"))
     val mismatchRecordingID = field(mismatchRecording.body(), "recording_id") ?: error("missing mismatch recording ID")
     val mismatchUpload = call("POST", "/v1/recordings/$mismatchRecordingID/uploads", tokenA,
-        json("""{"expected_size_bytes":16,"expected_sha256":"$expectedSHA"}"""),
+        json("""{"expected_size_bytes":16,"expected_sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}"""),
         mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-upload-0001"))
     val mismatchUploadID = field(mismatchUpload.body(), "upload_id") ?: error("missing mismatch upload ID")
     expect(call("PUT", "/v1/uploads/$mismatchUploadID/parts/1", tokenA, digestProbeData,
@@ -379,31 +385,36 @@ fun main() {
     val oversized = call("POST", "/v1/recordings", tokenA, json(oversizedBody), mapOf("Idempotency-Key" to "adapter-kotlin-size-limit-0001"))
     expect(oversized.statusCode() == 413 && oversized.body().contains("SIZE_LIMIT"), "SIZE-001 oversized JSON is rejected before buffering")
 
-    val expiryRecording = call("POST", "/v1/recordings", tokenA, json("{}"),
-        mapOf("Idempotency-Key" to "adapter-kotlin-expiry-recording-0001"))
-    expect(expiryRecording.statusCode() == 201, "UP-009 expiry recording create")
-    val expiryRecordingID = field(expiryRecording.body(), "recording_id") ?: error("missing expiry recording ID")
-    val expiryUpload = call("POST", "/v1/recordings/$expiryRecordingID/uploads", tokenA,
-        json("{\"expected_size_bytes\":3,\"expected_sha256\":\"$expectedSHA\"}"),
-        mapOf("Idempotency-Key" to "adapter-kotlin-expiry-upload-0001"))
-    expect(expiryUpload.statusCode() == 201, "UP-009 expiry upload create")
-    val expiryUploadID = field(expiryUpload.body(), "upload_id") ?: error("missing expiry upload ID")
-    expect(call("PUT", "/v1/uploads/$expiryUploadID/parts/1", tokenA, data, range).statusCode() == 200,
-        "UP-009 part staged before expiry")
-    expect(mockControlToken.isNotBlank(), "UP-009 mock clock control token must be configured")
-    val clock = call("POST", "/__test/clock", mockControlToken,
-        json("""{"now":"2026-01-01T01:00:00Z"}"""), autoIdempotency = false)
-    expect(clock.statusCode() == 200, "UP-009 advance mock clock to expires_at: " + clock.body())
-    val expired = call("GET", "/v1/uploads/$expiryUploadID", tokenA)
-    expect(expired.statusCode() == 200 && expired.body().contains("\"state\":\"expired\"") &&
-        expired.body().contains("\"part_number\":1"), "UP-009 GET exposes expired state and staged receipt")
-    val expiredPart = call("PUT", "/v1/uploads/$expiryUploadID/parts/1", tokenA, data, range)
-    expect(expiredPart.statusCode() == 409 && expiredPart.body().contains("STATE_CONFLICT"),
-        "UP-009 expired upload rejects part writes")
-    val expiredComplete = call("POST", "/v1/uploads/$expiryUploadID/complete", tokenA, json("{}"),
-        mapOf("Idempotency-Key" to "adapter-kotlin-expiry-complete-0001"))
-    expect(expiredComplete.statusCode() == 409 && expiredComplete.body().contains("STATE_CONFLICT"),
-        "UP-009 expired upload rejects finalization")
+    if (!liveServer) {
+        val expiryData = "abc".toByteArray(Charsets.UTF_8)
+        val expirySHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        val expiryRange = mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to digestHeader(expiryData))
+        val expiryRecording = call("POST", "/v1/recordings", tokenA, json("{}"),
+            mapOf("Idempotency-Key" to "adapter-kotlin-expiry-recording-0001"))
+        expect(expiryRecording.statusCode() == 201, "UP-009 expiry recording create")
+        val expiryRecordingID = field(expiryRecording.body(), "recording_id") ?: error("missing expiry recording ID")
+        val expiryUpload = call("POST", "/v1/recordings/$expiryRecordingID/uploads", tokenA,
+            json("""{"expected_size_bytes":3,"expected_sha256":"$expirySHA"}"""),
+            mapOf("Idempotency-Key" to "adapter-kotlin-expiry-upload-0001"))
+        expect(expiryUpload.statusCode() == 201, "UP-009 expiry upload create")
+        val expiryUploadID = field(expiryUpload.body(), "upload_id") ?: error("missing expiry upload ID")
+        expect(call("PUT", "/v1/uploads/$expiryUploadID/parts/1", tokenA, expiryData, expiryRange).statusCode() == 200,
+            "UP-009 part staged before expiry")
+        expect(mockControlToken.isNotBlank(), "UP-009 mock clock control token must be configured")
+        val clock = call("POST", "/__test/clock", mockControlToken,
+            json("""{"now":"2026-01-01T01:00:00Z"}"""), autoIdempotency = false)
+        expect(clock.statusCode() == 200, "UP-009 advance mock clock to expires_at: " + clock.body())
+        val expired = call("GET", "/v1/uploads/$expiryUploadID", tokenA)
+        expect(expired.statusCode() == 200 && expired.body().contains("\"state\":\"expired\"") &&
+            expired.body().contains("\"part_number\":1"), "UP-009 GET exposes expired state and staged receipt")
+        val expiredPart = call("PUT", "/v1/uploads/$expiryUploadID/parts/1", tokenA, expiryData, expiryRange)
+        expect(expiredPart.statusCode() == 409 && expiredPart.body().contains("STATE_CONFLICT"),
+            "UP-009 expired upload rejects part writes")
+        val expiredComplete = call("POST", "/v1/uploads/$expiryUploadID/complete", tokenA, json("{}"),
+            mapOf("Idempotency-Key" to "adapter-kotlin-expiry-complete-0001"))
+        expect(expiredComplete.statusCode() == 409 && expiredComplete.body().contains("STATE_CONFLICT"),
+            "UP-009 expired upload rejects finalization")
+    }
 
     val sessionDelete = call("DELETE", "/v1/session", tokenA)
     expect(sessionDelete.statusCode() == 204 && call("GET", "/v1/session", tokenA).statusCode() == 401, "SESS-002 revoked session must be rejected")
