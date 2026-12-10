@@ -307,9 +307,7 @@ struct SwiftConformance {
         try expect(digestProbeCancelStatus == 202, "UP-005 digest probe upload is cancelled")
         let rangeHeaders = ["Content-Range": "bytes 0-2/3", "Content-Digest": digest]
         let (partStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
-                                                token: tokenA, raw: abc,
-            headers: ["Content-Range": "bytes 0-15/16",
-                      "Content-Digest": "sha-256=:YVqaZjjB/BxegUMsh8Yvm9AcIlKuE4PumOuwZtFl3Jw=:"])
+                                                token: tokenA, raw: abc, headers: rangeHeaders)
         try expect(partStatus == 200, "UP-001 valid part receipt")
         // Deliberately ignore the PUT result as if the response were lost after the write.
         let (recoveredStatus, recoveredData) = try await request("GET", "/v1/uploads/" + uploadID, token: tokenA)
