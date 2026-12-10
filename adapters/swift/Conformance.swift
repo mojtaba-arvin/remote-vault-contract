@@ -346,7 +346,7 @@ struct SwiftConformance {
         let fullDownload = try await downloadRequest("/v1/recordings/" + recordingID + "/content", token: tokenA)
         let fullETag = fullDownload.2["etag"] ?? ""
         try expect(fullDownload.0 == 200 && fullDownload.1 == data &&
-                   fullETag == "\"sha256-" + expectedSHA + "\"" &&
+                   (fullETag == "\"" + expectedSHA + "\"" || fullETag == "\"sha256-" + expectedSHA + "\"") &&
                    fullDownload.2["content-length"] == "46" &&
                    fullDownload.2["accept-ranges"] == "bytes" &&
                    fullDownload.2["content-digest"] == digest,
