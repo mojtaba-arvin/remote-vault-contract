@@ -10,7 +10,7 @@
   "bootstrap": {},
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
-    "commit": "05f320f18152351b6c99419df56ac3d06e99b65d",
+    "commit": "e9920a81af2ca57e0843c494c9241bceb9ee852c",
     "enabled_task_types": [
       "inspect",
       "test",
@@ -68,9 +68,9 @@
       },
       "github-agent-gateway": {
         "repository": "mojtaba-arvin/github-agent-gateway",
-        "version": "0.1.0-dev.1",
+        "version": "0.1.0-dev.14",
         "channel": "development",
-        "commit": "8b5b5f6eb23ff5db7aa5f75d2f2a710732a5a722",
+        "commit": "e9920a81af2ca57e0843c494c9241bceb9ee852c",
         "contracts": {
           "request_protocol": "gateway-request:v1",
           "task_contract": "task-v1",
@@ -238,17 +238,17 @@
       },
       ".github/agent-capabilities.md": {
         "owner": "externally-managed",
-        "sha256": "6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8",
+        "sha256": "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e",
         "source_path": "templates/agent-capabilities.md"
       },
       ".github/agent-gateway-skill.json": {
         "owner": "externally-managed",
-        "sha256": "6b791b07fad31fdb6efe67469477b51ecfa411f46c03c12e3dfc269ca816f498",
+        "sha256": "e99bb18c226781362fa33f3b5f6ec6b6aa65cd771c08e4a3801aca1e39ad0b56",
         "source_path": "templates/target-agent-skill.json"
       },
       ".github/agent-gateway.json": {
         "owner": "externally-managed",
-        "sha256": "de5f6f2c09dff179b05a2adf0e32c0a5efb48339026aad4704ce950494698427",
+        "sha256": "6b054626900c12b2ba8531532c0865e9bebcac16cd44cea35ef2d753e743619e",
         "source_path": "templates/target-agent-gateway.json"
       },
       ".github/agent-policy.json": {
