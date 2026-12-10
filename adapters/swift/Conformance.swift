@@ -282,12 +282,34 @@ struct SwiftConformance {
         let (legacyDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
             headers: ["Content-Range": "bytes 0-2/3", "Digest": digest])
         try expect(legacyDigestStatus == 400, "UP-011 legacy Digest header must fail")
-        let (badDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
-            headers: ["Content-Range": "bytes 0-2/3", "Content-Digest": "sha-256=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:"])
+        let (digestProbeRecordingStatus, digestProbeRecordingData) = try await request(
+            "POST", "/v1/recordings", token: tokenA, body: "{}",
+            headers: ["Idempotency-Key": "adapter-swift-key-0002"])
+        try expect(digestProbeRecordingStatus == 201, "UP-005 digest probe metadata create")
+        let digestProbeRecordingID = try field(digestProbeRecordingData, "recording_id")
+        let digestProbeData = Data("RIFF0000WAVEdata".utf8)
+        let digestProbeSHA = "615a9a6638c1fc1c5e81432c87c62f9bd01c2252ae1383ee98ebb066d165dc9c"
+        let digestProbeBody = #"{ "expected_size_bytes": 16, "expected_sha256": "\\#(digestProbeSHA)" }"#
+        let (digestProbeStatus, digestProbeResponse) = try await request(
+            "POST", "/v1/recordings/" + digestProbeRecordingID + "/uploads",
+            token: tokenA, body: digestProbeBody,
+            headers: ["Idempotency-Key": "adapter-swift-key-0003"])
+        try expect(digestProbeStatus == 201, "UP-005 digest probe upload create")
+        let digestProbeID = try field(digestProbeResponse, "upload_id")
+        let (badDigestStatus, _) = try await request(
+            "PUT", "/v1/uploads/" + digestProbeID + "/parts/1",
+            token: tokenA, raw: digestProbeData,
+            headers: ["Content-Range": "bytes 0-15/16",
+                      "Content-Digest": "sha-256=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:"])
         try expect(badDigestStatus == 422, "UP-005 invalid part digest must fail")
+        let (digestProbeCancelStatus, _) = try await request(
+            "DELETE", "/v1/uploads/" + digestProbeID, token: tokenA)
+        try expect(digestProbeCancelStatus == 202, "UP-005 digest probe upload is cancelled")
         let rangeHeaders = ["Content-Range": "bytes 0-2/3", "Content-Digest": digest]
         let (partStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
-                                                token: tokenA, raw: abc, headers: rangeHeaders)
+                                                token: tokenA, raw: digestProbeData,
+            headers: ["Content-Range": "bytes 0-15/16",
+                      "Content-Digest": "sha-256=:YVqaZjjB/BxegUMsh8Yvm9AcIlKuE4PumOuwZtFl3Jw=:"])
         try expect(partStatus == 200, "UP-001 valid part receipt")
         // Deliberately ignore the PUT result as if the response were lost after the write.
         let (recoveredStatus, recoveredData) = try await request("GET", "/v1/uploads/" + uploadID, token: tokenA)
@@ -367,7 +389,7 @@ struct SwiftConformance {
             headers: ["Idempotency-Key": "adapter-swift-mismatch-recording-0001"])
         try expect(mismatchRecordingStatus == 201, "mismatch recording create")
         let mismatchRecordingID = try field(mismatchRecordingData, "recording_id")
-        let mismatchUploadBody = #"{"expected_size_bytes":3,"expected_sha256":"3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282"}"#
+        let mismatchUploadBody = #"{"expected_size_bytes":16,"expected_sha256":"3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282"}"#
         let (mismatchUploadStatus, mismatchUploadData) = try await request("POST", "/v1/recordings/" + mismatchRecordingID + "/uploads",
             token: tokenA, body: mismatchUploadBody,
             headers: ["Idempotency-Key": "adapter-swift-mismatch-upload-0001"])
