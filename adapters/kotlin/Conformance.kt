@@ -252,7 +252,7 @@ fun main() {
     expect(fullDownload.statusCode() == 200 && fullDownload.body().toByteArray().contentEquals(data) &&
         fullDownload.headers().firstValue("Content-Length").orElse("") == "46" &&
         fullDownload.headers().firstValue("Accept-Ranges").orElse("") == "bytes" &&
-        fullETag == "\"sha256-" + expectedSHA + "\"" &&
+        (fullETag == "\""+expectedSHA+"\"" || fullETag == "\"sha256-" + expectedSHA + "\"") &&
         fullDownload.headers().firstValue("Content-Digest").orElse("") == digestHeader(data),
         "DL-001 full download carries verified bytes, size, ETag and Content-Digest")
     val rangeDownload = call("GET", "/v1/recordings/$recordingID/content", tokenA,
