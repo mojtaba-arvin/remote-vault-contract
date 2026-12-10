@@ -38,7 +38,85 @@
   "verification": {
     "last_verified_at": null,
     "state": "NOT_VERIFIED",
-    "evidence": {}
+    "evidence": {
+      "gateway_instance_qualification": {
+        "capability_id": "GH-022",
+        "request_id": "qualify-remote-vault-16",
+        "attestation": {
+          "digest": {
+            "algorithm": "sha256",
+            "value": "1c3a02b6bb14eeb8d163dd425b745a1208140955b3db1e8a9e03b9233ce5fb99"
+          },
+          "gateway": {
+            "ref": "6ec2cf505cae86b296542a37fabaeaeb2d3ca254",
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "repository_id": 1485549376,
+            "skill_version": "0.1.0-dev.16",
+            "visibility": "public"
+          },
+          "installation": {
+            "app_id": 6081322,
+            "installation_id": 189590100,
+            "permissions": {
+              "contents": "read",
+              "metadata": "read"
+            },
+            "verified": true
+          },
+          "predicate_type": "https://github.com/mojtaba-arvin/github-agent-gateway/attestations/gateway-instance-qualification/v1",
+          "schema_version": 1,
+          "source": {
+            "capability_catalog": {
+              "path": "docs/reference/gateway/github-app-capabilities.json",
+              "sha256": "f99c50359cb1f14569035b8967b95fffc45b4d45e09b9ed72e97c6cc30111eb3"
+            },
+            "commit": "6ec2cf505cae86b296542a37fabaeaeb2d3ca254",
+            "routing_document": {
+              "path": ".github/agent-capabilities.md",
+              "sha256": "34252415bed39eb76328f8d775dfe03b29ce5ac8203e3598dbf854ed360cb435"
+            },
+            "skill": {
+              "path": "skills/github-agent-gateway/SKILL.md",
+              "sha256": "64522951c344da2b9712eea1951abfd91cf30d634eb507fa6674c1d0dc57bda3"
+            }
+          },
+          "target": {
+            "repository": "mojtaba-arvin/remote-vault-contract",
+            "repository_id": 1482236899,
+            "visibility": "public"
+          }
+        },
+        "workflow_run": "https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/48518876630"
+      },
+      "gateway_installation_readback": {
+        "status": "VERIFIED",
+        "verified_at": "2026-12-10T09:55:33Z",
+        "target_commit": "b1fafbfa0ea38b8132ce9dbe2f5b316df784420c",
+        "gateway_repository": "mojtaba-arvin/github-agent-gateway",
+        "gateway_ref": "6ec2cf505cae86b296542a37fabaeaeb2d3ca254",
+        "gateway_version": "0.1.0-dev.16",
+        "checks": {
+          "config_ref_matches_lock_ref": true,
+          "config_lock_refs_match_manifest_component": true,
+          "config_lock_versions_match_manifest_component": true,
+          "gateway_app_id_matches_attestation": true,
+          "target_repository_id_matches_attestation": true,
+          "config_sha256_matches_manifest": "761ddbc36e0cb5eaed5a55cbbfc289dd2fe5fb2e1c05fc905fd34be0974ab49d",
+          "skill_lock_sha256_matches_manifest": "8e3f1d0683793037da91d97c9b8e18b7a68e77c6b90249cfdd9937bcaeb351a2",
+          "capabilities_sha256_matches_manifest": "34252415bed39eb76328f8d775dfe03b29ce5ac8203e3598dbf854ed360cb435"
+        }
+      },
+      "bootstrap_adoption_preview": {
+        "capability_id": "GH-021",
+        "request_id": "preview-remote-vault-16",
+        "status": "ALREADY_ADOPTED",
+        "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+        "source_commit": "e4cdb66c3d8448b5be474eb2c6f141390f314a8e",
+        "writes_performed": false,
+        "next_action": "Use the existing pinned template-update workflow; do not run adoption.",
+        "workflow_run": "https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/48519014482"
+      }
+    }
   },
   "template_provenance": {
     "used": true,
