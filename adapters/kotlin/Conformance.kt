@@ -277,7 +277,8 @@ fun main() {
         "DL-002 revoked bearer is rejected on range/download retry")
     val invalidRange = call("GET", "/v1/recordings/$recordingID/content", tokenA,
         headers = mapOf("Range" to "bytes=0-1,2-2"))
-    expect(invalidRange.statusCode() == 416, "DL-006 multiple ranges are rejected")
+    expect(invalidRange.statusCode() == 416,
+        "DL-006 multiple ranges are rejected: ${invalidRange.statusCode()} ${invalidRange.body()}")
     expect(call("GET", "/v1/recordings/$recordingID/content", tokenA,
         headers = mapOf("Range" to "bytes=bad")).statusCode() == 416,
         "DL-006 malformed ranges are rejected")
