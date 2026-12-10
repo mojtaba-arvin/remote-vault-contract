@@ -378,7 +378,7 @@ struct SwiftConformance {
         }
         let invalidRange = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenA,
             headers: ["Range": "bytes=0-1,2-2"])
-        try expect(invalidRange.0 == 416, "DL-006 multiple ranges are rejected")
+        try expect(invalidRange.0 == 416, "DL-006 multiple ranges are rejected: " + String(invalidRange.0) + " " + String(decoding: invalidRange.1, as: UTF8.self))
         let malformedRange = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenA,
             headers: ["Range": "bytes=bad"])
         try expect(malformedRange.0 == 416, "DL-006 malformed ranges are rejected")
