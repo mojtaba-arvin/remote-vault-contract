@@ -261,8 +261,14 @@ struct SwiftConformance {
         try expect(deletionRetryStatus == 202 && retryDeletionID == deletionID, "DEL-002 deletion retry returns same operation")
         let (deletionStatusPoll, _) = try await request("GET", "/v1/recording-deletions/" + deletionID, token: tokenA)
         try expect(deletionStatusPoll == 200, "DEL-002 deletion status can be polled")
-        let expectedSHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        let uploadBody = "{\"expected_size_bytes\":3,\"expected_sha256\":\"" + expectedSHA + "\"}"
+        let data = Data([
+            0x52, 0x49, 0x46, 0x46, 0x26, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45,
+            0x66, 0x6d, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
+            0x40, 0x1f, 0x00, 0x00, 0x80, 0x3e, 0x00, 0x00, 0x02, 0x00, 0x10, 0x00,
+            0x64, 0x61, 0x74, 0x61, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00
+        ])
+        let expectedSHA = "4aebda3a657a0d8f532d11ceacb1679081d7bdf7d7d301a53f1096af3580be91"
+        let uploadBody = "{\"expected_size_bytes\":46,\"expected_sha256\":\"" + expectedSHA + "\"}"
         let (uploadStatus, uploadData) = try await request("POST", "/v1/recordings/" + recordingID + "/uploads",
                                                             token: tokenA, body: uploadBody)
         try expect(uploadStatus == 201, "upload session create")
@@ -273,18 +279,18 @@ struct SwiftConformance {
         try expect(incompleteStatus == 409, "UP-006 incomplete upload must not finalize")
 
         let abc = Data("abc".utf8)
-        let digest = "sha-256=:ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=:"
-        let (badRangeStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
-            headers: ["Content-Range": "bytes 1-3/3", "Content-Digest": digest])
+        let digest = "sha-256=:SuvaOmV6DY9TLRHOrLFnkIHXvffX0wGlPxCWrzWAvpE=:"
+        let (badRangeStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: data,
+            headers: ["Content-Range": "bytes 1-46/46", "Content-Digest": digest])
         try expect(badRangeStatus == 400, "UP-004 invalid content range must fail")
-        let (missingDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
-            headers: ["Content-Range": "bytes 0-2/3"])
+        let (missingDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: data,
+            headers: ["Content-Range": "bytes 0-45/46"])
         try expect(missingDigestStatus == 400, "UP-010 missing Content-Digest must fail")
-        let (malformedDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
-            headers: ["Content-Range": "bytes 0-2/3", "Content-Digest": "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="])
+        let (malformedDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: data,
+            headers: ["Content-Range": "bytes 0-45/46", "Content-Digest": "sha-256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="])
         try expect(malformedDigestStatus == 400, "UP-011 malformed Content-Digest must fail")
-        let (legacyDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: abc,
-            headers: ["Content-Range": "bytes 0-2/3", "Digest": digest])
+        let (legacyDigestStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1", token: tokenA, raw: data,
+            headers: ["Content-Range": "bytes 0-45/46", "Digest": digest])
         try expect(legacyDigestStatus == 400, "UP-011 legacy Digest header must fail")
         let (digestProbeRecordingStatus, digestProbeRecordingData) = try await request(
             "POST", "/v1/recordings", token: tokenA, body: "{}",
@@ -310,21 +316,26 @@ struct SwiftConformance {
         let (digestProbeCancelStatus, _) = try await request(
             "DELETE", "/v1/uploads/" + digestProbeID, token: tokenA)
         try expect(digestProbeCancelStatus == 202, "UP-005 digest probe upload is cancelled")
-        let rangeHeaders = ["Content-Range": "bytes 0-2/3", "Content-Digest": digest]
+        let rangeHeaders = ["Content-Range": "bytes 0-45/46", "Content-Digest": digest]
         let (partStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
-                                                token: tokenA, raw: abc, headers: rangeHeaders)
+                                                token: tokenA, raw: data, headers: rangeHeaders)
         try expect(partStatus == 200, "UP-001 valid part receipt")
         // Deliberately ignore the PUT result as if the response were lost after the write.
         let (recoveredStatus, recoveredData) = try await request("GET", "/v1/uploads/" + uploadID, token: tokenA)
         try expect(recoveredStatus == 200 && String(decoding: recoveredData, as: UTF8.self).contains("\"part_number\":1"),
                    "UP-008 GET recovers a part after a lost PUT response")
         let (duplicateStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
-                                                     token: tokenA, raw: abc, headers: rangeHeaders)
+                                                     token: tokenA, raw: data, headers: rangeHeaders)
         try expect(duplicateStatus == 200, "UP-002 identical part replay")
         let (conflictStatus, _) = try await request("PUT", "/v1/uploads/" + uploadID + "/parts/1",
-                                                    token: tokenA, raw: Data("abd".utf8),
-                                                    headers: ["Content-Range": "bytes 0-2/3",
-                                                              "Content-Digest": "sha-256=:pS0VnyYrLG3bckphhAvvw26zDIiHekAwtly+himESck=:"])
+                                                    token: tokenA, raw: Data([
+                                                        0x52, 0x49, 0x46, 0x46, 0x26, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45,
+                                                        0x66, 0x6d, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
+                                                        0x40, 0x1f, 0x00, 0x00, 0x80, 0x3e, 0x00, 0x00, 0x02, 0x00, 0x10, 0x00,
+                                                        0x64, 0x61, 0x74, 0x61, 0x02, 0x00, 0x00, 0x00, 0x00, 0x01
+                                                    ]),
+                                                    headers: ["Content-Range": "bytes 0-45/46",
+                                                              "Content-Digest": "sha-256=:SEUwsem6Rc6MnAQugn53fBfDlrpyPcC3bjTVqX5el+c=:"])
         try expect(conflictStatus == 409, "UP-003 conflicting bytes for a received part")
         let (completeStatus, completeData) = try await request("POST", "/v1/uploads/" + uploadID + "/complete",
                                                                 token: tokenA, body: "{}")
@@ -333,27 +344,27 @@ struct SwiftConformance {
 
         let fullDownload = try await downloadRequest("/v1/recordings/" + recordingID + "/content", token: tokenA)
         let fullETag = fullDownload.2["etag"] ?? ""
-        try expect(fullDownload.0 == 200 && String(decoding: fullDownload.1, as: UTF8.self) == "abc" &&
+        try expect(fullDownload.0 == 200 && fullDownload.1 == data &&
                    fullETag == "\"sha256-" + expectedSHA + "\"" &&
-                   fullDownload.2["content-length"] == "3" &&
+                   fullDownload.2["content-length"] == "46" &&
                    fullDownload.2["accept-ranges"] == "bytes" &&
-                   fullDownload.2["content-digest"] == "sha-256=:ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=:",
+                   fullDownload.2["content-digest"] == digest,
                    "DL-001 full download carries verified bytes, size, ETag and Content-Digest")
         let rangeDownload = try await downloadRequest("/v1/recordings/" + recordingID + "/content", token: tokenA,
-            headers: ["Range": "bytes=1-2", "If-Range": fullETag])
-        try expect(rangeDownload.0 == 206 && String(decoding: rangeDownload.1, as: UTF8.self) == "bc" &&
-                   rangeDownload.2["content-range"] == "bytes 1-2/3" &&
+            headers: ["Range": "bytes=1-45", "If-Range": fullETag])
+        try expect(rangeDownload.0 == 206 && rangeDownload.1 == Data(data.dropFirst()) &&
+                   rangeDownload.2["content-range"] == "bytes 1-45/46" &&
                    rangeDownload.2["etag"] == fullETag &&
-                   rangeDownload.2["content-digest"] == "sha-256=:Hgu9bGhroFC46wP/7txk/cnYCUf86CGrvl1tyNJSxaw=:",
+                   rangeDownload.2["content-digest"] == "sha-256=:XlKUMLYt+LOq1pR7PuvzOugYWqd6ci82/CQ4FHoqg0w=:",
                    "DL-004 range download and resume validators")
         let staleRange = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenA,
             headers: ["Range": "bytes=1-2", "If-Range": "\"stale\""])
-        try expect(staleRange.0 == 200 && String(decoding: staleRange.1, as: UTF8.self) == "abc",
+        try expect(staleRange.0 == 200 && staleRange.1 == data,
                    "DL-005 stale If-Range restarts from full representation")
-        var assembled = Data([0x61])
+        var assembled = Data([data[0]])
         assembled.append(rangeDownload.1)
-        try expect(assembled == fullDownload.1 && assembled == Data("abc".utf8) && assembled.count == 3 &&
-                   expectedSHA == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        try expect(assembled == fullDownload.1 && assembled == data && assembled.count == 46 &&
+                   expectedSHA == "4aebda3a657a0d8f532d11ceacb1679081d7bdf7d7d301a53f1096af3580be91",
                    "DL-007 resumed bytes match the known complete byte count and SHA-256 fixture")
         let crossDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenB)
         try expect(crossDownload.0 == 404, "DL-003 cross-subject download is hidden")
@@ -495,28 +506,31 @@ struct SwiftConformance {
                    "SIZE-001 oversized JSON is rejected before buffering")
 
         if !liveServer {
+        let expiryData = abc
+        let expirySHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        let expiryRangeHeaders = ["Content-Range": "bytes 0-2/3", "Content-Digest": "sha-256=:ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=:"]
         let (expiryRecordingStatus, expiryRecordingData) = try await request("POST", "/v1/recordings", token: tokenA,
             body: "{}", headers: ["Idempotency-Key": "adapter-swift-expiry-recording-0001"])
         try expect(expiryRecordingStatus == 201, "UP-009 expiry recording create")
         let expiryRecordingID = try field(expiryRecordingData, "recording_id")
-        let expiryUploadBody = "{\"expected_size_bytes\":3,\"expected_sha256\":\""+expectedSHA+"\"}"
+        let expiryUploadBody = "{\"expected_size_bytes\":3,\"expected_sha256\":\"" + expirySHA + "\"}"
         let (expiryUploadStatus, expiryUploadData) = try await request("POST", "/v1/recordings/" + expiryRecordingID + "/uploads",
             token: tokenA, body: expiryUploadBody, headers: ["Idempotency-Key": "adapter-swift-expiry-upload-0001"])
         try expect(expiryUploadStatus == 201, "UP-009 expiry upload create")
         let expiryUploadID = try field(expiryUploadData, "upload_id")
         let (expiryPartStatus, _) = try await request("PUT", "/v1/uploads/" + expiryUploadID + "/parts/1",
-            token: tokenA, raw: abc, headers: rangeHeaders)
+            token: tokenA, raw: expiryData, headers: expiryRangeHeaders)
         try expect(expiryPartStatus == 200, "UP-009 part staged before expiry")
         try expect(!mockControlToken.isEmpty, "UP-009 mock clock control token must be configured")
         let (clockStatus, clockData) = try await request("POST", "/__test/clock", token: mockControlToken,
-            body: #"{"now":"2026-01-01T01:00:00Z"}"#, autoIdempotency: false)
+            body: #"{\"now\":\"2026-01-01T01:00:00Z\"}"#, autoIdempotency: false)
         try expect(clockStatus == 200, "UP-009 advance mock clock to expires_at: " + String(decoding: clockData, as: UTF8.self))
         let (expiredStatus, expiredData) = try await request("GET", "/v1/uploads/" + expiryUploadID, token: tokenA)
         let expiredBody = String(decoding: expiredData, as: UTF8.self)
         try expect(expiredStatus == 200 && expiredBody.contains("\"state\":\"expired\"") &&
                    expiredBody.contains("\"part_number\":1"), "UP-009 GET exposes expired state and staged receipt")
         let (expiredPartStatus, expiredPartData) = try await request("PUT", "/v1/uploads/" + expiryUploadID + "/parts/1",
-            token: tokenA, raw: abc, headers: rangeHeaders)
+            token: tokenA, raw: expiryData, headers: expiryRangeHeaders)
         try expect(expiredPartStatus == 409 && String(decoding: expiredPartData, as: UTF8.self).contains("STATE_CONFLICT"),
                    "UP-009 expired upload rejects part writes")
         let (expiredCompleteStatus, expiredCompleteData) = try await request("POST", "/v1/uploads/" + expiryUploadID + "/complete",
