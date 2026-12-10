@@ -149,3 +149,31 @@ Each file decision has:
 An unavailable, malformed, or disagreeing hash implementation aborts Preview as `VALIDATION_ERROR`; it is never converted into a file conflict. The result explicitly reports `no_writes: true`, an empty operations list, and an empty conflict list.
 
 CLI Apply requires the exact `plan_id` returned by a prior READY Preview through `--expected-plan-id`. It recomputes Preview, compares the plan ID, re-reads the source and destination, recomputes the plan again, and compares the plan ID before the first Issue, branch, blob, tree, commit, ref, or PR write. Any plan or destination-base change returns `STALE_PREVIEW` / `STALE_DESTINATION` without proceeding. Existing `AGENTS.md` content remains additive: catalog guidance may be appended, but local instructions are not replaced.
+
+
+## Gateway child binding and composite digest
+
+The Gateway Skill runs in `BOOTSTRAP_CHILD` mode and is strictly read-only. Its response is accepted only when the parent verifies all of the following against the same Preview:
+
+- exact source repository, numeric repository ID, public/private visibility, optional App ID (null only when explicitly pinned as null), immutable commit and Skill version from Bootstrap's pinned locator and Skill lock;
+- `source_qualification.status=VERIFIED` and `target_scope.status=VERIFIED`;
+- exact target repository, default branch and destination base SHA;
+- exactly three allowed Gateway-owned artifacts, with source paths, `externally-managed` ownership, regular-file modes, base64 content and SHA-256 digests;
+- locator/lock parity with the pinned Gateway source; a capability migration base selected from the destination's exact immutable Skill-lock ref (`gateway-capabilities-v1` at `1e7789d9948655adafc62615d00926d4049377cb` or `gateway-capabilities-v2` at `bf0f9a8904b66ce827e7790f3b22be2c32b8b141` or `615e6e0984dedf5e53482ea3496f52fda0089c64` (the template blob is byte-identical));
+
+`build_gateway_child_plan` validates the child response and plans only the three Gateway-owned paths. `combine_composite_plan` rejects path ownership overlap and binds both plans, reconciliation evidence, file owners, before/after hashes and modes, routing-section digest, and compact AGENTS evidence. `canonical_plan_document` refuses to produce a digest unless the child result and AGENTS integration are both READY. The digest is computed over canonical UTF-8 JSON with sorted keys and compact separators.
+
+Apply must receive the same child result and expected Preview ID. It rereads the destination default-branch SHA, rebuilds both child plans and the composite digest, and writes one reviewable PR only if the recomputed plan is identical. The child itself never creates a branch, issue, commit, PR, workflow run or merge.
+
+
+For the legacy consumer AGENTS layout, the exact known Gateway operations pointer can be compacted without touching surrounding project instructions. The replacement explicitly directs agents to read the Gateway lock/config through the canonical capability document and preserves the existing capability-status pointer and read-only task restriction. Any edited/unknown line is left untouched; no general-purpose text shortening is allowed. The 6500-character ceiling is checked after the exact replacement.
+
+
+Gateway-backed adoption must complete GH-022 (`gateway.instance.qualify`) before GH-021 Preview. The qualification attestation is `GATEWAY_INSTANCE_QUALIFIED`; the `required_permissions` evidence must match the requested operation. A missing or stale qualification blocks execution.
+
+
+## BOOTSTRAP_CHILD result contract
+
+The Gateway adapter must return a schema-versioned wrapper with `mode: BOOTSTRAP_CHILD` and `status: READY` only after GH-022 qualification succeeds and all child files are validated. Include the sanitized `qualification` object with `status: GATEWAY_INSTANCE_QUALIFIED`, exact Gateway and target repository identities, verified App ID and installation ID, granted permissions, and `required_permissions: {"contents":"read"}`. Also include matching `source_qualification`, `target_scope` (including target repository ID, visibility, installation ID, and the Preview's exact destination SHA), `target` (default branch and destination SHA), and the pinned `source` identity.
+
+The `files` array must contain exactly the three `bootstrap_child_files` destinations from the pinned Gateway manifest. Each entry carries the exact source path, destination path, parent-manifest ownership (`externally-managed`), Git mode, SHA-256, and base64-encoded bytes. The result also includes an `execution` object proving that it created no Issue, branch, commit, PR, workflow run, or merge. Bootstrap independently validates this contract and includes the qualification evidence, file digests, migration-base choice, and complete AGENTS routing integration in the composite digest. Any missing field, permission mismatch, target mismatch, or write-capable child execution blocks Preview and Apply.
