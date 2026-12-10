@@ -340,7 +340,8 @@ struct SwiftConformance {
         let (completeStatus, completeData) = try await request("POST", "/v1/uploads/" + uploadID + "/complete",
                                                                 token: tokenA, body: "{}")
         let completeBody = String(decoding: completeData, as: UTF8.self)
-        try expect(completeStatus == 200 && completeBody.contains("\"state\":\"available\""), "UP-007 independently verified full-object digest")
+        try expect(completeStatus == 200 && completeBody.contains("\"state\":\"available\""),
+                   "UP-007 independently verified full-object digest: " + String(completeStatus) + " " + completeBody)
 
         let fullDownload = try await downloadRequest("/v1/recordings/" + recordingID + "/content", token: tokenA)
         let fullETag = fullDownload.2["etag"] ?? ""
