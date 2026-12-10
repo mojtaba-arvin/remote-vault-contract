@@ -51,6 +51,7 @@ private fun call(method: String, path: String, token: String? = null, body: Byte
     if (token != null) builder.header("Authorization", "Bearer $token")
     if (method == "POST" && autoIdempotency) builder.header("Idempotency-Key", idem)
     headers.forEach { (key, value) -> builder.setHeader(key, value) }
+    // Upload-part PUT bodies are raw bytes, not JSON.
     if (method == "PUT") builder.header("Content-Type", "application/octet-stream")
     else if (body != null) builder.header("Content-Type", "application/json")
     val publisher = body?.let { HttpRequest.BodyPublishers.ofByteArray(it) } ?: HttpRequest.BodyPublishers.noBody()
