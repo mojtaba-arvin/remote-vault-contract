@@ -243,7 +243,7 @@ fun main() {
     val conflict = call("PUT", "/v1/uploads/$uploadID/parts/1", tokenA, different,
         mapOf("Content-Range" to "bytes 0-45/46", "Content-Digest" to digestHeader(different)))
     expect(conflict.statusCode() == 409, "UP-003 conflicting bytes for a received part")
-    val complete = call("POST", "/v1/uploads/$uploadID/complete", tokenA, json("{}"))
+    val complete = call("POST", "/v1/uploads/$uploadID/complete", tokenA)
     expect(complete.statusCode() == 200 && complete.body().contains("\"state\":\"available\""),
         "UP-007 independently verified full-object digest: ${complete.statusCode()} ${complete.body()}")
 
@@ -308,7 +308,8 @@ fun main() {
     val mismatchUploadID = field(mismatchUpload.body(), "upload_id") ?: error("missing mismatch upload ID")
     expect(call("PUT", "/v1/uploads/$mismatchUploadID/parts/1", tokenA, digestProbeData,
         mapOf("Content-Range" to "bytes 0-15/16", "Content-Digest" to "sha-256=:YVqaZjjB/BxegUMsh8Yvm9AcIlKuE4PumOuwZtFl3Jw=:")).statusCode() == 200, "valid part with mismatched whole-object declaration")
-    val mismatchComplete = call("POST", "/v1/uploads/$mismatchUploadID/complete", tokenA, json("{}"), mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-complete-0001"))
+    val mismatchComplete = call("POST", "/v1/uploads/$mismatchUploadID/complete", tokenA,
+        headers = mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-complete-0001"))
     expect(mismatchComplete.statusCode() == 422, "UP-007 mismatched full-object digest must fail: "+mismatchComplete.statusCode()+" "+mismatchComplete.body())
     expect(call("GET", "/v1/recordings/$mismatchRecordingID", tokenA).body().contains("uploading"), "failed integrity check must not publish recording")
 
@@ -411,8 +412,8 @@ fun main() {
         val expiredPart = call("PUT", "/v1/uploads/$expiryUploadID/parts/1", tokenA, expiryData, expiryRange)
         expect(expiredPart.statusCode() == 409 && expiredPart.body().contains("STATE_CONFLICT"),
             "UP-009 expired upload rejects part writes")
-        val expiredComplete = call("POST", "/v1/uploads/$expiryUploadID/complete", tokenA, json("{}"),
-            mapOf("Idempotency-Key" to "adapter-kotlin-expiry-complete-0001"))
+        val expiredComplete = call("POST", "/v1/uploads/$expiryUploadID/complete", tokenA,
+            headers = mapOf("Idempotency-Key" to "adapter-kotlin-expiry-complete-0001"))
         expect(expiredComplete.statusCode() == 409 && expiredComplete.body().contains("STATE_CONFLICT"),
             "UP-009 expired upload rejects finalization")
     }
