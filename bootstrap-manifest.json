@@ -238,17 +238,17 @@
       },
       ".github/agent-capabilities.md": {
         "owner": "externally-managed",
-        "sha256": "c2aac441aa254277835e21426f060b442963d950352e2d601a0d2ab7c99c6617",
+        "sha256": "34252415bed39eb76328f8d775dfe03b29ce5ac8203e3598dbf854ed360cb435",
         "source_path": "templates/agent-capabilities.md"
       },
       ".github/agent-gateway-skill.json": {
         "owner": "externally-managed",
-        "sha256": "dcc3d779383ed746667d4d01994d2f347577b2d8c5d8cc522174d96594a290ff",
+        "sha256": "8e3f1d0683793037da91d97c9b8e18b7a68e77c6b90249cfdd9937bcaeb351a2",
         "source_path": "templates/target-agent-skill.json"
       },
       ".github/agent-gateway.json": {
         "owner": "externally-managed",
-        "sha256": "6c3b067b16dae9e984088020a1a4e0af431e67f9869e3581d194cf4f2074dce0",
+        "sha256": "761ddbc36e0cb5eaed5a55cbbfc289dd2fe5fb2e1c05fc905fd34be0974ab49d",
         "source_path": "templates/target-agent-gateway.json"
       },
       ".github/agent-policy.json": {
