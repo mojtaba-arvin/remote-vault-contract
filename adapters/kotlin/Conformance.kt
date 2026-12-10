@@ -51,7 +51,8 @@ private fun call(method: String, path: String, token: String? = null, body: Byte
     if (token != null) builder.header("Authorization", "Bearer $token")
     if (method == "POST" && autoIdempotency) builder.header("Idempotency-Key", idem)
     headers.forEach { (key, value) -> builder.setHeader(key, value) }
-    if (body != null && method != "PUT") builder.header("Content-Type", "application/json")
+    if (method == "PUT") builder.header("Content-Type", "application/octet-stream")
+    else if (body != null) builder.header("Content-Type", "application/json")
     val publisher = body?.let { HttpRequest.BodyPublishers.ofByteArray(it) } ?: HttpRequest.BodyPublishers.noBody()
     val request = when (method) {
         "GET" -> builder.GET().build()
@@ -221,7 +222,8 @@ fun main() {
         "PUT", "/v1/uploads/$digestProbeID/parts/1", tokenA, digestProbeData,
         mapOf("Content-Range" to "bytes 0-15/16", "Content-Digest" to "sha-256=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:"),
     )
-    expect(badDigest.statusCode() == 422, "UP-005 invalid part digest must fail")
+    expect(badDigest.statusCode() == 422,
+        "UP-005 invalid part digest must fail: ${badDigest.statusCode()} ${badDigest.body()}")
     expect(call("DELETE", "/v1/uploads/$digestProbeID", tokenA).statusCode() == 202,
         "UP-005 digest probe upload is cancelled")
     val range = mapOf("Content-Range" to "bytes 0-2/3", "Content-Digest" to digestHeader(data))
