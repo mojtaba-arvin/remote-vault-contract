@@ -6,9 +6,9 @@
     "repository_config": ".github/agent-gateway.json",
     "repository_field": "gateway_repository",
     "ref_field": "gateway_ref",
-    "ref": "e721f160ef7e7b53dd0edd05eba1a95e88455751",
+    "ref": "6ec2cf505cae86b296542a37fabaeaeb2d3ca254",
     "path": "skills/github-agent-gateway/SKILL.md",
     "version_file": "VERSION"
   },
-  "version": "0.1.0-dev.15"
+  "version": "0.1.0-dev.16"
 }
