@@ -338,7 +338,7 @@ struct SwiftConformance {
                                                               "Content-Digest": "sha-256=:1XyHdHeGw40FlSxWJ4aWFkONN8xFMAfHvgUabb9M6cA=:"])
         try expect(conflictStatus == 409, "UP-003 conflicting bytes for a received part")
         let (completeStatus, completeData) = try await request("POST", "/v1/uploads/" + uploadID + "/complete",
-                                                                token: tokenA, body: "{}")
+                                                                token: tokenA)
         let completeBody = String(decoding: completeData, as: UTF8.self)
         try expect(completeStatus == 200 && completeBody.contains("\"state\":\"available\""),
                    "UP-007 independently verified full-object digest: " + String(completeStatus) + " " + completeBody)
@@ -416,7 +416,7 @@ struct SwiftConformance {
                       "Content-Digest": "sha-256=:YVqaZjjB/BxegUMsh8Yvm9AcIlKuE4PumOuwZtFl3Jw=:"])
         try expect(mismatchPartStatus == 200, "valid part with mismatched whole-object declaration")
         let (mismatchCompleteStatus, mismatchCompleteData) = try await request("POST", "/v1/uploads/" + mismatchUploadID + "/complete",
-            token: tokenA, body: "{}", headers: ["Idempotency-Key": "adapter-swift-mismatch-complete-0001"])
+            token: tokenA, headers: ["Idempotency-Key": "adapter-swift-mismatch-complete-0001"])
         try expect(mismatchCompleteStatus == 422, "UP-007 mismatched full-object digest must fail: " + String(decoding: mismatchCompleteData, as: UTF8.self))
         let (mismatchGetStatus, mismatchGetData) = try await request("GET", "/v1/recordings/" + mismatchRecordingID, token: tokenA)
         try expect(mismatchGetStatus == 200 && String(decoding: mismatchGetData, as: UTF8.self).contains("uploading"),
@@ -535,7 +535,7 @@ struct SwiftConformance {
         try expect(expiredPartStatus == 409 && String(decoding: expiredPartData, as: UTF8.self).contains("STATE_CONFLICT"),
                    "UP-009 expired upload rejects part writes")
         let (expiredCompleteStatus, expiredCompleteData) = try await request("POST", "/v1/uploads/" + expiryUploadID + "/complete",
-            token: tokenA, body: "{}", headers: ["Idempotency-Key": "adapter-swift-expiry-complete-0001"])
+            token: tokenA, headers: ["Idempotency-Key": "adapter-swift-expiry-complete-0001"])
         try expect(expiredCompleteStatus == 409 && String(decoding: expiredCompleteData, as: UTF8.self).contains("STATE_CONFLICT"),
                    "UP-009 expired upload rejects finalization")
         }
