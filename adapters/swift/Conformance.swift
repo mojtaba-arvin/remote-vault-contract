@@ -404,7 +404,7 @@ struct SwiftConformance {
             headers: ["Idempotency-Key": "adapter-swift-mismatch-recording-0001"])
         try expect(mismatchRecordingStatus == 201, "mismatch recording create")
         let mismatchRecordingID = try field(mismatchRecordingData, "recording_id")
-        let mismatchUploadBody = #"{\"expected_size_bytes\":16,\"expected_sha256\":\"3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282\",\"content_type_hint\":\"audio/wav\"}"#
+        let mismatchUploadBody = #"{ "expected_size_bytes": 16, "expected_sha256": "3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282", "content_type_hint": "audio/wav" }"#
         let (mismatchUploadStatus, mismatchUploadData) = try await request("POST", "/v1/recordings/" + mismatchRecordingID + "/uploads",
             token: tokenA, body: mismatchUploadBody,
             headers: ["Idempotency-Key": "adapter-swift-mismatch-upload-0001"])
