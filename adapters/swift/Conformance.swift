@@ -383,7 +383,7 @@ struct SwiftConformance {
             headers: ["Range": "bytes=bad"])
         try expect(malformedRange.0 == 416, "DL-006 malformed ranges are rejected")
         let unsatisfiableRange = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenA,
-            headers: ["Range": "bytes=9-10"])
+            headers: ["Range": "bytes=46-47"])
         try expect(unsatisfiableRange.0 == 416, "DL-006 unsatisfiable ranges are rejected")
         let unavailableRecording = try await request("POST", "/v1/recordings", token: tokenA, body: "{}",
             headers: ["Idempotency-Key": "adapter-swift-download-unavailable-0001"])
