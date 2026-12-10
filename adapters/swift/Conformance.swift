@@ -523,7 +523,7 @@ struct SwiftConformance {
         try expect(expiryPartStatus == 200, "UP-009 part staged before expiry")
         try expect(!mockControlToken.isEmpty, "UP-009 mock clock control token must be configured")
         let (clockStatus, clockData) = try await request("POST", "/__test/clock", token: mockControlToken,
-            body: #"{\"now\":\"2026-01-01T01:00:00Z\"}"#, autoIdempotency: false)
+            body: "{\"now\":\"2026-01-01T01:00:00Z\"}", autoIdempotency: false)
         try expect(clockStatus == 200, "UP-009 advance mock clock to expires_at: " + String(decoding: clockData, as: UTF8.self))
         let (expiredStatus, expiredData) = try await request("GET", "/v1/uploads/" + expiryUploadID, token: tokenA)
         let expiredBody = String(decoding: expiredData, as: UTF8.self)
