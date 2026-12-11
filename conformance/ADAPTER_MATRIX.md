@@ -26,7 +26,7 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 
 ## Session-only live mode
 
-Kotlin and Swift also expose `REMOTE_VAULT_SESSION_ONLY=true`, which executes AUTH-001 and SESS-001/002 using separate `REMOTE_VAULT_SESSION_TOKEN_A/B` credentials. CI runs this isolated mode against the mock server before the full adapter suite. A live Ghif execution has not yet been performed; the mode revokes session A and must use disposable identities. The full mutating conformance adapters also reject non-loopback targets unless both `REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true` and `REMOTE_VAULT_DISPOSABLE_IDENTITIES=true` are set. CI always uses the deterministic loopback mock; no live device-write execution is claimed.
+Kotlin and Swift also expose `REMOTE_VAULT_SESSION_ONLY=true`, which executes AUTH-001 and SESS-001/002 using separate `REMOTE_VAULT_SESSION_TOKEN_A/B` credentials. CI runs this isolated mode against the mock server before the full adapter suite. Live Ghif execution has been performed against disposable identities; the mode revokes session A and must never target production. The full mutating conformance adapters also reject non-loopback targets unless both `REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true` and `REMOTE_VAULT_DISPOSABLE_IDENTITIES=true` are set. Exact-current-main run [#48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885) on Ghif SHA `0309999c847e97e39637b92f417db3709768066c` passed 49/49 applicable Kotlin and 49/49 Swift cases using four disposable identities and immutable PostgreSQL/MinIO/toolchain inputs. This is partial live adapter evidence; it does not execute all IDN-001..014 or CRY-001..016 cases and does not close production security gates #18–#21.
 
 ## Production-deferred cases
 
@@ -42,3 +42,12 @@ The production security profiles and evidence gates are split across #18 (identi
 The Go server is an in-memory deterministic fixture; it cannot prove durable object storage, production authentication, worker crash recovery, backup expiry or provider-side erasure. Kotlin and Swift adapters use the same local mock service and synthetic values.
 
 The mock-specific UP-008 test simulates a client losing the PUT response after the server accepted the part, then verifies that GET upload state exposes the received part. It does not claim process-crash durability.
+
+
+## Exact-current-main evidence (2026-12-11)
+
+- Ghif target: `main` at `0309999c847e97e39637b92f417db3709768066c`.
+- Correlation: Gateway request [#2835](https://github.com/mojtaba-arvin/github-agent-gateway/issues/2835); exact workflow run [#48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885).
+- Result: Kotlin 49/49 applicable cases passed; Swift 49/49 applicable cases passed; four disposable identities; disposable PostgreSQL and MinIO; immutable image/toolchain digests recorded; cleanup completed.
+- The live suite exercises the implemented session/device, upload, pagination, idempotency, size, download and deletion projections that apply to the pinned contract. It does **not** prove the full identity profile, CRY-001..016, production key operations, provider erasure, off-host backup expiry or production RPO/RTO.
+- Ghif PR #188's separate restore drill run [#48817501877](https://github.com/mojtaba-arvin/ghif/actions/runs/48817501877) provides disposable PostgreSQL/MinIO replay, partial-failure retry, repeated idempotency, tenant isolation and legal-hold lifecycle evidence. It does not substitute for provider receipts or production backup-expiry evidence.
