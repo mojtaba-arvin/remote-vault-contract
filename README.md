@@ -74,7 +74,7 @@ REMOTE_VAULT_SESSION_TOKEN_B="$REMOTE_VAULT_SESSION_TOKEN_B" \
 /tmp/remote-vault-swift
 ```
 
-CI runs this mode against the deterministic mock server. A live Ghif run is not yet recorded. Passing this subset does not establish full contract or stable-v1 compatibility.
+CI runs this mode against the deterministic mock server. Full live Ghif conformance has also passed on the exact final head of Ghif PR #184 (`e12cec0e5800f550d97cbd1c9f2ae7e718051a73`) in [run #48810426965](https://github.com/mojtaba-arvin/ghif/actions/runs/48810426965), using disposable PostgreSQL/MinIO and four synthetic identities. That PR head and current Ghif main `f73f8688706656ede5a94e6789f84f18698b9208` have identical Git tree `fb3fb6c4beb753b9eb0ce9b39b9695eefe6d38c6`; the run is still recorded against the PR SHA, not the current main SHA. The exact-current-main Gateway-correlated rerun remains tracked in [issue #24](https://github.com/mojtaba-arvin/remote-vault-contract/issues/24). Passing this subset or a PR-head run does not establish stable-v1 compatibility.
 
 The public vectors still require the target implementation to expose the contract routes and semantics. Current Ghif route differences are tracked in [the compatibility map](docs/integrations/GHIF_COMPATIBILITY.md) and implementation work in [Ghif #99](https://github.com/mojtaba-arvin/ghif/issues/99).
 
