@@ -26,26 +26,26 @@ Relevant source at the audited Ghif SHA:
 
 The table covers all 18 operations in the audited OpenAPI document. “Implemented” means the corresponding opt-in HTTP route and handler exist in the audited Ghif source; it does not mean every production security or operational acceptance gate is closed.
 
-| Contract operation | Public contract route | Ghif route after `/remote-vault` mount | Route status | Remaining semantic / evidence boundary |
+| Contract operation | Public contract route | Ghif route after `/remote-vault` mount | Route status | Contract HTTP success / key failure statuses | Remaining semantic / evidence boundary |
 |---|---|---|---|---|
-| `getCurrentSession` | `GET /v1/session` | Same | Implemented | Uses the verified bearer principal and returns the Remote Vault session projection. Identity key trust, revocation freshness and production scope acceptance remain #18. |
-| `revokeCurrentSession` | `DELETE /v1/session` | Same | Implemented | Revokes the current session through Ghif's identity service. |
-| `requestAccountDeletion` | `POST /v1/account/deletions` | Same | Implemented | Uses the deletion receipt and idempotency key. Production receipt/key lifecycle, provider erasure and backup retention evidence remain #20/#21. |
-| `getAccountDeletionStatus` | `GET /v1/account/deletions/status` | Same | Implemented | Receipt-authenticated polling is implemented. A local projection is not proof of provider erasure or off-host backup expiry. |
-| `listDevices` | `GET /v1/devices` | Same | Implemented | Lists only active devices belonging to the authenticated subject. |
-| `registerDevice` | `POST /v1/devices` | Same | Implemented | Subject-scoped idempotency and conflicting-key rejection are implemented; live conformance is covered by the disposable adapter suite. |
-| `revokeDevice` | `DELETE /v1/devices/{device_id}` | Same | Implemented | Owner-scoped, repeatable revocation; bound sessions are invalidated. |
-| `createRecording` | `POST /v1/recordings` | Same | Implemented | Metadata-only creation is PostgreSQL-backed and idempotent. Declared metadata is not treated as verified media facts. |
-| `listRecordings` | `GET /v1/recordings` | Same | Implemented | Stable subject-scoped ordering and authenticated, expiring cursors are implemented. |
-| `getRecording` | `GET /v1/recordings/{recording_id}` | Same | Implemented | Subject-scoped lookup; unknown and cross-subject IDs are non-enumerating. |
-| `deleteRecording` | `DELETE /v1/recordings/{recording_id}` | Same | Implemented | Returns an asynchronous deletion projection; provider and backup completion remain external evidence. |
-| `downloadRecordingContent` | `GET /v1/recordings/{recording_id}/content` | Same | Implemented | Authenticated same-origin media path, range and digest behavior are present. Real-provider, origin, quota and deletion-race acceptance remain deployment concerns. |
-| `createUpload` | `POST /v1/recordings/{recording_id}/uploads` | Same | Implemented | Attaches a resumable upload to an existing metadata recording. |
-| `getUpload` | `GET /v1/uploads/{upload_id}` | Same | Implemented | Returns upload state and received-part receipts. |
-| `cancelUpload` | `DELETE /v1/uploads/{upload_id}` | Same | Implemented | Prevents further upload work and schedules cleanup; durable cleanup/restart acceptance remains #19. |
-| `putUploadPart` | `PUT /v1/uploads/{upload_id}/parts/{part_number}` | Same | Implemented | Enforces byte-range, content-length and RFC 9530 `Content-Digest` semantics; durable acknowledgement and crash recovery remain #19. |
-| `completeUpload` | `POST /v1/uploads/{upload_id}/complete` | Same | Implemented | Verifies the complete object and integrity before publication. Retry/recovery and production durability remain #19. |
-| `getDeletionStatus` | `GET /v1/recording-deletions/{deletion_id}` | Same | Implemented | Exposes the recording-deletion projection; provider erasure and backup expiry are not inferred from local completion. |
+| `getCurrentSession` | `GET /v1/session` | Same | Implemented | 200; 401 | Uses the verified bearer principal and returns the Remote Vault session projection. Identity key trust, revocation freshness and production scope acceptance remain #18. |
+| `revokeCurrentSession` | `DELETE /v1/session` | Same | Implemented | 204; 401 | Revokes the current session through Ghif's identity service. |
+| `requestAccountDeletion` | `POST /v1/account/deletions` | Same | Implemented | 202; 409 | Authenticated initial request; receipt + idempotency key. A receipt-bound retry may be replayed after session revocation. Production receipt/key lifecycle, provider erasure and backup retention evidence remain #20/#21. |
+| `getAccountDeletionStatus` | `GET /v1/account/deletions/status` | Same | Implemented | 200; 401 | Receipt-authenticated polling (`X-Deletion-Receipt`); no bearer session is required. A local projection is not proof of provider erasure or off-host backup expiry. |
+| `listDevices` | `GET /v1/devices` | Same | Implemented | 200 | Lists only active devices belonging to the authenticated subject. |
+| `registerDevice` | `POST /v1/devices` | Same | Implemented | 201; 200 replay; 409 | Subject-scoped idempotency and conflicting-key rejection are implemented; live conformance is covered by the disposable adapter suite. |
+| `revokeDevice` | `DELETE /v1/devices/{device_id}` | Same | Implemented | 204; 404 | Owner-scoped, repeatable revocation; bound sessions are invalidated. |
+| `createRecording` | `POST /v1/recordings` | Same | Implemented | 201; 200 replay; 409 | Metadata-only creation is PostgreSQL-backed and idempotent. Declared metadata is not treated as verified media facts. |
+| `listRecordings` | `GET /v1/recordings` | Same | Implemented | 200 | Stable subject-scoped ordering and authenticated, expiring cursors are implemented. |
+| `getRecording` | `GET /v1/recordings/{recording_id}` | Same | Implemented | 200; 404 | Subject-scoped lookup; unknown and cross-subject IDs are non-enumerating. |
+| `deleteRecording` | `DELETE /v1/recordings/{recording_id}` | Same | Implemented | 202; 404 | Returns an asynchronous deletion projection; provider and backup completion remain external evidence. |
+| `downloadRecordingContent` | `GET /v1/recordings/{recording_id}/content` | Same | Implemented | 200; 206; 401/404/409/413/416 | Authenticated same-origin media path, range and digest behavior are present. Real-provider, origin, quota and deletion-race acceptance remain deployment concerns. |
+| `createUpload` | `POST /v1/recordings/{recording_id}/uploads` | Same | Implemented | 201; 200 replay; 409; 413 | Attaches a resumable upload to an existing metadata recording. |
+| `getUpload` | `GET /v1/uploads/{upload_id}` | Same | Implemented | 200; 404 | Returns upload state and received-part receipts. |
+| `cancelUpload` | `DELETE /v1/uploads/{upload_id}` | Same | Implemented | 202; 404 | Prevents further upload work and schedules cleanup; durable cleanup/restart acceptance remains #19. |
+| `putUploadPart` | `PUT /v1/uploads/{upload_id}/parts/{part_number}` | Same | Implemented | 200; 409; 413; 422 | Enforces byte-range, content-length and RFC 9530 `Content-Digest` semantics; durable acknowledgement and crash recovery remain #19. |
+| `completeUpload` | `POST /v1/uploads/{upload_id}/complete` | Same | Implemented | 200; 202; 409; 422 | Verifies the complete object and integrity before publication. Retry/recovery and production durability remain #19. |
+| `getDeletionStatus` | `GET /v1/recording-deletions/{deletion_id}` | Same | Implemented | 200; 404 | Exposes the recording-deletion projection; provider erasure and backup expiry are not inferred from local completion. |
 
 The route registration is explicit in [`NewRemoteVaultRecordingHandlerWithUploads`](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/recordings/remote_vault_http.go) and [`NewRemoteVaultProjectionHandler`](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/identity/http.go). The main router mounts these handlers under `/remote-vault` only when the opt-in flag and authentication are enabled.
 
