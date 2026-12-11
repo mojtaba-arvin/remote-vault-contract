@@ -49,6 +49,22 @@ The table covers all 18 operations in the audited OpenAPI document. “Implement
 
 The route registration is explicit in [`NewRemoteVaultRecordingHandlerWithUploads`](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/recordings/remote_vault_http.go) and [`NewRemoteVaultProjectionHandler`](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/identity/http.go). The main router mounts these handlers under `/remote-vault` only when the opt-in flag and authentication are enabled.
 
+### Request/response headers and authorization crosswalk
+
+The OpenAPI security default is bearer authentication. Ghif validates the signed identity and derives the subject from the token; client-supplied user IDs do not authorize resource access. `GET /v1/account/deletions/status` is the deliberate exception: it has `security: []` and uses the high-entropy `X-Deletion-Receipt` as its polling credential. The initial `POST /v1/account/deletions` is authenticated; a receipt/idempotency-bound retry can be replayed after the session has been revoked.
+
+| Operation group | Contract request headers / parameters | Contract response headers / behavior |
+|---|---|---|
+| Session and ordinary protected reads/writes | `Authorization: Bearer`; no client-selected subject | Identity, upload and deletion responses are non-cacheable; `X-Request-Id` is returned for diagnostics. |
+| Account deletion request | `Authorization: Bearer`, `Idempotency-Key`, `X-Deletion-Receipt`; JSON body requires `confirm: true` | `202` with deletion status; replay/conflict is distinguished. |
+| Account deletion polling | `X-Deletion-Receipt`; no bearer token | `200` with status or `401` for an invalid receipt. |
+| Device registration, recording creation, upload creation and upload completion | `Idempotency-Key` on each creating POST; upload creation also carries the recording ID path parameter | First creation and exact replay are distinguished by `201` / `200`; conflicting reuse is `409`. |
+| Recording list | `limit` (1–100, default 20) and opaque `cursor` query parameters | Stable page, opaque `next_cursor`, and applied `limit`. |
+| Upload part transfer | Exact `Content-Length`, `Content-Range` and RFC 9530 `Content-Digest: sha-256=:...:`; legacy `Digest` is not a substitute | `200` on accepted/replayed part; conflicts, size errors and digest mismatch use `409`, `413` and `422` respectively. |
+| Media download | `Authorization: Bearer`; optional single `Range` and `If-Range` | `200` or `206`, strong `ETag`, `Content-Length`, `Accept-Ranges`, `Content-Digest`, `Cache-Control: private, no-store`; a partial response includes `Content-Range`. Unsatisfiable range is `416` with `Content-Range: bytes */total`. |
+
+The contract error object is `error.code`, `error.message`, `error.retryable` and `error.request_id`; the HTTP response also carries `X-Request-Id`. Ghif must preserve stable public codes and retryability while keeping SQL, storage and provider diagnostics private. This crosswalk records the public draft requirements; production acceptance remains gated by the issue evidence listed below.
+
 ## 3. Cross-cutting semantic assessment
 
 ### Identity and tenant isolation
