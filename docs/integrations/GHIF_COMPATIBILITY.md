@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-12-11  
 **Contract revision:** `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d` (`1.0.0-draft.7`)  
-**Ghif main revision audited:** `cdb4be79896bb3026533aa8bcdeeafee6f8837fd`  
+**Ghif main revision audited:** `f73f8688706656ede5a94e6789f84f18698b9208`  
 **Assessment:** source-level route and behavior audit. This is not a production-conformance or stable-v1 approval.
 
 ## 1. Ownership and deployment boundary
@@ -12,15 +12,19 @@ The Remote Vault repository owns the provider-neutral HTTP contract, OpenAPI des
 Ghif exposes the public projection only when both `GHIF_REMOTE_VAULT_API_ENABLED=true` and `GHIF_AUTH_ENABLED=true`. Its public adapter base path is `/remote-vault`; the contract's `/v1` routes are mounted below that prefix. The default remains disabled. The implementation delegates to existing identity, recording, PostgreSQL and object-store services; it does not expose storage keys or provider URLs as contract resources.
 
 Relevant source at the audited Ghif SHA:
-- [route composition and feature gate](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/cmd/ghif/main.go)
-- [Remote Vault route handlers](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/recordings/remote_vault_http.go)
-- [identity projection](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/identity/http.go)
-- [metadata persistence and authenticated cursor implementation](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/recordings/metadata.go)
-- [upload lifecycle](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/recordings/remote_vault_upload.go)
-- [completion persistence](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/recordings/remote_vault_completion.go)
-- [recording deletion](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/recordings/remote_vault_deletion.go)
-- [account deletion projection](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/identity/deletion_http.go)
-- [media delivery](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/mediadelivery/http.go)
+- [route composition and feature gate](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/cmd/ghif/main.go)
+- [Remote Vault route handlers](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/recordings/remote_vault_http.go)
+- [identity projection](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/identity/http.go)
+- [metadata persistence and authenticated cursor implementation](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/recordings/metadata.go)
+- [upload lifecycle](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/recordings/remote_vault_upload.go)
+- [completion persistence](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/recordings/remote_vault_completion.go)
+- [recording deletion](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/recordings/remote_vault_deletion.go)
+- [account deletion projection](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/identity/deletion_http.go)
+- [media delivery](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/mediadelivery/http.go)
+- [restore replay CLI](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/cmd/ghif-tombstones/restore.go)
+- [PostgreSQL/MinIO restore target](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/restoretarget/target.go)
+- [signed tombstone replay coordinator](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/tombstones/apply.go)
+- [version-aware MinIO operations](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/objectstore/minio.go)
 
 ## 2. Operation-by-operation route matrix
 
@@ -30,7 +34,7 @@ The table covers all 18 operations in the audited OpenAPI document. “Implement
 |---|---|---|---|---|
 | `getCurrentSession` | `GET /v1/session` | Same | Implemented | 200; 401 | Uses the verified bearer principal and returns the Remote Vault session projection. Identity key trust, revocation freshness and production scope acceptance remain #18. |
 | `revokeCurrentSession` | `DELETE /v1/session` | Same | Implemented | 204; 401 | Revokes the current session through Ghif's identity service. |
-| `requestAccountDeletion` | `POST /v1/account/deletions` | Same | Implemented | 202; 409 | Authenticated initial request; receipt + idempotency key. A receipt-bound retry may be replayed after session revocation. Production receipt/key lifecycle, provider erasure and backup retention evidence remain #20/#21. |
+| `requestAccountDeletion` | `POST /v1/account/deletions` | Same | Implemented | 202; 409 | Authenticated initial request; receipt + idempotency key. A receipt-bound retry may be replayed after session revocation. Restore replay now refreshes the account-deletion projection after local recording cleanup; provider references can still remain pending. Production receipt/key lifecycle and provider/backup evidence remain #20/#21. |
 | `getAccountDeletionStatus` | `GET /v1/account/deletions/status` | Same | Implemented | 200; 401 | Receipt-authenticated polling (`X-Deletion-Receipt`); no bearer session is required. A local projection is not proof of provider erasure or off-host backup expiry. |
 | `listDevices` | `GET /v1/devices` | Same | Implemented | 200 | Lists only active devices belonging to the authenticated subject. |
 | `registerDevice` | `POST /v1/devices` | Same | Implemented | 201; 200 replay; 409 | Subject-scoped idempotency and conflicting-key rejection are implemented; live conformance is covered by the disposable adapter suite. |
@@ -38,16 +42,16 @@ The table covers all 18 operations in the audited OpenAPI document. “Implement
 | `createRecording` | `POST /v1/recordings` | Same | Implemented | 201; 200 replay; 409 | Metadata-only creation is PostgreSQL-backed and idempotent. Declared metadata is not treated as verified media facts. |
 | `listRecordings` | `GET /v1/recordings` | Same | Implemented | 200 | Stable subject-scoped ordering and authenticated, expiring cursors are implemented. |
 | `getRecording` | `GET /v1/recordings/{recording_id}` | Same | Implemented | 200; 404 | Subject-scoped lookup; unknown and cross-subject IDs are non-enumerating. |
-| `deleteRecording` | `DELETE /v1/recordings/{recording_id}` | Same | Implemented | 202; 404 | Returns an asynchronous deletion projection; provider and backup completion remain external evidence. |
+| `deleteRecording` | `DELETE /v1/recordings/{recording_id}` | Same | Implemented | 202; 404 | Returns an asynchronous deletion projection. Finalization without an object is allowed only after cleanup jobs/parts and active holds are absent and object/version checks succeed; provider references keep individual deletion pending. Provider and backup completion remain external evidence. |
 | `downloadRecordingContent` | `GET /v1/recordings/{recording_id}/content` | Same | Implemented | 200; 206; 401/404/409/413/416 | Authenticated same-origin media path, range and digest behavior are present. Real-provider, origin, quota and deletion-race acceptance remain deployment concerns. |
 | `createUpload` | `POST /v1/recordings/{recording_id}/uploads` | Same | Implemented | 201; 200 replay; 409; 413 | Attaches a resumable upload to an existing metadata recording. |
 | `getUpload` | `GET /v1/uploads/{upload_id}` | Same | Implemented | 200; 404 | Returns upload state and received-part receipts. |
-| `cancelUpload` | `DELETE /v1/uploads/{upload_id}` | Same | Implemented | 202; 404 | Prevents further upload work and schedules cleanup; durable cleanup/restart acceptance remains #19. |
+| `cancelUpload` | `DELETE /v1/uploads/{upload_id}` | Same | Implemented | 202; 404 | Prevents further upload work and schedules cleanup. Cleanup can be drained per recording and refuses success while jobs remain; versioned object deletion removes all versions. Durable cleanup/restart acceptance remains #19. |
 | `putUploadPart` | `PUT /v1/uploads/{upload_id}/parts/{part_number}` | Same | Implemented | 200; 409; 413; 422 | Enforces byte-range, content-length and RFC 9530 `Content-Digest` semantics; durable acknowledgement and crash recovery remain #19. |
 | `completeUpload` | `POST /v1/uploads/{upload_id}/complete` | Same | Implemented | 200; 202; 409; 422 | Verifies the complete object and integrity before publication. Retry/recovery and production durability remain #19. |
 | `getDeletionStatus` | `GET /v1/recording-deletions/{deletion_id}` | Same | Implemented | 200; 404 | Exposes the recording-deletion projection; provider erasure and backup expiry are not inferred from local completion. |
 
-The route registration is explicit in [`NewRemoteVaultRecordingHandlerWithUploads`](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/recordings/remote_vault_http.go) and [`NewRemoteVaultProjectionHandler`](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/internal/identity/http.go). The main router mounts these handlers under `/remote-vault` only when the opt-in flag and authentication are enabled.
+The route registration is explicit in [`NewRemoteVaultRecordingHandlerWithUploads`](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/recordings/remote_vault_http.go) and [`NewRemoteVaultProjectionHandler`](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/identity/http.go). The main router mounts these handlers under `/remote-vault` only when the opt-in flag and authentication are enabled.
 
 ### Request/response headers and authorization crosswalk
 
@@ -100,16 +104,23 @@ The Remote Vault handlers emit the contract error envelope and request identifie
 
 ### Recording/account deletion and retention
 
-Recording deletion and account deletion have public status projections. Unknown backup inventory must remain unknown (`null`), not be represented as zero; provider or backup copies prevent a truthful `completed` claim until authoritative evidence exists. Local deletion, a provider opt-out request, a MinIO test, or a successful restore drill is not a provider-erasure receipt or proof of off-host backup expiry.
+Recording deletion and account deletion have public status projections. Ghif #184 adds a no-object finalization path that refuses to mark a recording deleted while cleanup jobs/parts, active holds, or object versions remain; it scopes cleanup draining to one recording and refreshes the account-deletion projection after restore replay. Provider references keep an individual recording pending; account deletion can accurately expose local completion while provider work remains pending. Unknown backup inventory must remain unknown (`null`), not be represented as zero; provider or backup copies prevent a truthful overall `completed` claim until authoritative evidence exists. Local deletion, a provider opt-out request, a MinIO test, or a successful restore drill is not a provider-erasure receipt or proof of off-host backup expiry.
 
 Production deletion, retention, legal-hold, restore/tombstone replay and incident evidence remain open under [#21](https://github.com/mojtaba-arvin/remote-vault-contract/issues/21). The umbrella stable-v1 gate remains [#12](https://github.com/mojtaba-arvin/remote-vault-contract/issues/12).
+
+
+### Restore replay and versioned object storage
+
+Ghif main `f73f8688706656ede5a94e6789f84f18698b9208` adds an operator CLI with `snapshot`, `apply` and `verify-restore` commands backed by a PostgreSQL/MinIO restore target. Apply is fail-closed: it requires the exact configured backup ID, a verified independent absolute tombstone-register path, an exact read-only plan hash confirmation, `GHIF_RESTORE_RECONCILIATION_REQUIRED=true`, and a separate absolute receipt path. The coordinator revalidates the signed register and checkpoint, applies tenant-scoped actions, writes a signed receipt and verifies receipt coverage against the current register head.
+
+The MinIO restore target refuses to create a missing backup bucket, checks all object versions (including non-current versions and delete markers), and deletes all versions when cleanup is authorized. The source also refuses unreconstructable legacy hold releases. These are meaningful implementation and test improvements, not proof of an operator-run disaster-recovery drill. The Ghif runbook still leaves the disposable restore-from-before-deletion drill (#117) and final operator acceptance outstanding. This contract repository must not claim backup restore or provider erasure as accepted solely from the merged source and CI.
 
 ## 4. Executable evidence and exact revision boundaries
 
 - Contract CI passed on current contract `main` SHA `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d`: [run #48758185520](https://github.com/mojtaba-arvin/remote-vault-contract/actions/runs/48758185520).
 - Ghif PR #179 merged as `2761e713ca2e66efc03294603b9b38084af21c62`. Its exact final PR head was `f497124684fc7a1e856fb666af0b14ebf8d2ec22`; the successful live-conformance run on that exact head is [#48775979915](https://github.com/mojtaba-arvin/ghif/actions/runs/48775979915). The run executes Kotlin and Swift against a disposable Ghif API, PostgreSQL and MinIO with four isolated synthetic identities.
-- Audited Ghif `main` is now `cdb4be79896bb3026533aa8bcdeeafee6f8837fd`. Comparing the PR #179 merge to this main SHA shows only the mobile session-inspection handler and its test changed in `internal/identity/http.go` / `internal/identity/http_contract_test.go`; the Remote Vault route, upload, deletion, metadata and media files are unchanged. Nevertheless, the cited live run is a PR-head run, not a workflow run on the exact current Ghif main SHA.
-- Ghif's current [live-conformance workflow](https://github.com/mojtaba-arvin/ghif/blob/cdb4be79896bb3026533aa8bcdeeafee6f8837fd/.github/workflows/remote-vault-live-conformance.yml) pins contract SHA `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d`, creates disposable dependencies and identities, masks ephemeral credentials and cleans up services.
+- Audited Ghif `main` is `f73f8688706656ede5a94e6789f84f18698b9208`. Since PR #179, main includes the separate mobile session-inspection change and commit #184 (`feat(restore): add postgresql and minio replay target`). The #184 diff changes account-deletion state refresh, no-object recording-deletion finalization, per-recording cleanup draining, version-aware object-presence checks and restore replay. The public Remote Vault route paths remain unchanged, but deletion and cleanup semantics have materially advanced. The cited live run is still a PR-head run before #184, not a workflow run on exact current Ghif main.
+- Ghif's current [live-conformance workflow](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/.github/workflows/remote-vault-live-conformance.yml) pins contract SHA `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d`, creates disposable dependencies and identities, masks ephemeral credentials and cleans up services.
 - The current exact-main rerun and evidence handoff remain tracked by [#24](https://github.com/mojtaba-arvin/remote-vault-contract/issues/24). A PR-head pass must not be relabeled as a current-main run.
 
 ## 5. Remaining work and ownership
