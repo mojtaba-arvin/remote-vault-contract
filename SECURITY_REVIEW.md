@@ -104,3 +104,10 @@ The latest exact-current-main live adapter evidence is Ghif commit `0309999c847e
 The live run's 49-case count is not a count of the complete security profiles. In particular, it does not close #18–#21, and no child issue or umbrella #12 should be closed on that basis. Mock-only DEL-004..012 state projection coverage remains synthetic. Provider erasure and backup completion must remain pending/unknown without authoritative evidence.
 
 The latest Ghif source pin recorded in the compatibility map is `f73f8688706656ede5a94e6789f84f18698b9208`; the newer exact-current-main dispatch above targets `0309999c847e97e39637b92f417db3709768066c`. Keep source-audit provenance and workflow-run provenance distinct.
+
+
+## Cross-repository execution ledger — 2026-12-11
+
+The authoritative per-gate implementation ownership and next executable evidence are maintained in [docs/security/PRODUCTION_GATE_STATUS.md](docs/security/PRODUCTION_GATE_STATUS.md). Current Ghif exact-main source is `0309999c847e97e39637b92f417db3709768066c`; exact live run [#48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885) passed only 49 applicable Kotlin and 49 applicable Swift cases against disposable services. Ghif implementation follow-ups are #192 (identity), #194 (durability), #193 (receipt/cursor) and #68 (provider/backup operations).
+
+The four contract gates #18–#21 and umbrella #12 remain open. No Stable v1 release or tag is authorized. Provider deletion and off-host backup expiry remain pending/unknown without authoritative evidence.
