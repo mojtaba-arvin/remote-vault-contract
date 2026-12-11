@@ -419,8 +419,9 @@ struct SwiftConformance {
             token: tokenA, headers: ["Idempotency-Key": "adapter-swift-mismatch-complete-0001"])
         try expect(mismatchCompleteStatus == 422, "UP-007 mismatched full-object digest must fail: " + String(decoding: mismatchCompleteData, as: UTF8.self))
         let (mismatchGetStatus, mismatchGetData) = try await request("GET", "/v1/recordings/" + mismatchRecordingID, token: tokenA)
-        try expect(mismatchGetStatus == 200 && String(decoding: mismatchGetData, as: UTF8.self).contains("uploading"),
-                   "failed integrity check must not publish recording")
+        let mismatchState = String(decoding: mismatchGetData, as: UTF8.self)
+        try expect(mismatchGetStatus == 200 && mismatchState.contains("\"state\":\"failed\""),
+                   "failed integrity check remains unpublished and terminal")
 
         let (crossRecordingStatus, _) = try await request("GET", "/v1/recordings/" + recordingID, token: tokenB)
         try expect(crossRecordingStatus == 404, "recording ownership isolation")
