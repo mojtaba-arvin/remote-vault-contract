@@ -86,3 +86,21 @@ This adds no download capability token and no public object URL. The determinist
 - #21 — provider/backup erasure, retention/legal hold, quotas, safe logging and incident operations.
 
 All four workstreams can progress independently. Their artifacts in this contract repository are normative profiles and conformance requirements only. Acceptance requires evidence from a deployable implementation and identified storage/provider adapters. Mock-only CI cannot satisfy production acceptance. Umbrella #12 and conformance umbrella #2 remain open until their full acceptance criteria are met.
+
+
+## Evidence refresh — 2026-12-11 (supersedes stale execution notes)
+
+The 2026-12-04 production inventory above describes this repository's deterministic mock. It is not an inventory of the separate Ghif implementation. Ghif owns the deployable opt-in adapter and its PostgreSQL, MinIO, identity and cleanup integrations.
+
+The latest exact-current-main live adapter evidence is Ghif commit `0309999c847e97e39637b92f417db3709768066c`, workflow run [#48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885), dispatched through Gateway request [#2835](https://github.com/mojtaba-arvin/github-agent-gateway/issues/2835). Kotlin passed 49/49 applicable cases and Swift passed the same 49/49 cases using four disposable identities. The run used immutable PostgreSQL, MinIO and Swift images and a checksum-pinned Kotlin compiler; the disposable adapter job and cleanup completed. This is live integration evidence against disposable services, not production deployment certification.
+
+| Gate | Evidence now available | Still release-blocking |
+|---|---|---|
+| #18 identity | Exact-main AUTH/SESS/DEV live cases pass; Ghif uses its verified bearer principal and tenant-scoped resource access. | The live adapter suite does not establish all IDN-001..014 requirements, production JWKS/trusted-key lifecycle, rotation/retirement, revocation freshness or production scope policy. |
+| #19 durability | Exact-main live upload/idempotency/size cases pass against disposable PostgreSQL + MinIO. Ghif PR #188 and run [#48817501877](https://github.com/mojtaba-arvin/ghif/actions/runs/48817501877) prove a disposable pre-deletion restore/replay drill, partial-failure retry, idempotency, tenant isolation and hold lifecycle. | Acknowledged-part survival across arbitrary process/storage crashes and every upload/finalize/cleanup crash window still need explicit adapter-level restart evidence; disposable tests are not production RPO/RTO evidence. |
+| #20 cryptography | Ghif PR #150 merged at `ae7dcfeb31c094931c1b97864ab33bbd711929a3` with AES-256-GCM cursor authentication, expiry, subject/page-size binding, key IDs and overlapping key rotation. | The live Kotlin/Swift suite does not execute CRY-001..016; keyed digest-only receipt storage, constant-time receipt verification, redaction, operational key-manager rotation and abuse/rate-limit behavior remain unverified. |
+| #21 operations | Local deletion projections and the disposable restore/tombstone replay + legal-hold drill are evidenced. | No authoritative provider deletion receipt, off-host backup expiry, production legal-hold operation, named incident ownership or production recovery evidence has been supplied. Coordinate Ghif #68 and VoxPipe #312/#327/#328. |
+
+The live run's 49-case count is not a count of the complete security profiles. In particular, it does not close #18–#21, and no child issue or umbrella #12 should be closed on that basis. Mock-only DEL-004..012 state projection coverage remains synthetic. Provider erasure and backup completion must remain pending/unknown without authoritative evidence.
+
+The latest Ghif source pin recorded in the compatibility map is `f73f8688706656ede5a94e6789f84f18698b9208`; the newer exact-current-main dispatch above targets `0309999c847e97e39637b92f417db3709768066c`. Keep source-audit provenance and workflow-run provenance distinct.
