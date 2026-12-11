@@ -443,7 +443,12 @@ func (s *Server) uploadRoute(w http.ResponseWriter,r *http.Request,subject strin
 		var combined bytes.Buffer
 		for i:=1;i<=int(up.value["part_count"].(int));i++ { part,ok:=up.parts[i]; if !ok { writeError(w,http.StatusConflict,"STATE_CONFLICT"); return }; combined.Write(part) }
 		sum:=sha256.Sum256(combined.Bytes())
-		if int64(combined.Len())!=up.expectedSize || hex.EncodeToString(sum[:])!=up.expectedSHA { writeError(w,http.StatusUnprocessableEntity,"INTEGRITY_MISMATCH"); return }
+		if int64(combined.Len())!=up.expectedSize || hex.EncodeToString(sum[:])!=up.expectedSHA {
+			up.value["state"]="failed"
+			s.recordings[up.recordingID]["state"]="failed"
+			writeError(w,http.StatusUnprocessableEntity,"INTEGRITY_MISMATCH")
+			return
+		}
 		up.value["state"]="completed"
 		rec:=s.recordings[up.recordingID]; rec["state"]="available"; rec["size_bytes"]=combined.Len(); rec["sha256"]=hex.EncodeToString(sum[:]); rec["content_type"]="application/octet-stream"; s.recordingBytes[up.recordingID]=append([]byte(nil),combined.Bytes()...)
 		body:=public(rec); s.remember(subject,"upload.complete",r.Header.Get("Idempotency-Key"),map[string]any{"upload_id":id},http.StatusOK,body); write(w,http.StatusOK,body); return
