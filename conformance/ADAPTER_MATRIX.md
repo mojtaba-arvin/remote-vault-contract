@@ -51,3 +51,13 @@ The mock-specific UP-008 test simulates a client losing the PUT response after t
 - Result: Kotlin 49/49 applicable cases passed; Swift 49/49 applicable cases passed; four disposable identities; disposable PostgreSQL and MinIO; immutable image/toolchain digests recorded; cleanup completed.
 - The live suite exercises the implemented session/device, upload, pagination, idempotency, size, download and deletion projections that apply to the pinned contract. It does **not** prove the full identity profile, CRY-001..016, production key operations, provider erasure, off-host backup expiry or production RPO/RTO.
 - Ghif PR #188's separate restore drill run [#48817501877](https://github.com/mojtaba-arvin/ghif/actions/runs/48817501877) provides disposable PostgreSQL/MinIO replay, partial-failure retry, repeated idempotency, tenant isolation and legal-hold lifecycle evidence. It does not substitute for provider receipts or production backup-expiry evidence.
+
+
+## Security gate implementation ownership — 2026-12-11
+
+- [Contract #18](https://github.com/mojtaba-arvin/remote-vault-contract/issues/18) ↔ [Ghif #192](https://github.com/mojtaba-arvin/ghif/issues/192): full IDN-001..014, key trust/rotation, token type/scopes and revocation freshness remain unverified.
+- [Contract #19](https://github.com/mojtaba-arvin/remote-vault-contract/issues/19) ↔ [Ghif #194](https://github.com/mojtaba-arvin/ghif/issues/194): process-kill/restart at durable upload/finalize/cleanup boundaries remains unverified; UP-008 is not a crash test.
+- [Contract #20](https://github.com/mojtaba-arvin/remote-vault-contract/issues/20) ↔ [Ghif #193](https://github.com/mojtaba-arvin/ghif/issues/193): cursor AEAD is partial evidence; keyed receipt digest migration, CRY-001..016 and abuse/key operations remain open.
+- [Contract #21](https://github.com/mojtaba-arvin/remote-vault-contract/issues/21) ↔ [Ghif #68](https://github.com/mojtaba-arvin/ghif/issues/68) and VoxPipe #312/#327/#328: provider receipts, off-host backup expiry and operator legal-hold/incident evidence remain unknown.
+
+Current exact Ghif main is `0309999c847e97e39637b92f417db3709768066c`; run [#48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885) passed 49 applicable cases per language on disposable services. Restore drill [#48817501877](https://github.com/mojtaba-arvin/ghif/actions/runs/48817501877) is separate disposable evidence. Neither run closes any production gate. See [the consolidated production gate ledger](../docs/security/PRODUCTION_GATE_STATUS.md) for exact evidence boundaries and next steps.
