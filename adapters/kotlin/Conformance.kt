@@ -314,7 +314,7 @@ fun main() {
         headers = mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-complete-0001"))
     expect(mismatchComplete.statusCode() == 422, "UP-007 mismatched full-object digest must fail: "+mismatchComplete.statusCode()+" "+mismatchComplete.body())
     val mismatchState = call("GET", "/v1/recordings/$mismatchRecordingID", tokenA)
-    expect(mismatchState.statusCode() == 200 && !mismatchState.body().contains("\"state\":\"available\""), "failed integrity check must not publish recording")
+    expect(mismatchState.statusCode() == 200 && mismatchState.body().contains("\"state\":\"failed\""), "failed integrity check remains unpublished and terminal")
 
     val otherRecording = call("GET", "/v1/recordings/$recordingID", tokenB)
     expect(otherRecording.statusCode() == 404, "recording ownership isolation")
