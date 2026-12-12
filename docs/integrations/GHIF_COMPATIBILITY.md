@@ -122,13 +122,13 @@ The MinIO restore target refuses to create a missing backup bucket, checks all o
 - Ghif PR #184 merged as `f73f8688706656ede5a94e6789f84f18698b9208`; its exact final PR head was `e12cec0e5800f550d97cbd1c9f2ae7e718051a73`. The successful live-conformance run on that exact head is [#48810426965](https://github.com/mojtaba-arvin/ghif/actions/runs/48810426965). The PR head and current main have identical tree `fb3fb6c4beb753b9eb0ce9b39b9695eefe6d38c6`, so the tested source tree matches main even though the run's head SHA is the PR SHA.
 - Audited Ghif `main` is `f73f8688706656ede5a94e6789f84f18698b9208`. Since PR #179, main includes the separate mobile session-inspection change and commit #184 (`feat(restore): add postgresql and minio replay target`). The #184 diff changes account-deletion state refresh, no-object recording-deletion finalization, per-recording cleanup draining, version-aware object-presence checks and restore replay. The public Remote Vault route paths remain unchanged, but deletion and cleanup semantics have materially advanced. The cited live run is still a PR-head run before #184, not a workflow run on exact current Ghif main.
 - Ghif's current [live-conformance workflow](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/.github/workflows/remote-vault-live-conformance.yml) pins contract SHA `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d`, creates disposable dependencies and identities, masks ephemeral credentials and cleans up services.
-- The current exact-main rerun and evidence handoff remain tracked by [#24](https://github.com/mojtaba-arvin/remote-vault-contract/issues/24). A PR-head pass must not be relabeled as a current-main run.
+- The exact-current-main rerun completed on Ghif `main` SHA `0309999c847e97e39637b92f417db3709768066c` in [run #48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885), dispatched through Gateway request [#2835](https://github.com/mojtaba-arvin/github-agent-gateway/issues/2835). Contract tracker [#24](https://github.com/mojtaba-arvin/remote-vault-contract/issues/24) is complete and closed. PR-head evidence remains separately attributed.
 
 ## 5. Remaining work and ownership
 
 | Work | Owner | Current disposition |
 |---|---|---|
-| Exact-current-main disposable Go/Kotlin/Swift live run, pinned SHA and pass/fail/skip evidence | Contract #24 + Ghif workflow | Dispatch on exact current Ghif main through Gateway GH-001 and correlate the injected request ID to the exact run; retain PR-head evidence as separate provenance |
+| Exact-current-main disposable Go/Kotlin/Swift live run, pinned SHA and pass/fail/skip evidence | Contract #24 + Ghif workflow | **Completed:** exact Ghif main SHA `0309999c847e97e39637b92f417db3709768066c`, Gateway request #2835, run #48822014885; Kotlin 49/49 and Swift 49/49 applicable cases passed with immutable inputs and cleanup |
 | Identity trust, key lifecycle, revocation freshness and tenant negative cases | Ghif + Contract #18 | Production acceptance open |
 | PostgreSQL/MinIO durability, idempotency, crash/restart and cleanup recovery | Ghif + Contract #19 | Production acceptance open |
 | Receipt/cursor cryptography, rotation, abuse controls and redaction | Ghif + Contract #20 | Source support improved; production acceptance open |
@@ -146,7 +146,7 @@ The MinIO restore target refuses to create a missing backup bucket, checks all o
 
 ## 7. Tracking
 
-- [#24](https://github.com/mojtaba-arvin/remote-vault-contract/issues/24) — exact-head live conformance and evidence handoff.
+- [#24](https://github.com/mojtaba-arvin/remote-vault-contract/issues/24) — exact-current-main live conformance and evidence handoff (completed 2026-12-12).
 - [#32](https://github.com/mojtaba-arvin/remote-vault-contract/issues/32) — this source-pinned compatibility map.
 - [#18](https://github.com/mojtaba-arvin/remote-vault-contract/issues/18) — identity and tenant isolation.
 - [#19](https://github.com/mojtaba-arvin/remote-vault-contract/issues/19) — durability and recovery.
