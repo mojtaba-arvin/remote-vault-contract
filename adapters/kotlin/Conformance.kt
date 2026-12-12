@@ -358,9 +358,14 @@ fun main() {
     }
     val oversizedRangeComplete = call("POST", "/v1/uploads/$oversizedRangeUploadID/complete", tokenA,
         headers = mapOf("Idempotency-Key" to "adapter-kotlin-dl010-complete-0001"))
+    val oversizedRangeCompleteBody = oversizedRangeComplete.body()
+    val completionValidationDiagnostics = if (liveServer &&
+        (oversizedRangeComplete.statusCode() != 200 || !oversizedRangeCompleteBody.contains("\"state\":\"available\""))) {
+        call("GET", "/v1/recording-validations/$oversizedRangeRecordingID", tokenA).body()
+    } else ""
     expect(oversizedRangeComplete.statusCode() == 200 &&
-        oversizedRangeComplete.body().contains("\"state\":\"available\""),
-        "DL-010 fixture must be available before range request: ${oversizedRangeComplete.statusCode()} ${oversizedRangeComplete.body()}")
+        oversizedRangeCompleteBody.contains("\"state\":\"available\""),
+        "DL-010 fixture must be available before range request: ${oversizedRangeComplete.statusCode()} ${oversizedRangeCompleteBody} validation=$completionValidationDiagnostics")
     val oversizedRangeResponse = call("GET", "/v1/recordings/$oversizedRangeRecordingID/content", tokenA,
         headers = mapOf("Range" to "bytes=0-${oversizedRangeSize - 1}"))
     val oversizedRangeContentType = oversizedRangeResponse.headers().firstValue("Content-Type").orElse("")
