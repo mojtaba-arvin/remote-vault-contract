@@ -1,10 +1,10 @@
 # Production security gate execution status
 
-**Status date:** 2026-12-11  
+**Status date:** 2026-12-12  
 **Contract:** `1.0.0-draft.7` (contract content pin `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d`)  
 **Ghif exact current main:** `0309999c847e97e39637b92f417db3709768066c`  
 **Exact-main live run:** [Ghif Actions #48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885), dispatched by [Gateway request #2835](https://github.com/mojtaba-arvin/github-agent-gateway/issues/2835)  
-**Cross-repository documentation task:** [remote-vault-contract #112](https://github.com/mojtaba-arvin/remote-vault-contract/issues/112)
+**Completed documentation handoff:** [PR #113](https://github.com/mojtaba-arvin/remote-vault-contract/pull/113) merged; tracking issue [#112](https://github.com/mojtaba-arvin/remote-vault-contract/issues/112) closed.
 
 This document is an evidence ledger, not a declaration of conformance. The disposable live run passed 49 applicable cases in each of Kotlin and Swift using four disposable identities and disposable PostgreSQL/MinIO. It does not execute the complete security profiles or establish production deployment controls. Keep #18–#21 and umbrella #12 open until their own acceptance criteria are independently evidenced.
 
@@ -36,7 +36,8 @@ This document is an evidence ledger, not a declaration of conformance. The dispo
 ## Release and safety invariants
 
 - Contract remains `1.0.0-draft.7`; no Stable v1 tag or release is authorized by this evidence.
-- #18, #19, #20, #21, #12 and cross-repository conformance tracker #24 remain open.
+- #18, #19, #20, #21 and umbrella #12 remain open for independent production acceptance.
+- Cross-repository conformance tracker #24 completed and closed after exact-current-main run #48822014885; documentation synchronization #112 completed and closed after PR #113.
 - Mock-only vectors and disposable integration tests are not production security certification.
 - Unknown backup inventory is not zero. Provider opt-out requests, local object deletion, restore drills and local retention counters are not provider-side erasure receipts.
 - No production credentials, real user identities or shared storage are to be used in CI.
