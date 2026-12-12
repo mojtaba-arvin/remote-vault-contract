@@ -15,7 +15,6 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 | DEL-001..002 | yes | yes | yes |
 | DEL-003 | no | no | no |
 | DEL-004..012 | mock-only | mock-only | mock-only |
-| DEL-010..012 | mock-only | mock-only | mock-only |
 | COMP-001..002 | yes | yes | yes |
 | DL-001..006, DL-008 | yes | yes | yes |
 | DL-007, DL-009 | no | yes | yes |
@@ -53,11 +52,11 @@ The mock-specific UP-008 test simulates a client losing the PUT response after t
 - Ghif PR #188's separate restore drill run [#48817501877](https://github.com/mojtaba-arvin/ghif/actions/runs/48817501877) provides disposable PostgreSQL/MinIO replay, partial-failure retry, repeated idempotency, tenant isolation and legal-hold lifecycle evidence. It does not substitute for provider receipts or production backup-expiry evidence.
 
 
-## Security gate implementation ownership — 2026-12-11
+## Security gate implementation ownership — 2026-12-12
 
 - [Contract #18](https://github.com/mojtaba-arvin/remote-vault-contract/issues/18) ↔ [Ghif #192](https://github.com/mojtaba-arvin/ghif/issues/192): full IDN-001..014, key trust/rotation, token type/scopes and revocation freshness remain unverified.
 - [Contract #19](https://github.com/mojtaba-arvin/remote-vault-contract/issues/19) ↔ [Ghif #194](https://github.com/mojtaba-arvin/ghif/issues/194): process-kill/restart at durable upload/finalize/cleanup boundaries remains unverified; UP-008 is not a crash test.
-- [Contract #20](https://github.com/mojtaba-arvin/remote-vault-contract/issues/20) ↔ [Ghif #193](https://github.com/mojtaba-arvin/ghif/issues/193): cursor AEAD is partial evidence; keyed receipt digest migration, CRY-001..016 and abuse/key operations remain open.
+- [Contract #20](https://github.com/mojtaba-arvin/remote-vault-contract/issues/20) ↔ [Ghif #193](https://github.com/mojtaba-arvin/ghif/issues/193): PR #196 delivered keyed receipt HMAC storage; PR #198 delivered per-IP/per-receipt limits, uniform invalid responses and pseudonymous counters. Per-network/global limits, adaptive throttling, telemetry/alerting, receipt-key rotation/retirement and full CRY-001..016 remain open.
 - [Contract #21](https://github.com/mojtaba-arvin/remote-vault-contract/issues/21) ↔ [Ghif #68](https://github.com/mojtaba-arvin/ghif/issues/68) and VoxPipe #312/#327/#328: provider receipts, off-host backup expiry and operator legal-hold/incident evidence remain unknown.
 
-Current exact Ghif main is `0309999c847e97e39637b92f417db3709768066c`; run [#48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885) passed 49 applicable cases per language on disposable services. Restore drill [#48817501877](https://github.com/mojtaba-arvin/ghif/actions/runs/48817501877) is separate disposable evidence. Neither run closes any production gate. See [the consolidated production gate ledger](../docs/security/PRODUCTION_GATE_STATUS.md) for exact evidence boundaries and next steps.
+Current Ghif `main` is `3995bf37c8ac843aa0c0edb7a9d0c56cdad17927`. Exact merged-tree adapter and policy evidence for PRs #196/#198 is recorded above; the newer main commit changes documentation only and has no new full live-adapter run. Restore drill [#48817501877](https://github.com/mojtaba-arvin/ghif/actions/runs/48817501877) is separate disposable evidence. None of these runs closes any production gate. See [the consolidated production gate ledger](../docs/security/PRODUCTION_GATE_STATUS.md) for exact evidence boundaries and next steps.
