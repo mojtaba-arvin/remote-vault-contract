@@ -497,7 +497,7 @@ struct SwiftConformance {
             token: tokenA, headers: ["Idempotency-Key": "adapter-swift-dl010-complete-0001"])
         try expect(oversizedRangeComplete.0 == 200 &&
                    String(decoding: oversizedRangeComplete.1, as: UTF8.self).contains("\"state\":\"available\""),
-                   "DL-010 fixture must be available before range request")
+                   "DL-010 fixture must be available before range request: \\(oversizedRangeComplete.0) \\(String(decoding: oversizedRangeComplete.1, as: UTF8.self))")
         let oversizedRangeResponse = try await downloadRequest("/v1/recordings/" + oversizedRangeRecordingID + "/content",
             token: tokenA, headers: ["Range": "bytes=0-8388608"])
         let oversizedRangeBody = String(decoding: oversizedRangeResponse.1, as: UTF8.self)
