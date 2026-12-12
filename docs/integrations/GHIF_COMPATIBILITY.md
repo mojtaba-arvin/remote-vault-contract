@@ -1,6 +1,8 @@
 # Ghif reference implementation compatibility map
 
-**Audit date:** 2026-12-11  
+**Audit date:** 2026-12-12  
+**Ghif current main:** `2f311e87781d1a49d571906313153014c986be68`  
+**Latest receipt implementation:** [PR #196](https://github.com/mojtaba-arvin/ghif/pull/196), merged; tested PR head `575b33f65fc24537f8ec57267e7cd14ff784d93e` has the same Git tree as current main.  
 **Contract revision:** `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d` (`1.0.0-draft.7`)  
 **Ghif main revision audited:** `f73f8688706656ede5a94e6789f84f18698b9208`  
 **Assessment:** source-level route and behavior audit. This is not a production-conformance or stable-v1 approval.
@@ -20,6 +22,9 @@ Relevant source at the audited Ghif SHA:
 - [completion persistence](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/recordings/remote_vault_completion.go)
 - [recording deletion](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/recordings/remote_vault_deletion.go)
 - [account deletion projection](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/identity/deletion_http.go)
+- [keyed receipt digest and legacy compatibility implementation](https://github.com/mojtaba-arvin/ghif/blob/2f311e87781d1a49d571906313153014c986be68/internal/identity/deletion.go)
+- [receipt key configuration](https://github.com/mojtaba-arvin/ghif/blob/2f311e87781d1a49d571906313153014c986be68/internal/config/config.go)
+- [receipt digest migration](https://github.com/mojtaba-arvin/ghif/blob/2f311e87781d1a49d571906313153014c986be68/internal/database/migrations/000036_remote_vault_receipt_hmac.up.sql)
 - [media delivery](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/mediadelivery/http.go)
 - [restore replay CLI](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/cmd/ghif-tombstones/restore.go)
 - [PostgreSQL/MinIO restore target](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/internal/restoretarget/target.go)
@@ -34,8 +39,8 @@ The table covers all 18 operations in the audited OpenAPI document. “Implement
 |---|---|---|---|---|
 | `getCurrentSession` | `GET /v1/session` | Same | Implemented | 200; 401 | Uses the verified bearer principal and returns the Remote Vault session projection. Identity key trust, revocation freshness and production scope acceptance remain #18. |
 | `revokeCurrentSession` | `DELETE /v1/session` | Same | Implemented | 204; 401 | Revokes the current session through Ghif's identity service. |
-| `requestAccountDeletion` | `POST /v1/account/deletions` | Same | Implemented | 202; 409 | Authenticated initial request; receipt + idempotency key. A receipt-bound retry may be replayed after session revocation. Restore replay now refreshes the account-deletion projection after local recording cleanup; provider references can still remain pending. Production receipt/key lifecycle and provider/backup evidence remain #20/#21. |
-| `getAccountDeletionStatus` | `GET /v1/account/deletions/status` | Same | Implemented | 200; 401 | Receipt-authenticated polling (`X-Deletion-Receipt`); no bearer session is required. A local projection is not proof of provider erasure or off-host backup expiry. |
+| `requestAccountDeletion` | `POST /v1/account/deletions` | Same | Implemented | 202; 409 | Authenticated initial request; receipt + idempotency key. New receipts persist only a dedicated-key HMAC-SHA-256 digest with digest version and key ID; legacy SHA-256 rows remain readable through an explicit compatibility path. A receipt-bound retry may be replayed after session revocation. Receipt-key rotation and polling abuse controls remain open under #20; provider/backup evidence remains #21. |
+| `getAccountDeletionStatus` | `GET /v1/account/deletions/status` | Same | Implemented | 200; 401 | Receipt-authenticated polling (`X-Deletion-Receipt`); no bearer session is required. Dedicated-key HMAC verification is implemented; bounded polling/invalid-receipt rate limits and abuse monitoring remain open under #20. A local projection is not proof of provider erasure or off-host backup expiry. |
 | `listDevices` | `GET /v1/devices` | Same | Implemented | 200 | Lists only active devices belonging to the authenticated subject. |
 | `registerDevice` | `POST /v1/devices` | Same | Implemented | 201; 200 replay; 409 | Subject-scoped idempotency and conflicting-key rejection are implemented; live conformance is covered by the disposable adapter suite. |
 | `revokeDevice` | `DELETE /v1/devices/{device_id}` | Same | Implemented | 204; 404 | Owner-scoped, repeatable revocation; bound sessions are invalidated. |
@@ -106,7 +111,7 @@ The Remote Vault handlers emit the contract error envelope and request identifie
 
 Recording deletion and account deletion have public status projections. Ghif #184 adds a no-object finalization path that refuses to mark a recording deleted while cleanup jobs/parts, active holds, or object versions remain; it scopes cleanup draining to one recording and refreshes the account-deletion projection after restore replay. Provider references keep an individual recording pending; account deletion can accurately expose local completion while provider work remains pending. Unknown backup inventory must remain unknown (`null`), not be represented as zero; provider or backup copies prevent a truthful overall `completed` claim until authoritative evidence exists. Local deletion, a provider opt-out request, a MinIO test, or a successful restore drill is not a provider-erasure receipt or proof of off-host backup expiry.
 
-Production deletion, retention, legal-hold, restore/tombstone replay and incident evidence remain open under [#21](https://github.com/mojtaba-arvin/remote-vault-contract/issues/21). The umbrella stable-v1 gate remains [#12](https://github.com/mojtaba-arvin/remote-vault-contract/issues/12).
+New account-deletion receipts now use dedicated-key HMAC-SHA-256 digests, with versioned metadata and legacy SHA-256 lookup compatibility (Ghif PR #196). The configured receipt key is currently single-key with no rotation; do not rotate it while HMAC-backed rows remain. Full CRY-001..016, rate limits and operational rotation remain open under [#20](https://github.com/mojtaba-arvin/remote-vault-contract/issues/20). Provider deletion, retention, legal-hold, restore/tombstone replay and incident evidence remain open under [#21](https://github.com/mojtaba-arvin/remote-vault-contract/issues/21). The umbrella stable-v1 gate remains [#12](https://github.com/mojtaba-arvin/remote-vault-contract/issues/12).
 
 
 ### Restore replay and versioned object storage
@@ -122,16 +127,17 @@ The MinIO restore target refuses to create a missing backup bucket, checks all o
 - Ghif PR #184 merged as `f73f8688706656ede5a94e6789f84f18698b9208`; its exact final PR head was `e12cec0e5800f550d97cbd1c9f2ae7e718051a73`. The successful live-conformance run on that exact head is [#48810426965](https://github.com/mojtaba-arvin/ghif/actions/runs/48810426965). The PR head and current main have identical tree `fb3fb6c4beb753b9eb0ce9b39b9695eefe6d38c6`, so the tested source tree matches main even though the run's head SHA is the PR SHA.
 - Audited Ghif `main` is `f73f8688706656ede5a94e6789f84f18698b9208`. Since PR #179, main includes the separate mobile session-inspection change and commit #184 (`feat(restore): add postgresql and minio replay target`). The #184 diff changes account-deletion state refresh, no-object recording-deletion finalization, per-recording cleanup draining, version-aware object-presence checks and restore replay. The public Remote Vault route paths remain unchanged, but deletion and cleanup semantics have materially advanced. The cited live run is still a PR-head run before #184, not a workflow run on exact current Ghif main.
 - Ghif's current [live-conformance workflow](https://github.com/mojtaba-arvin/ghif/blob/f73f8688706656ede5a94e6789f84f18698b9208/.github/workflows/remote-vault-live-conformance.yml) pins contract SHA `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d`, creates disposable dependencies and identities, masks ephemeral credentials and cleans up services.
-- The exact-current-main rerun completed on Ghif `main` SHA `0309999c847e97e39637b92f417db3709768066c` in [run #48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885), dispatched through Gateway request [#2835](https://github.com/mojtaba-arvin/github-agent-gateway/issues/2835). Contract tracker [#24](https://github.com/mojtaba-arvin/remote-vault-contract/issues/24) is complete and closed. PR-head evidence remains separately attributed.
+- The previous exact-current-main baseline was Ghif `main` SHA `0309999c847e97e39637b92f417db3709768066c` in [run #48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885), dispatched through Gateway request [#2835](https://github.com/mojtaba-arvin/github-agent-gateway/issues/2835). Contract tracker [#24](https://github.com/mojtaba-arvin/remote-vault-contract/issues/24) is complete and closed.
+- Ghif PR #196 merged as `2f311e87781d1a49d571906313153014c986be68`. Its exact PR head `575b33f65fc24537f8ec57267e7cd14ff784d93e` has an identical Git tree to merged `main`; live Kotlin/Swift conformance passed in [run #48945889737](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889737), and full Go/race, Compose, container-image and policy checks passed in [run #48945889721](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889721). These are PR-head tests of the exact tree now on main, not a workflow run whose head SHA is the merge commit.
 
 ## 5. Remaining work and ownership
 
 | Work | Owner | Current disposition |
 |---|---|---|
-| Exact-current-main disposable Go/Kotlin/Swift live run, pinned SHA and pass/fail/skip evidence | Contract #24 + Ghif workflow | **Completed:** exact Ghif main SHA `0309999c847e97e39637b92f417db3709768066c`, Gateway request #2835, run #48822014885; Kotlin 49/49 and Swift 49/49 applicable cases passed with immutable inputs and cleanup |
+| Exact-current-main disposable Go/Kotlin/Swift live run, pinned SHA and pass/fail/skip evidence | Contract #24 + Ghif workflow | **Completed:** previous exact-main SHA `0309999c847e97e39637b92f417db3709768066c`, Gateway request #2835, run #48822014885; latest merged tree from PR #196 also passed exact PR-head Kotlin/Swift and full CI (#48945889737 / #48945889721). |
 | Identity trust, key lifecycle, revocation freshness and tenant negative cases | Ghif + Contract #18 | Production acceptance open |
 | PostgreSQL/MinIO durability, idempotency, crash/restart and cleanup recovery | Ghif + Contract #19 | Production acceptance open |
-| Receipt/cursor cryptography, rotation, abuse controls and redaction | Ghif + Contract #20 | Source support improved; production acceptance open |
+| Receipt/cursor cryptography, rotation, abuse controls and redaction | Ghif + Contract #20 | PR #196 merged dedicated-key HMAC-SHA-256 receipt digests, digest version/key ID, legacy SHA-256 lookup compatibility and constant-time verification; exact PR-head Kotlin/Swift plus full CI passed on a tree identical to main. | Full CRY-001..016 against the real service; bounded polling/invalid-receipt rate limits and abuse telemetry; receipt-key rotation/overlap/retirement or a formally approved single-key operational control; canonical parsing, uniform failures and redaction review. Production acceptance remains open. |
 | Provider erasure, off-host backup expiry/restore, legal hold and incident operations | Ghif/operators/providers + Contract #21 | External evidence open |
 | Stable v1 security review and explicit release approval | Contract #12 | Not approved; do not create a stable tag |
 
@@ -157,14 +163,11 @@ The MinIO restore target refuses to create a missing backup bucket, checks all o
 This document is a source-level assessment only. Re-audit against exact source SHAs before each release candidate.
 
 
-## 8. Current-main delta and security gate handoff — 2026-12-11
+## 8. Current-main delta and security gate handoff — 2026-12-12
 
-The source-level route audit above was performed against Ghif `f73f8688706656ede5a94e6789f84f18698b9208`. The current Ghif main is now `0309999c847e97e39637b92f417db3709768066c`. A Git comparison confirms four commits ahead, no divergence, and changes limited to:
-- `.github/workflows/remote-vault-live-conformance.yml` (immutable PostgreSQL/Swift image pins and sanitized input manifest);
-- `cmd/ghif-backup-restore-drill/main.go` (expanded disposable restore/tombstone drill);
-- `docs/ROADMAP.md` and `docs/operations/RESTORE_RECONCILIATION.md`.
+The line-by-line route audit above remains attributed to Ghif `f73f8688706656ede5a94e6789f84f18698b9208`; do not relabel that full audit as if every route were re-reviewed at a later SHA. The previous exact-main baseline was `0309999c847e97e39637b92f417db3709768066c`. Current Ghif main is `2f311e87781d1a49d571906313153014c986be68`, one squash commit ahead with no divergence. The delta is Ghif PR #196 and includes the dedicated receipt-HMAC configuration, versioned database migration, deletion-service compatibility path, tests, receipt-key documentation and live-CI ephemeral-key setup.
 
-The Remote Vault runtime paths in the source audit were not changed by this delta. Therefore the earlier line-by-line route assessment remains accurately attributed to its original source SHA; the newer main SHA is the current implementation/workflow evidence target, not a falsely relabeled re-audit.
+The PR's final head `575b33f65fc24537f8ec57267e7cd14ff784d93e` and merged main have identical tree `b11bf9bc87cc030e3c5b810ee68bc5b41de3a2cf`. The exact PR-head live conformance run [#48945889737](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889737) passed Kotlin and Swift; full policy run [#48945889721](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889721) passed Go/race/integration, Compose, documentation, multi-architecture images and final policy checks. This is strong merged-tree disposable CI evidence, not a production security certification or an exact-main workflow dispatch.
 
 Exact-current-main live adapter run [#48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885), dispatched through Gateway request [#2835](https://github.com/mojtaba-arvin/github-agent-gateway/issues/2835), passed 49/49 applicable Kotlin and 49/49 applicable Swift cases against disposable PostgreSQL/MinIO using four synthetic identities and immutable toolchain/service inputs. Separate restore drill [#48817501877](https://github.com/mojtaba-arvin/ghif/actions/runs/48817501877) passed replay, partial-failure retry, idempotency, tenant isolation, hold lifecycle and signed receipt. These results remain disposable integration evidence, not production certification.
 
