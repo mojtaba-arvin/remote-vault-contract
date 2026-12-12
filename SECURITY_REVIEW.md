@@ -11,11 +11,11 @@ This review covers the published normative draft, OpenAPI document, deterministi
 | RV-SEC-001 | Critical | The mock accepts intentionally forgeable `Bearer mock:<subject>` credentials. Its listener is restricted to loopback, but it has no issuer, audience, signature or expiry proof. | Keep test-only and loopback-only. Production MUST validate verified bearer credentials and MUST NOT reuse the mock parser. Track profile and integration evidence in #18. |
 | RV-SEC-002 | High | The mock validates upload ranges, part digests, boundaries, duplicate conflicts and complete-object SHA-256. It is in-memory and does not prove bounded streaming, durable writes or crash recovery. | Define and verify durable upload behavior against actual storage adapters in #19. |
 | RV-SEC-003 | High | Mock idempotency is scoped to subject, operation and normalized request, but its ledger is in-memory. | Prove persistence, transactional boundaries and restart replay against production adapters in #19. |
-| RV-SEC-004 | High | Mock receipts use canonical 256-bit base64url values and digest-only lookup. Production still requires keyed digests, key lifecycle, constant-time comparison, rate limits and abuse monitoring. | Define and test the production receipt profile in #20. |
+| RV-SEC-004 | High | Mock receipts use canonical 256-bit base64url values and digest-only lookup. Ghif's production adapter now stores domain-separated HMAC-SHA-256 receipt digests, compares digests in constant time, and enforces bounded per-IP/per-receipt/invalid-attempt limits. Receipt-key rotation/retirement, per-network/global limits, adaptive throttling, telemetry/alerting and full CRY-001..016 acceptance remain open under #20. | Define and test the production receipt profile in #20. |
 | RV-SEC-005 | High | Mock cursors are subject-bound but unsigned, unencrypted and non-expiring. | Define authenticated/expiring cursors, scope binding and replay policy in #20. |
 | RV-SEC-006 | High | The in-memory mock cannot prove durability, crash recovery, transactional ownership boundaries or deletion completion. | Require durable adapter, worker, backup and provider-erasure evidence; coordinate #19 and #21. |
-| RV-SEC-007 | Medium | Mock errors include request IDs, but exhaustive production schema validation, rate limiting and safe operational logging are not established. | Define API abuse, request-ID, logging and operational controls in #21; retain schema validation as a CI requirement. |
-| RV-SEC-008 | Medium | Threat model, rate-limit policy, abuse controls, key rotation and incident procedures need production-specific ownership and evidence. | Maintain the threat model in `docs/security/THREAT_MODEL.md`; operational controls and tested runbooks are tracked in #21. |
+| RV-SEC-007 | Medium | Mock errors include request IDs. Ghif has bounded receipt polling and invalid-attempt limits, but exhaustive production schema validation, per-network/global API limits, adaptive throttling, security telemetry/alerting and safe operational logging are not yet established. | Define API abuse, request-ID, logging and operational controls in #21; retain schema validation as a CI requirement. |
+| RV-SEC-008 | Medium | Receipt HMAC and first-slice polling/invalid-attempt controls are implemented in Ghif; full abuse monitoring, broader throttling, receipt-key rotation/retirement and incident procedures still need production-specific ownership and evidence. | Maintain the threat model in `docs/security/THREAT_MODEL.md`; operational controls and tested runbooks are tracked in #21. |
 
 ## Threat model boundaries
 
@@ -46,7 +46,7 @@ Until every box is checked, publish only draft versions and do not advertise sta
 
 PR #13 hardened deterministic mock behavior for upload integrity, idempotency, receipt decoding, subject-bound cursors and request IDs. PR #16 adds and tests a loopback-only listener boundary for the forgeable mock identity scheme. PR #14 completes mock-applicable cross-language vectors; PR #17 defines COMP-001/002 compatibility semantics.
 
-These changes close only mock/test-harness portions of the findings. They do not close production identity, durable storage, cryptographic cursor, keyed receipt digest/rate-limit, cleanup crash-recovery, backup-retention or provider-erasure requirements.
+These changes close mock/test-harness portions of the findings. Separately, Ghif PR #196 added keyed HMAC-SHA-256 receipt digests and constant-time verification, and PR #198 added bounded per-IP/per-receipt/invalid-attempt limits. Those are partial production implementation advances, not full CRY-001..016 acceptance: receipt-key rotation/retirement, per-network/global limits, adaptive throttling and security telemetry/alerting remain open. Production identity, durable storage/crash recovery, provider erasure and backup-retention requirements also remain open.
 
 ## Production implementation inventory — 2026-12-04
 
@@ -88,7 +88,7 @@ This adds no download capability token and no public object URL. The determinist
 All four workstreams can progress independently. Their artifacts in this contract repository are normative profiles and conformance requirements only. Acceptance requires evidence from a deployable implementation and identified storage/provider adapters. Mock-only CI cannot satisfy production acceptance. Umbrella #12 and conformance umbrella #2 remain open until their full acceptance criteria are met.
 
 
-## Evidence refresh — 2026-12-11 (supersedes stale execution notes)
+## Historical evidence snapshot — 2026-12-11 (superseded by the 2026-12-12 execution ledger below)
 
 The 2026-12-04 production inventory above describes this repository's deterministic mock. It is not an inventory of the separate Ghif implementation. Ghif owns the deployable opt-in adapter and its PostgreSQL, MinIO, identity and cleanup integrations.
 
@@ -105,9 +105,14 @@ The live run's 49-case count is not a count of the complete security profiles. I
 
 The latest Ghif source pin recorded in the compatibility map is `f73f8688706656ede5a94e6789f84f18698b9208`; the newer exact-current-main dispatch above targets `0309999c847e97e39637b92f417db3709768066c`. Keep source-audit provenance and workflow-run provenance distinct.
 
+## Execution ledger refresh — 2026-12-12
 
-## Cross-repository execution ledger — 2026-12-11
+This section supersedes the 2026-12-11 cross-repository evidence snapshot above. The authoritative per-gate acceptance matrix, owners and next executable evidence remain in [docs/security/PRODUCTION_GATE_STATUS.md](docs/security/PRODUCTION_GATE_STATUS.md).
 
-The authoritative per-gate implementation ownership and next executable evidence are maintained in [docs/security/PRODUCTION_GATE_STATUS.md](docs/security/PRODUCTION_GATE_STATUS.md). Current Ghif exact-main source is `0309999c847e97e39637b92f417db3709768066c`; exact live run [#48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885) passed only 49 applicable Kotlin and 49 applicable Swift cases against disposable services. Ghif implementation follow-ups are #192 (identity), #194 (durability), #193 (receipt/cursor) and #68 (provider/backup operations).
+- Ghif PR [#196](https://github.com/mojtaba-arvin/ghif/pull/196) merged as `2f311e87781d1a49d571906313153014c986be68`; exact PR head `575b33f65fc24537f8ec57267e7cd14ff784d93e` is tree-identical to the merge. It adds dedicated-key HMAC-SHA-256 receipt digests, digest version/key ID, constant-time comparison and legacy SHA-256 lookup compatibility. Live Kotlin/Swift run [#48945889737](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889737) and full Go/race/Compose/container/policy run [#48945889721](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889721) passed on the exact PR head.
+- Ghif PR [#198](https://github.com/mojtaba-arvin/ghif/pull/198) merged as `b1f2e810bc4013b67fdf23952fb1bf05eea6335c`; exact PR head `d925f19752a686b329d757ac7529c76b1f196166` is tree-identical to the merge. It adds 60 polls/IP/minute, 30 polls/canonical receipt/minute and 10 invalid receipt attempts/IP/minute, uniform invalid responses, `Retry-After: 60`, domain-separated HMAC counters, 24-hour pruning and saturating counters. Live Kotlin/Swift run [#48947647005](https://github.com/mojtaba-arvin/ghif/actions/runs/48947647005) and full Go/race/Compose/container/policy run [#48947647002](https://github.com/mojtaba-arvin/ghif/actions/runs/48947647002) passed on the exact PR head.
+- Current Ghif main at this evidence snapshot is `3995bf37c8ac843aa0c0edb7a9d0c56cdad17927`; the subsequent delta after PR #198 is documentation-only. Image publication/attestation run [#48948254548](https://github.com/mojtaba-arvin/ghif/actions/runs/48948254548) succeeded on that main SHA. This is artifact provenance, not a fresh full CRY-vector run or production certification.
+- Remaining #20 acceptance: full CRY-001..016 against the live adapter; per-network/global limits; adaptive throttling; security telemetry/alerting; receipt-key rotation/overlap/retirement with a safe migration procedure. Cursor and receipt acceptance must remain separately evidenced.
+- #18, #19 and #21 remain independent open gates. Provider deletion receipts, off-host backup expiry, legal-hold/operator evidence, arbitrary crash-window recovery, production RPO/RTO and incident ownership are not established by disposable CI.
 
-The four contract gates #18–#21 and umbrella #12 remain open. No Stable v1 release or tag is authorized. Provider deletion and off-host backup expiry remain pending/unknown without authoritative evidence.
+Contract version remains `1.0.0-draft.7`. Keep #18–#21 and umbrella #12 open; do not create or publish a stable-v1 tag from this evidence.
