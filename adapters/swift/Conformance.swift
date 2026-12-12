@@ -131,6 +131,31 @@ func field(_ data: Data, _ name: String) throws -> String {
     return result
 }
 
+func integerField(_ data: Data, _ name: String) throws -> Int {
+    let value = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    guard let result = value?[name] as? Int else { throw AdapterFailure(description: "missing " + name) }
+    return result
+}
+
+func digestHeader(_ data: Data) throws -> String {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/openssl")
+    process.arguments = ["dgst", "-sha256", "-binary"]
+    let input = Pipe()
+    let output = Pipe()
+    process.standardInput = input
+    process.standardOutput = output
+    try process.run()
+    try input.fileHandleForWriting.write(contentsOf: data)
+    try input.fileHandleForWriting.close()
+    let digest = output.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    guard process.terminationStatus == 0 && digest.count == 32 else {
+        throw AdapterFailure(description: "could not compute upload part SHA-256")
+    }
+    return "sha-256=:" + digest.base64EncodedString() + ":"
+}
+
 @main
 struct SwiftConformance {
     static func main() async throws {
@@ -411,24 +436,25 @@ struct SwiftConformance {
             headers: ["Idempotency-Key": "adapter-swift-dl010-upload-0001"])
         try expect(oversizedRangeUpload.0 == 201, "DL-010 oversized-range upload create")
         let oversizedRangeUploadID = try field(oversizedRangeUpload.1, "upload_id")
-        let uploadPartSize = 512 * 1024
-        let zeroPart = Data(repeating: 0, count: uploadPartSize)
-        let zeroPartDigest = "sha-256=:B4VNL+8pega6gWheZgwzLeNtXRjVRpJ9MNqtbX/aFUE=:"
-        for partIndex in 0..<16 {
-            let start = partIndex * uploadPartSize
-            let end = start + uploadPartSize - 1
-            let partResult = try await request("PUT", "/v1/uploads/" + oversizedRangeUploadID + "/parts/" + String(partIndex + 1),
-                token: tokenA, raw: zeroPart,
-                headers: ["Content-Range": "bytes " + String(start) + "-" + String(end) + "/8388609",
-                          "Content-Digest": zeroPartDigest])
-            try expect(partResult.0 == 200, "DL-010 zero-filled fixture part " + String(partIndex + 1) + " accepted")
+        let uploadPartSize = try integerField(oversizedRangeUpload.1, "part_size_bytes")
+        try expect(uploadPartSize > 0, "DL-010 server advertises a positive part size")
+        var offset = 0
+        var partNumber = 1
+        while offset < oversizedRangeSize {
+            let partLength = min(uploadPartSize, oversizedRangeSize - offset)
+            var part = Data(repeating: 0, count: partLength)
+            if offset + partLength == oversizedRangeSize {
+                part[part.count - 1] = 1
+            }
+            let end = offset + partLength - 1
+            let partResult = try await request("PUT", "/v1/uploads/" + oversizedRangeUploadID + "/parts/" + String(partNumber),
+                token: tokenA, raw: part,
+                headers: ["Content-Range": "bytes " + String(offset) + "-" + String(end) + "/" + String(oversizedRangeSize),
+                          "Content-Digest": try digestHeader(part)])
+            try expect(partResult.0 == 200, "DL-010 advertised-size fixture part " + String(partNumber) + " accepted")
+            offset += partLength
+            partNumber += 1
         }
-        let finalPart = Data([1])
-        let finalPartResult = try await request("PUT", "/v1/uploads/" + oversizedRangeUploadID + "/parts/17",
-            token: tokenA, raw: finalPart,
-            headers: ["Content-Range": "bytes 8388608-8388608/8388609",
-                      "Content-Digest": "sha-256=:S/USLzRFVMU73i67jNK349FgCtYxw4Wl18ziPHeFRZo=:"])
-        try expect(finalPartResult.0 == 200, "DL-010 final one-byte fixture part accepted")
         let oversizedRangeComplete = try await request("POST", "/v1/uploads/" + oversizedRangeUploadID + "/complete",
             token: tokenA, headers: ["Idempotency-Key": "adapter-swift-dl010-complete-0001"])
         try expect(oversizedRangeComplete.0 == 200 &&
