@@ -400,6 +400,49 @@ struct SwiftConformance {
         let deletedDownload = try await request("GET", "/v1/recordings/" + recordingID + "/content", token: tokenA)
         try expect(deletedDownload.0 == 409, "DL-008 deletion-pending recording cannot be downloaded")
 
+        let oversizedRangeSize = 8 * 1024 * 1024 + 1
+        let oversizedRangeRecording = try await request("POST", "/v1/recordings", token: tokenA, body: "{}",
+            headers: ["Idempotency-Key": "adapter-swift-dl010-recording-0001"])
+        try expect(oversizedRangeRecording.0 == 201, "DL-010 oversized-range recording create")
+        let oversizedRangeRecordingID = try field(oversizedRangeRecording.1, "recording_id")
+        let oversizedRangeUploadBody = "{\"expected_size_bytes\":8388609,\"expected_sha256\":\"df0845ea56080599292f448e3256dfd56b5922861609a68a1269e93430134734\",\"content_type_hint\":\"application/octet-stream\"}"
+        let oversizedRangeUpload = try await request("POST", "/v1/recordings/" + oversizedRangeRecordingID + "/uploads",
+            token: tokenA, body: oversizedRangeUploadBody,
+            headers: ["Idempotency-Key": "adapter-swift-dl010-upload-0001"])
+        try expect(oversizedRangeUpload.0 == 201, "DL-010 oversized-range upload create")
+        let oversizedRangeUploadID = try field(oversizedRangeUpload.1, "upload_id")
+        let uploadPartSize = 512 * 1024
+        let zeroPart = Data(repeating: 0, count: uploadPartSize)
+        let zeroPartDigest = "sha-256=:B4VNL+8pega6gWheZgwzLeNtXRjVRpJ9MNqtbX/aFUE=:"
+        for partIndex in 0..<16 {
+            let start = partIndex * uploadPartSize
+            let end = start + uploadPartSize - 1
+            let partResult = try await request("PUT", "/v1/uploads/" + oversizedRangeUploadID + "/parts/" + String(partIndex + 1),
+                token: tokenA, raw: zeroPart,
+                headers: ["Content-Range": "bytes " + String(start) + "-" + String(end) + "/8388609",
+                          "Content-Digest": zeroPartDigest])
+            try expect(partResult.0 == 200, "DL-010 zero-filled fixture part " + String(partIndex + 1) + " accepted")
+        }
+        let finalPart = Data([1])
+        let finalPartResult = try await request("PUT", "/v1/uploads/" + oversizedRangeUploadID + "/parts/17",
+            token: tokenA, raw: finalPart,
+            headers: ["Content-Range": "bytes 8388608-8388608/8388609",
+                      "Content-Digest": "sha-256=:S/USLzRFVMU73i67jNK349FgCtYxw4Wl18ziPHeFRZo=:"])
+        try expect(finalPartResult.0 == 200, "DL-010 final one-byte fixture part accepted")
+        let oversizedRangeComplete = try await request("POST", "/v1/uploads/" + oversizedRangeUploadID + "/complete",
+            token: tokenA, headers: ["Idempotency-Key": "adapter-swift-dl010-complete-0001"])
+        try expect(oversizedRangeComplete.0 == 200 &&
+                   String(decoding: oversizedRangeComplete.1, as: UTF8.self).contains("\"state\":\"available\""),
+                   "DL-010 fixture must be available before range request")
+        let oversizedRangeResponse = try await downloadRequest("/v1/recordings/" + oversizedRangeRecordingID + "/content",
+            token: tokenA, headers: ["Range": "bytes=0-8388608"])
+        let oversizedRangeBody = String(decoding: oversizedRangeResponse.1, as: UTF8.self)
+        try expect(oversizedRangeResponse.0 == 413 && oversizedRangeBody.contains("SIZE_LIMIT") &&
+                   oversizedRangeResponse.2["content-range"] == nil &&
+                   (oversizedRangeResponse.2["content-type"] ?? "").contains("application/json") &&
+                   oversizedRangeResponse.1.count < oversizedRangeSize,
+                   "DL-010 range larger than 8 MiB returns 413 SIZE_LIMIT without partial media bytes")
+
         let (mismatchRecordingStatus, mismatchRecordingData) = try await request("POST", "/v1/recordings", token: tokenA, body: "{}",
             headers: ["Idempotency-Key": "adapter-swift-mismatch-recording-0001"])
         try expect(mismatchRecordingStatus == 201, "mismatch recording create")
@@ -545,6 +588,6 @@ struct SwiftConformance {
         let (revokedSessionStatus, _) = try await request("GET", "/v1/session", token: tokenA)
         try expect(sessionDeleteStatus == 204 && revokedSessionStatus == 401, "SESS-002 revoked session must be rejected")
 
-        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, DL-001..009, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, DL-001..010, SIZE-001, ACCDEL-001/002/003/004/005 passed")
     }
 }
