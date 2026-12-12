@@ -58,14 +58,15 @@ private fun wavPayload(size: Int): ByteArray {
         .putShort(1.toShort())
         .putShort(1.toShort())
         .putInt(8000)
-        .putInt(8000)
-        .putShort(1.toShort())
-        .putShort(8.toShort())
+        .putInt(16000)
+        .putShort(2.toShort())
+        .putShort(16.toShort())
         .put("data".toByteArray(Charsets.US_ASCII))
         .putInt(size - 44)
         .array()
     header.copyInto(payload)
-    payload[payload.lastIndex] = 1
+    payload[payload.lastIndex - 1] = 1
+    payload[payload.lastIndex] = 0
     return payload
 }
 private fun call(method: String, path: String, token: String? = null, body: ByteArray? = null, headers: Map<String, String> = emptyMap(), autoIdempotency: Boolean = true): HttpResponse<String> {
@@ -328,26 +329,27 @@ fun main() {
         "DL-008 deletion-pending recording cannot be downloaded")
 
     val oversizedRangeSize = 8 * 1024 * 1024 + 1
-    val oversizedRangePayload = wavPayload(oversizedRangeSize)
+    val oversizedRangeRecordingSize = oversizedRangeSize + 1
+    val oversizedRangePayload = wavPayload(oversizedRangeRecordingSize)
     val oversizedRangeRecording = call("POST", "/v1/recordings", tokenA, json("{}"),
         mapOf("Idempotency-Key" to "adapter-kotlin-dl010-recording-0001"))
     expect(oversizedRangeRecording.statusCode() == 201, "DL-010 oversized-range recording create")
     val oversizedRangeRecordingID = field(oversizedRangeRecording.body(), "recording_id")
         ?: error("missing DL-010 recording ID")
     val oversizedRangeUpload = call("POST", "/v1/recordings/$oversizedRangeRecordingID/uploads", tokenA,
-        json("""{"expected_size_bytes":$oversizedRangeSize,"expected_sha256":"${hex(sha256(oversizedRangePayload))}","content_type_hint":"audio/wav"}"""),
+        json("""{"expected_size_bytes":$oversizedRangeRecordingSize,"expected_sha256":"${hex(sha256(oversizedRangePayload))}","content_type_hint":"audio/wav"}"""),
         mapOf("Idempotency-Key" to "adapter-kotlin-dl010-upload-0001"))
     expect(oversizedRangeUpload.statusCode() == 201, "DL-010 oversized-range upload create")
     val oversizedRangeUploadID = field(oversizedRangeUpload.body(), "upload_id")
         ?: error("missing DL-010 upload ID")
     val uploadPartSize = numberField(oversizedRangeUpload.body(), "part_size_bytes")?.toInt()
         ?: error("missing DL-010 advertised part_size_bytes")
-    for (offset in 0 until oversizedRangeSize step uploadPartSize) {
-        val endExclusive = minOf(offset + uploadPartSize, oversizedRangeSize)
+    for (offset in 0 until oversizedRangeRecordingSize step uploadPartSize) {
+        val endExclusive = minOf(offset + uploadPartSize, oversizedRangeRecordingSize)
         val part = oversizedRangePayload.copyOfRange(offset, endExclusive)
         val partNumber = offset / uploadPartSize + 1
         val partHeaders = mapOf(
-            "Content-Range" to "bytes $offset-${endExclusive - 1}/$oversizedRangeSize",
+            "Content-Range" to "bytes $offset-${endExclusive - 1}/$oversizedRangeRecordingSize",
             "Content-Digest" to digestHeader(part))
         val uploadedPart = call("PUT", "/v1/uploads/$oversizedRangeUploadID/parts/$partNumber",
             tokenA, part, partHeaders)
@@ -356,9 +358,14 @@ fun main() {
     }
     val oversizedRangeComplete = call("POST", "/v1/uploads/$oversizedRangeUploadID/complete", tokenA,
         headers = mapOf("Idempotency-Key" to "adapter-kotlin-dl010-complete-0001"))
+    val oversizedRangeCompleteBody = oversizedRangeComplete.body()
+    val completionValidationDiagnostics = if (liveServer &&
+        (oversizedRangeComplete.statusCode() != 200 || !oversizedRangeCompleteBody.contains("\"state\":\"available\""))) {
+        call("GET", "/v1/recording-validations/$oversizedRangeRecordingID", tokenA).body()
+    } else ""
     expect(oversizedRangeComplete.statusCode() == 200 &&
-        oversizedRangeComplete.body().contains("\"state\":\"available\""),
-        "DL-010 fixture must be available before range request: ${oversizedRangeComplete.statusCode()} ${oversizedRangeComplete.body()}")
+        oversizedRangeCompleteBody.contains("\"state\":\"available\""),
+        "DL-010 fixture must be available before range request: ${oversizedRangeComplete.statusCode()} ${oversizedRangeCompleteBody} validation=$completionValidationDiagnostics")
     val oversizedRangeResponse = call("GET", "/v1/recordings/$oversizedRangeRecordingID/content", tokenA,
         headers = mapOf("Range" to "bytes=0-${oversizedRangeSize - 1}"))
     val oversizedRangeContentType = oversizedRangeResponse.headers().firstValue("Content-Type").orElse("")
