@@ -497,9 +497,17 @@ struct SwiftConformance {
         }
         let oversizedRangeComplete = try await request("POST", "/v1/uploads/" + oversizedRangeUploadID + "/complete",
             token: tokenA, headers: ["Idempotency-Key": "adapter-swift-dl010-complete-0001"])
+        let oversizedRangeCompleteBody = String(decoding: oversizedRangeComplete.1, as: UTF8.self)
+        let completionValidationDiagnostics: String
+        if liveServer && (oversizedRangeComplete.0 != 200 || !oversizedRangeCompleteBody.contains("\"state\":\"available\"")) {
+            let validation = try await request("GET", "/v1/recording-validations/" + oversizedRangeRecordingID, token: tokenA)
+            completionValidationDiagnostics = String(decoding: validation.1, as: UTF8.self)
+        } else {
+            completionValidationDiagnostics = ""
+        }
         try expect(oversizedRangeComplete.0 == 200 &&
-                   String(decoding: oversizedRangeComplete.1, as: UTF8.self).contains("\"state\":\"available\""),
-                   "DL-010 fixture must be available before range request: \(oversizedRangeComplete.0) \\(String(decoding: oversizedRangeComplete.1, as: UTF8.self))")
+                   oversizedRangeCompleteBody.contains("\"state\":\"available\""),
+                   "DL-010 fixture must be available before range request: \(oversizedRangeComplete.0) \(oversizedRangeCompleteBody) validation=\(completionValidationDiagnostics)")
         let oversizedRangeResponse = try await downloadRequest("/v1/recordings/" + oversizedRangeRecordingID + "/content",
             token: tokenA, headers: ["Range": "bytes=0-8388608"])
         let oversizedRangeBody = String(decoding: oversizedRangeResponse.1, as: UTF8.self)
