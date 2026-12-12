@@ -45,3 +45,10 @@ This document is an evidence ledger, not a declaration of conformance. The dispo
 - Unknown backup inventory is not zero. Provider opt-out requests, local object deletion, restore drills and local retention counters are not provider-side erasure receipts.
 - No production credentials, real user identities or shared storage are to be used in CI.
 - This repository owns the contract and evidence ledger; Ghif owns runtime implementation; VoxPipe/providers/operators own their respective provider and backup evidence.
+
+
+## Contract evidence checkpoint — 2026-12-12 (PR #120)
+
+Contract PR [#120](https://github.com/mojtaba-arvin/remote-vault-contract/pull/120) merged as `d63e8ecb1666432de8cc6727f304ba0547b6b23a` after contract, Kotlin, Swift and all Governance checks passed on exact head `ece31fdf36b30bb82f8aac534e5cffffc9f4d346`. The updated [adapter matrix](../../conformance/ADAPTER_MATRIX.md) pins Ghif main `3995bf37c8ac843aa0c0edb7a9d0c56cdad17927`, records exact merged-tree test evidence for Ghif PRs #196/#198, and keeps the earlier full live run on `0309999c847e97e39637b92f417db3709768066c` distinct. It explicitly preserves the remaining IDN-001..014, crash/restart durability, CRY-001..016, receipt-key lifecycle, provider erasure, off-host backup expiry and production RPO/RTO gaps.
+
+This contract-side update is documentation and evidence provenance only. It does not change any gate disposition: #18–#21 and umbrella #12 remain open, and `1.0.0-draft.7` remains the current contract version; stable v1 is not approved.
