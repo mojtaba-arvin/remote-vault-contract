@@ -186,13 +186,14 @@ func syntheticWAVPayload(size: Int) -> Data {
     appendUInt16LE(1, to: &payload)
     appendUInt16LE(1, to: &payload)
     appendUInt32LE(8000, to: &payload)
-    appendUInt32LE(8000, to: &payload)
-    appendUInt16LE(1, to: &payload)
-    appendUInt16LE(8, to: &payload)
+    appendUInt32LE(16000, to: &payload)
+    appendUInt16LE(2, to: &payload)
+    appendUInt16LE(16, to: &payload)
     payload.append(contentsOf: "data".utf8)
     appendUInt32LE(UInt32(size - 44), to: &payload)
     payload.append(Data(repeating: 0, count: size - 44))
-    payload[payload.count - 1] = 1
+    payload[payload.count - 2] = 1
+    payload[payload.count - 1] = 0
     return payload
 }
 
@@ -466,12 +467,13 @@ struct SwiftConformance {
         try expect(deletedDownload.0 == 409, "DL-008 deletion-pending recording cannot be downloaded")
 
         let oversizedRangeSize = 8 * 1024 * 1024 + 1
-        let oversizedRangePayload = syntheticWAVPayload(size: oversizedRangeSize)
+        let oversizedRangeRecordingSize = oversizedRangeSize + 1
+        let oversizedRangePayload = syntheticWAVPayload(size: oversizedRangeRecordingSize)
         let oversizedRangeRecording = try await request("POST", "/v1/recordings", token: tokenA, body: "{}",
             headers: ["Idempotency-Key": "adapter-swift-dl010-recording-0001"])
         try expect(oversizedRangeRecording.0 == 201, "DL-010 oversized-range recording create")
         let oversizedRangeRecordingID = try field(oversizedRangeRecording.1, "recording_id")
-        let oversizedRangeUploadBody = "{\"expected_size_bytes\":\(oversizedRangeSize),\"expected_sha256\":\"\(try sha256Hex(oversizedRangePayload))\",\"content_type_hint\":\"audio/wav\"}"
+        let oversizedRangeUploadBody = "{\"expected_size_bytes\":\(oversizedRangeRecordingSize),\"expected_sha256\":\"\(try sha256Hex(oversizedRangePayload))\",\"content_type_hint\":\"audio/wav\"}"
         let oversizedRangeUpload = try await request("POST", "/v1/recordings/" + oversizedRangeRecordingID + "/uploads",
             token: tokenA, body: oversizedRangeUploadBody,
             headers: ["Idempotency-Key": "adapter-swift-dl010-upload-0001"])
@@ -481,13 +483,13 @@ struct SwiftConformance {
         try expect(uploadPartSize > 0, "DL-010 server advertises a positive part size")
         var offset = 0
         var partNumber = 1
-        while offset < oversizedRangeSize {
-            let partLength = min(uploadPartSize, oversizedRangeSize - offset)
+        while offset < oversizedRangeRecordingSize {
+            let partLength = min(uploadPartSize, oversizedRangeRecordingSize - offset)
             let part = oversizedRangePayload.subdata(in: offset..<(offset + partLength))
             let end = offset + partLength - 1
             let partResult = try await request("PUT", "/v1/uploads/" + oversizedRangeUploadID + "/parts/" + String(partNumber),
                 token: tokenA, raw: part,
-                headers: ["Content-Range": "bytes " + String(offset) + "-" + String(end) + "/" + String(oversizedRangeSize),
+                headers: ["Content-Range": "bytes " + String(offset) + "-" + String(end) + "/" + String(oversizedRangeRecordingSize),
                           "Content-Digest": try digestHeader(part)])
             try expect(partResult.0 == 200, "DL-010 advertised-size fixture part " + String(partNumber) + " accepted")
             offset += partLength
@@ -497,7 +499,7 @@ struct SwiftConformance {
             token: tokenA, headers: ["Idempotency-Key": "adapter-swift-dl010-complete-0001"])
         try expect(oversizedRangeComplete.0 == 200 &&
                    String(decoding: oversizedRangeComplete.1, as: UTF8.self).contains("\"state\":\"available\""),
-                   "DL-010 fixture must be available before range request: \\(oversizedRangeComplete.0) \\(String(decoding: oversizedRangeComplete.1, as: UTF8.self))")
+                   "DL-010 fixture must be available before range request: \(oversizedRangeComplete.0) \\(String(decoding: oversizedRangeComplete.1, as: UTF8.self))")
         let oversizedRangeResponse = try await downloadRequest("/v1/recordings/" + oversizedRangeRecordingID + "/content",
             token: tokenA, headers: ["Range": "bytes=0-8388608"])
         let oversizedRangeBody = String(decoding: oversizedRangeResponse.1, as: UTF8.self)
