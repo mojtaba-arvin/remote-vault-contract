@@ -335,7 +335,7 @@ fun main() {
     val oversizedRangeRecordingID = field(oversizedRangeRecording.body(), "recording_id")
         ?: error("missing DL-010 recording ID")
     val oversizedRangeUpload = call("POST", "/v1/recordings/$oversizedRangeRecordingID/uploads", tokenA,
-        json("""{"expected_size_bytes":$oversizedRangeSize,"expected_sha256":"${hex(sha256(oversizedRangePayload))}","content_type_hint":"application/octet-stream"}"""),
+        json("""{"expected_size_bytes":$oversizedRangeSize,"expected_sha256":"${hex(sha256(oversizedRangePayload))}","content_type_hint":"audio/wav"}"""),
         mapOf("Idempotency-Key" to "adapter-kotlin-dl010-upload-0001"))
     expect(oversizedRangeUpload.statusCode() == 201, "DL-010 oversized-range upload create")
     val oversizedRangeUploadID = field(oversizedRangeUpload.body(), "upload_id")
