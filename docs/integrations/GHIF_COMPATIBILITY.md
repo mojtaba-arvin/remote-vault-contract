@@ -1,8 +1,8 @@
 # Ghif reference implementation compatibility map
 
 **Audit date:** 2026-12-12  
-**Ghif current main:** `2f311e87781d1a49d571906313153014c986be68`  
-**Latest receipt implementation:** [PR #196](https://github.com/mojtaba-arvin/ghif/pull/196), merged; tested PR head `575b33f65fc24537f8ec57267e7cd14ff784d93e` has the same Git tree as current main.  
+**Ghif current main:** `13a3218522254aa40e02fbaec8f3cd051486010c`  
+**Latest receipt implementation:** [PR #196](https://github.com/mojtaba-arvin/ghif/pull/196), merged; tested PR head `575b33f65fc24537f8ec57267e7cd14ff784d93e` has the same Git tree as PR #196's merge commit; current main adds only a later `docs/ROADMAP.md` commit.  
 **Contract revision:** `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d` (`1.0.0-draft.7`)  
 **Ghif main revision audited:** `f73f8688706656ede5a94e6789f84f18698b9208`  
 **Assessment:** source-level route and behavior audit. This is not a production-conformance or stable-v1 approval.
@@ -165,9 +165,9 @@ This document is a source-level assessment only. Re-audit against exact source S
 
 ## 8. Current-main delta and security gate handoff — 2026-12-12
 
-The line-by-line route audit above remains attributed to Ghif `f73f8688706656ede5a94e6789f84f18698b9208`; do not relabel that full audit as if every route were re-reviewed at a later SHA. The previous exact-main baseline was `0309999c847e97e39637b92f417db3709768066c`. Current Ghif main is `2f311e87781d1a49d571906313153014c986be68`, one squash commit ahead with no divergence. The delta is Ghif PR #196 and includes the dedicated receipt-HMAC configuration, versioned database migration, deletion-service compatibility path, tests, receipt-key documentation and live-CI ephemeral-key setup.
+The line-by-line route audit above remains attributed to Ghif `f73f8688706656ede5a94e6789f84f18698b9208`; do not relabel that full audit as if every route were re-reviewed at a later SHA. The previous exact-main baseline was `0309999c847e97e39637b92f417db3709768066c`. PR #196 merged as `2f311e87781d1a49d571906313153014c986be68`, adding the dedicated receipt-HMAC configuration, versioned database migration, deletion-service compatibility path, tests, receipt-key documentation and live-CI ephemeral-key setup. Current Ghif main is `13a3218522254aa40e02fbaec8f3cd051486010c`; its only commit after the PR #196 merge changes `docs/ROADMAP.md` and does not change the receipt implementation.
 
-The PR's final head `575b33f65fc24537f8ec57267e7cd14ff784d93e` and merged main have identical tree `b11bf9bc87cc030e3c5b810ee68bc5b41de3a2cf`. The exact PR-head live conformance run [#48945889737](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889737) passed Kotlin and Swift; full policy run [#48945889721](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889721) passed Go/race/integration, Compose, documentation, multi-architecture images and final policy checks. This is strong merged-tree disposable CI evidence, not a production security certification or an exact-main workflow dispatch.
+The PR's final head `575b33f65fc24537f8ec57267e7cd14ff784d93e` and PR #196 merge commit have identical tree `b11bf9bc87cc030e3c5b810ee68bc5b41de3a2cf`. Current main has tree `ca00fc2b80fb7ab49ecc0ecd02946f507fc47f5c` because of the separate roadmap-only commit. The exact PR-head live conformance run [#48945889737](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889737) passed Kotlin and Swift; full policy run [#48945889721](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889721) passed Go/race/integration, Compose, documentation, multi-architecture images and final policy checks. This is strong merged-runtime-tree disposable CI evidence, not a production security certification or an exact-main workflow dispatch.
 
 Exact-current-main live adapter run [#48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885), dispatched through Gateway request [#2835](https://github.com/mojtaba-arvin/github-agent-gateway/issues/2835), passed 49/49 applicable Kotlin and 49/49 applicable Swift cases against disposable PostgreSQL/MinIO using four synthetic identities and immutable toolchain/service inputs. Separate restore drill [#48817501877](https://github.com/mojtaba-arvin/ghif/actions/runs/48817501877) passed replay, partial-failure retry, idempotency, tenant isolation, hold lifecycle and signed receipt. These results remain disposable integration evidence, not production certification.
 

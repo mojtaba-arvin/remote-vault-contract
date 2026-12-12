@@ -2,16 +2,16 @@
 
 **Status date:** 2026-12-12  
 **Contract:** `1.0.0-draft.7` (contract content pin `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d`)  
-**Ghif exact current main:** `2f311e87781d1a49d571906313153014c986be68`  
+**Ghif exact current main:** `13a3218522254aa40e02fbaec8f3cd051486010c`  
 **Previous exact-main baseline:** [Ghif Actions #48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885), dispatched by [Gateway request #2835](https://github.com/mojtaba-arvin/github-agent-gateway/issues/2835)  
-**Latest merged-tree evidence:** PR #196 merge `2f311e87781d1a49d571906313153014c986be68`; exact PR head `575b33f65fc24537f8ec57267e7cd14ff784d93e` tree-identical to main; live run [#48945889737](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889737), full policy run [#48945889721](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889721)  
+**Latest merged-tree evidence:** PR #196 merge `2f311e87781d1a49d571906313153014c986be68`; exact PR head `575b33f65fc24537f8ec57267e7cd14ff784d93e` tree-identical to that merge commit; live run [#48945889737](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889737), full policy run [#48945889721](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889721). Current main `13a3218522254aa40e02fbaec8f3cd051486010c` adds only a subsequent roadmap documentation commit.  
 **Completed documentation handoff:** [PR #113](https://github.com/mojtaba-arvin/remote-vault-contract/pull/113) merged; tracking issue [#112](https://github.com/mojtaba-arvin/remote-vault-contract/issues/112) closed.
 
 This document is an evidence ledger, not a declaration of conformance. The disposable live run passed 49 applicable cases in each of Kotlin and Swift using four disposable identities and disposable PostgreSQL/MinIO. It does not execute the complete security profiles or establish production deployment controls. Keep #18–#21 and umbrella #12 open until their own acceptance criteria are independently evidenced.
 
 ## Evidence provenance
 
-- Previous exact-main baseline was Ghif `0309999c847e97e39637b92f417db3709768066c`; current main is `2f311e87781d1a49d571906313153014c986be68` after PR #196.
+- Previous exact-main baseline was Ghif `0309999c847e97e39637b92f417db3709768066c`; PR #196 merged as `2f311e87781d1a49d571906313153014c986be68`. Current main is `13a3218522254aa40e02fbaec8f3cd051486010c` after a separate documentation-only commit changing `docs/ROADMAP.md`.
 - Comparing Ghif `f73f8688706656ede5a94e6789f84f18698b9208` to `0309999c847e97e39637b92f417db3709768066c` shows four commits ahead and no divergence. The delta is limited to the live-conformance workflow, the PostgreSQL/MinIO backup-restore drill CLI, the roadmap and restore-reconciliation documentation. The previously audited Remote Vault runtime source paths are unchanged by this delta; the compatibility map retains its earlier source-audit provenance rather than pretending that a new line-by-line code audit occurred.
 - Previous exact-current-main baseline run [#48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885): Kotlin 49/49 and Swift 49/49 applicable cases passed; four synthetic identities; immutable PostgreSQL, MinIO and Swift images plus checksum-pinned Kotlin compiler; disposable services cleaned up.
 - Ghif PR #196 merged as `2f311e87781d1a49d571906313153014c986be68`. Exact PR head `575b33f65fc24537f8ec57267e7cd14ff784d93e` has the same tree as merged main (`b11bf9bc87cc030e3c5b810ee68bc5b41de3a2cf`). Live Kotlin/Swift conformance passed in #48945889737; full Go/race/integration, Compose, documentation, multi-architecture images and policy gates passed in #48945889721. This is disposable CI evidence against the exact merged tree, not production certification.
