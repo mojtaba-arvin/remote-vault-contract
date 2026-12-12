@@ -2,8 +2,8 @@
 
 **Status date:** 2026-12-12  
 **Contract:** `1.0.0-draft.7` (contract content pin `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d`)  
-**Ghif exact current main:** `3995bf37c8ac843aa0c0edb7a9d0c56cdad17927`  
-**Previous exact-main baseline:** [Ghif Actions #48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885), dispatched by [Gateway request #2835](https://github.com/mojtaba-arvin/github-agent-gateway/issues/2835)  
+**Ghif exact current main:** `cdcbb72ff20131200270da848f30c91624218f33` (post-PR #244)  
+**Latest exact-main live adapter verification:** [Ghif Actions #49004940363](https://github.com/mojtaba-arvin/ghif/actions/runs/49004940363) on `cdcbb72ff20131200270da848f30c91624218f33`; previous exact-main baseline: [Ghif Actions #48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885), dispatched by [Gateway request #2835](https://github.com/mojtaba-arvin/github-agent-gateway/issues/2835)  
 **Latest merged-tree evidence:** PR #196 merge `2f311e87781d1a49d571906313153014c986be68` (HMAC receipt storage) and PR #198 merge `b1f2e810bc4013b67fdf23952fb1bf05eea6335c` (per-IP/per-receipt abuse limits). Exact PR heads `575b33f65fc24537f8ec57267e7cd14ff784d93e` and `d925f19752a686b329d757ac7529c76b1f196166` are tree-identical to their merge commits. Live runs [#48945889737](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889737) and [#48947647005](https://github.com/mojtaba-arvin/ghif/actions/runs/48947647005); full policy runs [#48945889721](https://github.com/mojtaba-arvin/ghif/actions/runs/48945889721) and [#48947647002](https://github.com/mojtaba-arvin/ghif/actions/runs/48947647002). Current main `3995bf37c8ac843aa0c0edb7a9d0c56cdad17927` adds only a subsequent `docs/ROADMAP.md` commit; image publication run [#48948254548](https://github.com/mojtaba-arvin/ghif/actions/runs/48948254548) succeeded on that SHA.  
 **Completed documentation handoff:** [PR #113](https://github.com/mojtaba-arvin/remote-vault-contract/pull/113) merged; tracking issue [#112](https://github.com/mojtaba-arvin/remote-vault-contract/issues/112) closed.
 
@@ -52,3 +52,32 @@ This document is an evidence ledger, not a declaration of conformance. The dispo
 Contract PR [#120](https://github.com/mojtaba-arvin/remote-vault-contract/pull/120) merged as `d63e8ecb1666432de8cc6727f304ba0547b6b23a` after contract, Kotlin, Swift and all Governance checks passed on exact head `ece31fdf36b30bb82f8aac534e5cffffc9f4d346`. The updated [adapter matrix](../../conformance/ADAPTER_MATRIX.md) pins Ghif main `3995bf37c8ac843aa0c0edb7a9d0c56cdad17927`, records exact merged-tree test evidence for Ghif PRs #196/#198, and keeps the earlier full live run on `0309999c847e97e39637b92f417db3709768066c` distinct. It explicitly preserves the remaining IDN-001..014, crash/restart durability, CRY-001..016, receipt-key lifecycle, provider erasure, off-host backup expiry and production RPO/RTO gaps.
 
 This contract-side update is documentation and evidence provenance only. It does not change any gate disposition: #18–#21 and umbrella #12 remain open, and `1.0.0-draft.7` remains the current contract version; stable v1 is not approved.
+
+
+## Cross-repository evidence refresh — 2026-12-12 (contract main `6b92b8f024851b3b2f21fc0b773b1a1f25ec6af6`)
+
+This section supersedes earlier "current main" snapshots in this ledger where their implementation SHAs predate the merged Ghif PR #244. It does not change any production gate disposition.
+
+### Ghif — merged implementation and exact-main verification
+
+- Ghif PR [#244](https://github.com/mojtaba-arvin/ghif/pull/244) merged to `main` at `cdcbb72ff20131200270da848f30c91624218f33`.
+- Exact-head Go/race, PostgreSQL/MinIO backup-restore drill and policy evidence passed in [run #49004251258](https://github.com/mojtaba-arvin/ghif/actions/runs/49004251258). The drill verified six tombstone events, source deletion, pre-replay resurrection detection, retry/idempotency, tenant isolation, legal-hold lifecycle, signed receipt, and restore of 2 users, 2 devices and 5 recordings.
+- Post-merge Kotlin/Swift live adapter conformance passed on the exact Ghif main SHA in [run #49004940363](https://github.com/mojtaba-arvin/ghif/actions/runs/49004940363), using four disposable authenticated subjects.
+- These results advance identity/tenant-isolation and disposable recovery evidence. They do not prove production issuer/JWKS trust, key rotation/revocation freshness, process-kill recovery at every upload/finalize/cleanup boundary, production RPO/RTO, or provider-side erasure.
+
+### VoxPipe — storage and cross-runner recovery evidence
+
+- VoxPipe main is `fe276a2460e73a013ac3ae5f54a48244300e15a9`.
+- S3-compatible runtime integration passed in [run #49001608039](https://github.com/mojtaba-arvin/voxpipe/actions/runs/49001608039), covering Silo SSE, API/worker bucket interoperability, least-privilege identities, read-only retention audit, versioned hard deletion, isolated deployment, staging reconciliation and durable object retention.
+- Cross-runner PostgreSQL backup/restore passed in [run #49002105221](https://github.com/mojtaba-arvin/voxpipe/actions/runs/49002105221). The GitHub Artifact expiry audit was skipped because the configured retention window had not elapsed.
+- These are disposable S3-compatible and GitHub-hosted-runner results. They do not establish an operator-controlled off-host backup destination, elapsed artifact/provider retention expiry, production RPO/RTO, or authoritative provider deletion receipts.
+
+### Gate disposition after this refresh
+
+- **#18 Identity:** tenant-isolation and tested live adapter scenarios have current-main evidence. Production issuer/JWKS and identity-provider acceptance, key trust/rotation/retirement, scopes and revocation freshness remain open.
+- **#19 Durability:** the merged Ghif restore drill and post-merge adapter run are verified. Explicit process termination/restart at each acknowledged-write, finalize, object-publication/metadata-commit and cleanup boundary, plus production RPO/RTO, remain open.
+- **#20 Receipt/Cursor crypto:** PRs #196/#198 remain the verified implementation slices. Full CRY-001..016, per-network/global throttling, adaptive controls, security telemetry/alerting and receipt-key rotation/retirement remain open. The configured receipt key is single-key; do not rotate it without a reviewed migration/overlap procedure.
+- **#21 Provider/backup/operations:** disposable S3 lifecycle and cross-runner restore evidence are recorded. Provider deletion receipts, elapsed off-host backup expiry, operator legal-hold evidence and tested incident/recovery ownership remain open.
+- **#12 Stable-v1 release:** remains open. Contract stays `1.0.0-draft.7`; do not create or publish a stable tag.
+
+No production credentials or real user identities were used or inferred. Unknown provider/backup state remains unknown, not zero or complete.
