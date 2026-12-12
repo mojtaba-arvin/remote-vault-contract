@@ -137,7 +137,7 @@ func integerField(_ data: Data, _ name: String) throws -> Int {
     return result
 }
 
-func digestHeader(_ data: Data) throws -> String {
+func sha256Digest(_ data: Data) throws -> Data {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/openssl")
     process.arguments = ["dgst", "-sha256", "-binary"]
@@ -151,9 +151,49 @@ func digestHeader(_ data: Data) throws -> String {
     let digest = output.fileHandleForReading.readDataToEndOfFile()
     process.waitUntilExit()
     guard process.terminationStatus == 0 && digest.count == 32 else {
-        throw AdapterFailure(description: "could not compute upload part SHA-256")
+        throw AdapterFailure(description: "could not compute SHA-256")
     }
-    return "sha-256=:" + digest.base64EncodedString() + ":"
+    return digest
+}
+
+func digestHeader(_ data: Data) throws -> String {
+    "sha-256=:" + (try sha256Digest(data)).base64EncodedString() + ":"
+}
+
+func sha256Hex(_ data: Data) throws -> String {
+    try sha256Digest(data).map { String(format: "%02x", $0) }.joined()
+}
+
+func appendUInt16LE(_ value: UInt16, to data: inout Data) {
+    data.append(UInt8(value & 0xff))
+    data.append(UInt8((value >> 8) & 0xff))
+}
+
+func appendUInt32LE(_ value: UInt32, to data: inout Data) {
+    data.append(UInt8(value & 0xff))
+    data.append(UInt8((value >> 8) & 0xff))
+    data.append(UInt8((value >> 16) & 0xff))
+    data.append(UInt8((value >> 24) & 0xff))
+}
+
+func syntheticWAVPayload(size: Int) -> Data {
+    precondition(size >= 44)
+    var payload = Data()
+    payload.append(contentsOf: "RIFF".utf8)
+    appendUInt32LE(UInt32(size - 8), to: &payload)
+    payload.append(contentsOf: "WAVEfmt ".utf8)
+    appendUInt32LE(16, to: &payload)
+    appendUInt16LE(1, to: &payload)
+    appendUInt16LE(1, to: &payload)
+    appendUInt32LE(8000, to: &payload)
+    appendUInt32LE(8000, to: &payload)
+    appendUInt16LE(1, to: &payload)
+    appendUInt16LE(8, to: &payload)
+    payload.append(contentsOf: "data".utf8)
+    appendUInt32LE(UInt32(size - 44), to: &payload)
+    payload.append(Data(repeating: 0, count: size - 44))
+    payload[payload.count - 1] = 1
+    return payload
 }
 
 @main
@@ -426,11 +466,12 @@ struct SwiftConformance {
         try expect(deletedDownload.0 == 409, "DL-008 deletion-pending recording cannot be downloaded")
 
         let oversizedRangeSize = 8 * 1024 * 1024 + 1
+        let oversizedRangePayload = syntheticWAVPayload(size: oversizedRangeSize)
         let oversizedRangeRecording = try await request("POST", "/v1/recordings", token: tokenA, body: "{}",
             headers: ["Idempotency-Key": "adapter-swift-dl010-recording-0001"])
         try expect(oversizedRangeRecording.0 == 201, "DL-010 oversized-range recording create")
         let oversizedRangeRecordingID = try field(oversizedRangeRecording.1, "recording_id")
-        let oversizedRangeUploadBody = "{\"expected_size_bytes\":8388609,\"expected_sha256\":\"df0845ea56080599292f448e3256dfd56b5922861609a68a1269e93430134734\",\"content_type_hint\":\"application/octet-stream\"}"
+        let oversizedRangeUploadBody = "{\"expected_size_bytes\":\(oversizedRangeSize),\"expected_sha256\":\"\(try sha256Hex(oversizedRangePayload))\",\"content_type_hint\":\"audio/wav\"}"
         let oversizedRangeUpload = try await request("POST", "/v1/recordings/" + oversizedRangeRecordingID + "/uploads",
             token: tokenA, body: oversizedRangeUploadBody,
             headers: ["Idempotency-Key": "adapter-swift-dl010-upload-0001"])
@@ -442,10 +483,7 @@ struct SwiftConformance {
         var partNumber = 1
         while offset < oversizedRangeSize {
             let partLength = min(uploadPartSize, oversizedRangeSize - offset)
-            var part = Data(repeating: 0, count: partLength)
-            if offset + partLength == oversizedRangeSize {
-                part[part.count - 1] = 1
-            }
+            let part = oversizedRangePayload.subdata(in: offset..<(offset + partLength))
             let end = offset + partLength - 1
             let partResult = try await request("PUT", "/v1/uploads/" + oversizedRangeUploadID + "/parts/" + String(partNumber),
                 token: tokenA, raw: part,
