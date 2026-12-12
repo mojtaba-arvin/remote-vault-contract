@@ -302,6 +302,48 @@ fun main() {
     expect(call("GET", "/v1/recordings/$recordingID/content", tokenA).statusCode() == 409,
         "DL-008 deletion-pending recording cannot be downloaded")
 
+    val oversizedRangeSize = 8 * 1024 * 1024 + 1
+    val oversizedRangePayload = ByteArray(oversizedRangeSize)
+    oversizedRangePayload[oversizedRangePayload.lastIndex] = 1
+    val oversizedRangeRecording = call("POST", "/v1/recordings", tokenA, json("{}"),
+        mapOf("Idempotency-Key" to "adapter-kotlin-dl010-recording-0001"))
+    expect(oversizedRangeRecording.statusCode() == 201, "DL-010 oversized-range recording create")
+    val oversizedRangeRecordingID = field(oversizedRangeRecording.body(), "recording_id")
+        ?: error("missing DL-010 recording ID")
+    val oversizedRangeUpload = call("POST", "/v1/recordings/$oversizedRangeRecordingID/uploads", tokenA,
+        json("""{"expected_size_bytes":$oversizedRangeSize,"expected_sha256":"${hex(sha256(oversizedRangePayload))}","content_type_hint":"application/octet-stream"}"""),
+        mapOf("Idempotency-Key" to "adapter-kotlin-dl010-upload-0001"))
+    expect(oversizedRangeUpload.statusCode() == 201, "DL-010 oversized-range upload create")
+    val oversizedRangeUploadID = field(oversizedRangeUpload.body(), "upload_id")
+        ?: error("missing DL-010 upload ID")
+    val uploadPartSize = 512 * 1024
+    for (offset in 0 until oversizedRangeSize step uploadPartSize) {
+        val endExclusive = minOf(offset + uploadPartSize, oversizedRangeSize)
+        val part = oversizedRangePayload.copyOfRange(offset, endExclusive)
+        val partNumber = offset / uploadPartSize + 1
+        val partHeaders = mapOf(
+            "Content-Range" to "bytes $offset-${endExclusive - 1}/$oversizedRangeSize",
+            "Content-Digest" to digestHeader(part))
+        val uploadedPart = call("PUT", "/v1/uploads/$oversizedRangeUploadID/parts/$partNumber",
+            tokenA, part, partHeaders)
+        expect(uploadedPart.statusCode() == 200,
+            "DL-010 fixture part $partNumber accepted: ${uploadedPart.statusCode()} ${uploadedPart.body()}")
+    }
+    val oversizedRangeComplete = call("POST", "/v1/uploads/$oversizedRangeUploadID/complete", tokenA,
+        headers = mapOf("Idempotency-Key" to "adapter-kotlin-dl010-complete-0001"))
+    expect(oversizedRangeComplete.statusCode() == 200 &&
+        oversizedRangeComplete.body().contains("\"state\":\"available\""),
+        "DL-010 fixture must be available before range request")
+    val oversizedRangeResponse = call("GET", "/v1/recordings/$oversizedRangeRecordingID/content", tokenA,
+        headers = mapOf("Range" to "bytes=0-${oversizedRangeSize - 1}"))
+    val oversizedRangeContentType = oversizedRangeResponse.headers().firstValue("Content-Type").orElse("")
+    expect(oversizedRangeResponse.statusCode() == 413 &&
+        oversizedRangeResponse.body().contains("SIZE_LIMIT") &&
+        oversizedRangeResponse.headers().firstValue("Content-Range").orElse("").isEmpty() &&
+        oversizedRangeContentType.contains("application/json") &&
+        oversizedRangeResponse.body().toByteArray().size < oversizedRangeSize,
+        "DL-010 range larger than 8 MiB returns 413 SIZE_LIMIT without partial media bytes")
+
     val mismatchRecording = call("POST", "/v1/recordings", tokenA, json("{}"), mapOf("Idempotency-Key" to "adapter-kotlin-mismatch-recording-0001"))
     val mismatchRecordingID = field(mismatchRecording.body(), "recording_id") ?: error("missing mismatch recording ID")
     val mismatchUpload = call("POST", "/v1/recordings/$mismatchRecordingID/uploads", tokenA,
@@ -424,5 +466,5 @@ fun main() {
     val sessionDelete = call("DELETE", "/v1/session", tokenA)
     expect(sessionDelete.statusCode() == 204 && call("GET", "/v1/session", tokenA).statusCode() == 401, "SESS-002 revoked session must be rejected")
 
-    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, DL-001..009, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, DL-001..010, SIZE-001, ACCDEL-001/002/003/004/005 passed")
 }
