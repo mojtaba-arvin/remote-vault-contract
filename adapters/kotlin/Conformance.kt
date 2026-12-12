@@ -3,6 +3,8 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.security.MessageDigest
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.time.Duration
 import java.util.Base64
 
@@ -45,6 +47,27 @@ private const val idem = "adapter-kotlin-key-0001"
 private fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 private fun digestHeader(bytes: ByteArray): String = "sha-256=:" + Base64.getEncoder().encodeToString(sha256(bytes)) + ":"
+private fun wavPayload(size: Int): ByteArray {
+    require(size >= 44)
+    val payload = ByteArray(size)
+    val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        .put("RIFF".toByteArray(Charsets.US_ASCII))
+        .putInt(size - 8)
+        .put("WAVEfmt ".toByteArray(Charsets.US_ASCII))
+        .putInt(16)
+        .putShort(1.toShort())
+        .putShort(1.toShort())
+        .putInt(8000)
+        .putInt(8000)
+        .putShort(1.toShort())
+        .putShort(8.toShort())
+        .put("data".toByteArray(Charsets.US_ASCII))
+        .putInt(size - 44)
+        .array()
+    header.copyInto(payload)
+    payload[payload.lastIndex] = 1
+    return payload
+}
 private fun call(method: String, path: String, token: String? = null, body: ByteArray? = null, headers: Map<String, String> = emptyMap(), autoIdempotency: Boolean = true): HttpResponse<String> {
     val builder = HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(5))
         .header("Accept", "application/json")
@@ -305,8 +328,7 @@ fun main() {
         "DL-008 deletion-pending recording cannot be downloaded")
 
     val oversizedRangeSize = 8 * 1024 * 1024 + 1
-    val oversizedRangePayload = ByteArray(oversizedRangeSize)
-    oversizedRangePayload[oversizedRangePayload.lastIndex] = 1
+    val oversizedRangePayload = wavPayload(oversizedRangeSize)
     val oversizedRangeRecording = call("POST", "/v1/recordings", tokenA, json("{}"),
         mapOf("Idempotency-Key" to "adapter-kotlin-dl010-recording-0001"))
     expect(oversizedRangeRecording.statusCode() == 201, "DL-010 oversized-range recording create")
