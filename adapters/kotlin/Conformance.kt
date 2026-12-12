@@ -68,6 +68,8 @@ private fun call(method: String, path: String, token: String? = null, body: Byte
 private fun json(value: String) = value.toByteArray(Charsets.UTF_8)
 private fun field(body: String, name: String): String? =
     Regex("\"" + Regex.escape(name) + "\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)
+private fun numberField(body: String, name: String): Long? =
+    Regex("\"" + Regex.escape(name) + "\"\\s*:\\s*([0-9]+)").find(body)?.groupValues?.get(1)?.toLongOrNull()
 private fun expect(condition: Boolean, message: String) {
     check(condition) { "CONFORMANCE FAILURE: $message" }
 }
@@ -316,7 +318,8 @@ fun main() {
     expect(oversizedRangeUpload.statusCode() == 201, "DL-010 oversized-range upload create")
     val oversizedRangeUploadID = field(oversizedRangeUpload.body(), "upload_id")
         ?: error("missing DL-010 upload ID")
-    val uploadPartSize = 512 * 1024
+    val uploadPartSize = numberField(oversizedRangeUpload.body(), "part_size_bytes")?.toInt()
+        ?: error("missing DL-010 advertised part_size_bytes")
     for (offset in 0 until oversizedRangeSize step uploadPartSize) {
         val endExclusive = minOf(offset + uploadPartSize, oversizedRangeSize)
         val part = oversizedRangePayload.copyOfRange(offset, endExclusive)
