@@ -155,3 +155,23 @@ The MinIO restore target refuses to create a missing backup bucket, checks all o
 - [#12](https://github.com/mojtaba-arvin/remote-vault-contract/issues/12) — stable-v1 security and release gate.
 
 This document is a source-level assessment only. Re-audit against exact source SHAs before each release candidate.
+
+
+## 8. Current-main delta and security gate handoff — 2026-12-11
+
+The source-level route audit above was performed against Ghif `f73f8688706656ede5a94e6789f84f18698b9208`. The current Ghif main is now `0309999c847e97e39637b92f417db3709768066c`. A Git comparison confirms four commits ahead, no divergence, and changes limited to:
+- `.github/workflows/remote-vault-live-conformance.yml` (immutable PostgreSQL/Swift image pins and sanitized input manifest);
+- `cmd/ghif-backup-restore-drill/main.go` (expanded disposable restore/tombstone drill);
+- `docs/ROADMAP.md` and `docs/operations/RESTORE_RECONCILIATION.md`.
+
+The Remote Vault runtime paths in the source audit were not changed by this delta. Therefore the earlier line-by-line route assessment remains accurately attributed to its original source SHA; the newer main SHA is the current implementation/workflow evidence target, not a falsely relabeled re-audit.
+
+Exact-current-main live adapter run [#48822014885](https://github.com/mojtaba-arvin/ghif/actions/runs/48822014885), dispatched through Gateway request [#2835](https://github.com/mojtaba-arvin/github-agent-gateway/issues/2835), passed 49/49 applicable Kotlin and 49/49 applicable Swift cases against disposable PostgreSQL/MinIO using four synthetic identities and immutable toolchain/service inputs. Separate restore drill [#48817501877](https://github.com/mojtaba-arvin/ghif/actions/runs/48817501877) passed replay, partial-failure retry, idempotency, tenant isolation, hold lifecycle and signed receipt. These results remain disposable integration evidence, not production certification.
+
+Security follow-up ownership is now explicit:
+- Contract #18 ↔ [Ghif #192](https://github.com/mojtaba-arvin/ghif/issues/192) (identity trust, scope and key lifecycle).
+- Contract #19 ↔ [Ghif #194](https://github.com/mojtaba-arvin/ghif/issues/194) (crash/restart durability).
+- Contract #20 ↔ [Ghif #193](https://github.com/mojtaba-arvin/ghif/issues/193) (keyed receipt digest and CRY vectors).
+- Contract #21 ↔ [Ghif #68](https://github.com/mojtaba-arvin/ghif/issues/68), [VoxPipe #312](https://github.com/mojtaba-arvin/voxpipe/issues/312), [#327](https://github.com/mojtaba-arvin/voxpipe/issues/327), [#328](https://github.com/mojtaba-arvin/voxpipe/issues/328) (provider, backup and legal-hold operations).
+
+See [PRODUCTION_GATE_STATUS.md](../security/PRODUCTION_GATE_STATUS.md) for the consolidated gate evidence ledger, acceptance sequence and release boundary.
