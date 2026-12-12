@@ -105,9 +105,6 @@ The live run's 49-case count is not a count of the complete security profiles. I
 
 The latest Ghif source pin recorded in the compatibility map is `f73f8688706656ede5a94e6789f84f18698b9208`; the newer exact-current-main dispatch above targets `0309999c847e97e39637b92f417db3709768066c`. Keep source-audit provenance and workflow-run provenance distinct.
 
-
-undefined
-
 ## Execution ledger refresh — 2026-12-12
 
 This section supersedes the 2026-12-11 cross-repository evidence snapshot above. The authoritative per-gate acceptance matrix, owners and next executable evidence remain in [docs/security/PRODUCTION_GATE_STATUS.md](docs/security/PRODUCTION_GATE_STATUS.md).
