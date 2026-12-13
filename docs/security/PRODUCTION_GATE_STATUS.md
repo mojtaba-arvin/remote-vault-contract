@@ -1,7 +1,7 @@
 # Production security gate execution status
 
 **Status date:** 2026-12-13  
-**Contract:** `1.0.0-draft.7`; current contract `main` `f85f7e4f68b06c2f7be650a2b17c3de7fcd473dc`; Ghif live workflow contract pin `6b92b8f024851b3b2f21fc0b773b1a1f25ec6af6` (normative OpenAPI/spec/fixtures unchanged between these commits).  
+**Contract:** `1.0.0-draft.7`; contract `main` at the start of this evidence sync was `f85f7e4f68b06c2f7be650a2b17c3de7fcd473dc`; Ghif live workflow contract pin `6b92b8f024851b3b2f21fc0b773b1a1f25ec6af6` (normative OpenAPI/spec/fixtures unchanged between these commits).  
 **Ghif exact current main:** `cfe532518777baba6dd9bd396d771b87ea42ca51`.  
 **Latest source-equivalent live adapter verification:** [Ghif Actions #49063167533](https://github.com/mojtaba-arvin/ghif/actions/runs/49063167533) passed on parent `main` SHA `ac48c04f4c96938c9f1991873163dc6c5bdb3b2e`: Kotlin 50/50 and Swift 50/50 applicable cases, four disposable identities, disposable PostgreSQL/MinIO, and successful cleanup. The only commit from that tested SHA to current main `cfe532518777baba6dd9bd396d771b87ea42ca51` is PR #256, which changes documentation only. The test does not execute IDN-001..014, DUR-001..015 or CRY-001..016.  
 **Immutable test inputs:** PostgreSQL `postgres@sha256:3267c505060a0052e5aa6e5175a7b41ab6b04da2f8c4540fc6e98a37210aa2d3`; MinIO `ghcr.io/coollabsio/minio@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9`; Swift `swift:6.0.3-jammy@sha256:ae8eacc602559b7060d5aabdfcdf69f79a9fcaac778162ec1be291b71c018331`; Kotlin compiler archive SHA-256 `eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27`.  
