@@ -26,7 +26,15 @@ The Go deterministic mock server and Kotlin/Swift HTTP adapters run in CI agains
 
 ## Versioning
 
-The draft identifier is `remote-vault`; the current document version is `1.0.0-draft.7`. Breaking changes may occur before the first stable release. Stable releases will use immutable Git tags and a documented compatibility policy.
+The draft identifier is `remote-vault`. The canonical contract version is `openapi/v1.yaml` → `info.version`; `spec/v1.md`, this README and release/evidence records must agree with it. The `/v1` path is the API major line and is independent of the document's pre-release identifier.
+
+The current version is `1.0.0-draft.7`, a SemVer pre-release, not a stable release. Draft revisions may contain breaking changes; consumers must pin an immutable contract commit and must not assume draft-to-draft compatibility. Normative contract changes advance the draft sequence and include migration/compatibility notes. Evidence-only or documentation-only updates do not increment the contract version.
+
+After stable approval, publish immutable `vMAJOR.MINOR.PATCH` tags and a matching GitHub Release from the exact reviewed commit: MAJOR for incompatible contract changes, MINOR for backward-compatible capabilities, and PATCH for compatible corrections. Never move or reuse a published tag. This repository distributes a source contract and conformance suite; no language package or container publication is implied.
+
+Compatibility is fail-closed across API majors: unknown optional response fields are ignored as specified, unsupported major versions return `400 UNSUPPORTED_API_VERSION`, and clients do not automatically fall back to another major. Any breaking draft change must identify affected consumers, exact pinned contract commits, migration steps and a compatibility window before merge. The current Ghif workflow pin and its exact draft version are recorded in `docs/security/PRODUCTION_GATE_STATUS.md`.
+
+Stable `v1.0.0` is prohibited until umbrella Issue #12 and production gates #18–#21 pass independent acceptance and the release owner approves the immutable release commit.
 
 ## Integration adapter configuration
 
