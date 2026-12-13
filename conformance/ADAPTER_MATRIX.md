@@ -72,3 +72,17 @@ The matrix above remains the case-level Go/Kotlin/Swift adapter coverage record.
 - Remaining production gates are unchanged: #18 production issuer/JWKS and identity-provider acceptance; #19 explicit crash/restart durability and production recovery objectives; #20 full CRY-001..016, receipt-key lifecycle, global/adaptive abuse controls and telemetry; #21 authoritative provider deletion receipts, off-host backup expiry, legal-hold and incident evidence. Umbrella #12 remains open and contract version remains `1.0.0-draft.7`.
 
 The earlier "Exact-current-main evidence snapshot (2026-12-12)" above is a historical snapshot of Ghif `3995bf37c8ac843aa0c0edb7a9d0c56cdad17927`; the newer Ghif `main` SHA and post-merge run are recorded here. No new case-ID coverage is claimed beyond the published run evidence.
+
+
+## Cross-repository implementation checkpoint — 2026-12-13
+
+This checkpoint supplements the case-level adapter matrix. It records implementation and exact-PR-head test evidence without changing any case-ID row or claiming production acceptance.
+
+- Ghif current `main` was read as `533544ac25d0518c2c2aa5d80c9118463e4473ea`. Its observed check inventory is not a full live-adapter/security-profile run on that SHA; earlier exact PR-head runs below must retain their own provenance.
+- Identity implementation: Ghif PR #201 introduced strict `at+jwt`, issuer/audience, operation scopes and local key overlap. PR #222 merged at `c48d210d52915ef06d1775daa6ca4a5f67a00949`; exact PR head `1437c9c6e1f4dd80ccdd39bdff13ede2ad3a118f` passed policy run [#48971855146](https://github.com/mojtaba-arvin/ghif/actions/runs/48971855146) and Kotlin/Swift adapter run [#48971855150](https://github.com/mojtaba-arvin/ghif/actions/runs/48971855150). Full IDN-001..014 live-vector acceptance and independent local-key-set trust-profile review remain open.
+- Durability implementation: Ghif PR #228 merged at `e6dbcdfc7ccf9c6e6503ce6be6dd778eec1dc988`; exact PR head `5bfaba12b3cb4c1d0d3bb0c7b474b6dbc5845c6a` passed policy/Compose run [#48981154550](https://github.com/mojtaba-arvin/ghif/actions/runs/48981154550) and live adapter run [#48981154504](https://github.com/mojtaba-arvin/ghif/actions/runs/48981154504). Together with PRs #204/#206/#225, implementation slices cover DUR-001..015, but the complete shared live-vector matrix with exact contract and image provenance remains outstanding.
+- Receipt/cursor implementation: PR #222 adds receipt HMAC keyring overlap mechanics; PRs #196/#198 provide keyed digest storage and initial per-IP/per-receipt controls. Full CRY-001..016, per-network/global and adaptive controls, security telemetry, redaction review and operational key-compromise/retirement drills remain outstanding.
+- Ghif PR #249 is optional mobile telemetry ingestion and is outside this contract's security gate evidence.
+- VoxPipe main was read as `5ed471b98854a372847358edfb5f862c9835b507`; its latest PR #430 is an ASR evaluation, not provider-erasure or backup-expiry evidence. VoxPipe #327 and #362 remain open; #328 is closed for legal-hold registry lifecycle. Dedicated off-host S3 backup, authoritative expiry, cross-class restore/erasure consistency and provider deletion receipts remain unproven.
+
+The contract remains `1.0.0-draft.7`; #18–#21 and umbrella #12 remain open. No production certification or stable-v1 approval is implied.
