@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-12 (original source audit; current-main overlay refreshed 2026-12-13)  
 **Ghif current main:** `cfe532518777baba6dd9bd396d771b87ea42ca51`  
 **Original contract audit revision:** `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d` (`1.0.0-draft.7`)  
-**Current Ghif workflow contract pin:** `6b92b8f024851b3b2f21fc0b773b1a1f25ec6af6`; current contract `main` `f85f7e4f68b06c2f7be650a2b17c3de7fcd473dc` differs from this pin only in evidence docs and adapter matrix.  
+**Current Ghif workflow contract pin:** `6b92b8f024851b3b2f21fc0b773b1a1f25ec6af6`; contract `main` at audit time `f85f7e4f68b06c2f7be650a2b17c3de7fcd473dc` differed from this pin only in evidence docs and adapter matrix.  
 **Latest receipt/security implementation:** [PR #196](https://github.com/mojtaba-arvin/ghif/pull/196) (keyed HMAC receipt storage), [PR #198](https://github.com/mojtaba-arvin/ghif/pull/198) (per-IP/per-receipt abuse limits), [PR #222](https://github.com/mojtaba-arvin/ghif/pull/222) (bounded receipt-key keyring and identity negative-claim vectors), and [PR #252](https://github.com/mojtaba-arvin/ghif/pull/252) (per-network/global limits, adaptive throttling, distributed-guessing detection and pseudonymous security-event retention), all merged. PR #252 merge commit is `0b16ca9ab95cae493e644a3453fd299fccb9787b`; exact PR head `0c20b343e2767921fed0f4d439589f7fc5dad151`; exact-head policy and live-adapter runs are #49055387305 and #49055387323.  
 **Ghif main revision audited:** `f73f8688706656ede5a94e6789f84f18698b9208`  
 **Assessment:** source-level route and behavior audit. This is not a production-conformance or stable-v1 approval.
