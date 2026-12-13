@@ -29,7 +29,7 @@ Never move, delete-and-recreate, or reuse a published tag. Correct an erroneous 
 - Unknown optional response fields are ignored as specified by the normative contract.
 - Any breaking draft change must identify every affected consumer, old/new contract SHA, data/configuration/API impact, migration sequence, rollback boundary and compatibility window before merge.
 - Consumers record their product version independently from the Remote Vault contract version. A consumer's implementation release does not implicitly upgrade its contract pin.
-- The current Ghif live-conformance workflow pins `6b92b8f024851b3b2f21fc0b773b1a1f25ec6af6` at `1.0.0-draft.7`. Current contract main `f85f7e4f68b06c2f7be650a2b17c3de7fcd473dc` differs from that pin only in the evidence ledger and adapter matrix; the normative OpenAPI/spec/fixtures/adapters are unchanged. This evidence-only change requires no consumer migration.
+- The current Ghif live-conformance workflow pins `6b92b8f024851b3b2f21fc0b773b1a1f25ec6af6` at `1.0.0-draft.7`. Contract main at the start of this evidence sync `f85f7e4f68b06c2f7be650a2b17c3de7fcd473dc` differed from that pin only in the evidence ledger and adapter matrix; the normative OpenAPI/spec/fixtures/adapters are unchanged. This evidence-only change requires no consumer migration.
 
 ## Publication and approval
 
