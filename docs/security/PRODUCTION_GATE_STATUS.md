@@ -81,3 +81,32 @@ This section supersedes earlier "current main" snapshots in this ledger where th
 - **#12 Stable-v1 release:** remains open. Contract stays `1.0.0-draft.7`; do not create or publish a stable tag.
 
 No production credentials or real user identities were used or inferred. Unknown provider/backup state remains unknown, not zero or complete.
+
+
+## Cross-repository security gate refresh — 2026-12-13
+
+This checkpoint supersedes the 2026-12-12 current-main snapshots above. It is an evidence refresh only; it does not change any production gate disposition.
+
+### Ghif current source and completed implementation slices
+
+- Ghif current `main` was read as `533544ac25d0518c2c2aa5d80c9118463e4473ea`. The current-head check inventory contains a successful image-publication job, while the repository task-dispatch jobs were skipped for that event. This is not a full live-adapter or security-profile run on this SHA. Do not relabel earlier PR-head runs as current-main runs.
+- Identity: PR [#201](https://github.com/mojtaba-arvin/ghif/pull/201) delivered the strict Ed25519 `at+jwt` profile, exact issuer/audience checks, `vault:read` / `vault:write` scopes, public-only JWKS publication and bounded active/previous local verification-key overlap. PR [#222](https://github.com/mojtaba-arvin/ghif/pull/222) added signed negative-claim vectors (wrong issuer, expiry, future `nbf`, invalid `exp/iat`, excessive lifetime and future issue time) and merged at `c48d210d52915ef06d1775daa6ca4a5f67a00949`. Exact-head policy run [#48971855146](https://github.com/mojtaba-arvin/ghif/actions/runs/48971855146) and Kotlin/Swift adapter run [#48971855150](https://github.com/mojtaba-arvin/ghif/actions/runs/48971855150) passed on PR head `1437c9c6e1f4dd80ccdd39bdff13ede2ad3a118f`. Remaining: full IDN-001..014 against the identity-enabled live adapter; independent acceptance of the out-of-band local-key-set trust profile (Ghif does not implement remote-JWKS discovery/cache/unknown-kid refresh/outage behavior); and measured deployment rollout, cache freshness, revocation and emergency-compromise timing.
+- Durability: PR [#228](https://github.com/mojtaba-arvin/ghif/pull/228) merged at `e6dbcdfc7ccf9c6e6503ce6be6dd778eec1dc988`. Together with PRs #204/#206/#225, implementation slices cover DUR-001..015, including hard process-exit/restart hooks and Compose E2E against disposable PostgreSQL + MinIO. Exact-head policy/Compose run [#48981154550](https://github.com/mojtaba-arvin/ghif/actions/runs/48981154550) and live adapter run [#48981154504](https://github.com/mojtaba-arvin/ghif/actions/runs/48981154504) passed on PR head `5bfaba12b3cb4c1d0d3bb0c7b474b6dbc5845c6a`. PR #225 separately covers DUR-011..015 with runs [#48974495518](https://github.com/mojtaba-arvin/ghif/actions/runs/48974495518) and [#48974495522](https://github.com/mojtaba-arvin/ghif/actions/runs/48974495522). Remaining: execute and record the complete shared DUR-001..015 live-vector matrix with exact source SHA, contract pin, service-image digests and case counts; independent Contract #19 acceptance and production RPO/RTO remain open.
+- Receipt/cursor crypto: PR #222 also added a bounded receipt HMAC keyring (one active plus up to three verify-only keys), persisted key-ID selection for existing receipt rows, active-key issuance for new receipts and fail-closed ambiguous-configuration handling. This improves the earlier PR #196 HMAC digest storage and PR #198 per-IP/per-receipt abuse controls. Remaining: full CRY-001..016 live acceptance; per-network/global limits, adaptive/distributed-guessing controls and security telemetry/alerting; redaction review; and operational key ownership, overlap/retirement and emergency-compromise drills. Do not claim the entire crypto gate complete.
+- Ghif PR [#249](https://github.com/mojtaba-arvin/ghif/pull/249) adds optional authenticated mobile telemetry ingestion for the separate mobile telemetry roadmap. It is not Remote Vault gate evidence and does not change #18–#21.
+
+### VoxPipe/provider and backup boundary
+
+- VoxPipe current `main` was read as `5ed471b98854a372847358edfb5f862c9835b507`; PR [#430](https://github.com/mojtaba-arvin/voxpipe/pull/430) adds a pinned full Neyshekar V6 ASR evaluation and is unrelated to Remote Vault provider-erasure/backup acceptance.
+- VoxPipe #327 remains open: cross-class restore/erasure consistency and authoritative backup expiry are unproven. #328 (legal-hold registry lifecycle) is closed, but worker-boundary enforcement and related follow-through must be distinguished from registry delivery. #362 remains open and explicitly lacks an approved dedicated S3-compatible backup endpoint/bucket, provider immutability/versioning evidence, separately escrowed recovery material and clean external restore. The GitHub Actions artifact-expiry timestamp is configured, not observed expiry.
+- Deepgram/provider deletion receipts and off-host backup expiry remain unverified. Keep provider and backup dispositions `unknown`, `provider_pending` or `retained_by_policy` as applicable; local deletion, MIP opt-out, disposable Silo/MinIO tests and scheduled retention configuration are not authoritative provider receipts or elapsed expiry evidence.
+
+### Gate disposition
+
+- **#18:** implementation profile improved; full live IDN-001..014 and independent local-key-set trust-profile acceptance remain open.
+- **#19:** DUR-001..015 implementation slices exist; complete shared-vector execution/provenance and independent acceptance remain open.
+- **#20:** receipt HMAC keyring and initial abuse controls exist; full CRY-001..016, distributed/adaptive controls, telemetry and operational key lifecycle remain open.
+- **#21:** legal-hold registry implementation and disposable recovery evidence exist; provider receipts, cross-class restore/erasure consistency, actual off-host expiry and operator recovery evidence remain open.
+- **#12:** remains open; contract stays `1.0.0-draft.7`. No stable tag or release is authorized.
+
+No production credentials, real user identities or real provider mutation were used or inferred. The implementation and CI evidence above is not production certification.
