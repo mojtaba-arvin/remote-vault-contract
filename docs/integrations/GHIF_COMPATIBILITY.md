@@ -1,11 +1,13 @@
 # Ghif reference implementation compatibility map
 
 **Audit date:** 2026-12-12  
-**Ghif current main:** `3995bf37c8ac843aa0c0edb7a9d0c56cdad17927`  
-**Latest receipt/security implementation:** [PR #196](https://github.com/mojtaba-arvin/ghif/pull/196) (keyed HMAC receipt storage) and [PR #198](https://github.com/mojtaba-arvin/ghif/pull/198) (per-IP/per-receipt abuse limits), both merged. PR #198 head `d925f19752a686b329d757ac7529c76b1f196166` has the same Git tree as its merge commit; current main adds only a subsequent `docs/ROADMAP.md` commit.  
+**Ghif current main:** `e27d86066af6ee774d094bef44f69a72dec32880`  
+**Latest receipt/security implementation:** [PR #196](https://github.com/mojtaba-arvin/ghif/pull/196) (keyed HMAC receipt storage), [PR #198](https://github.com/mojtaba-arvin/ghif/pull/198) (per-IP/per-receipt abuse limits), [PR #222](https://github.com/mojtaba-arvin/ghif/pull/222) (bounded receipt-key keyring and identity negative-claim vectors), and [PR #252](https://github.com/mojtaba-arvin/ghif/pull/252) (per-network/global limits, adaptive throttling, distributed-guessing detection and pseudonymous security-event retention), all merged. PR #252 merge commit is `0b16ca9ab95cae493e644a3453fd299fccb9787b`; exact PR head `0c20b343e2767921fed0f4d439589f7fc5dad151`; exact-head policy and live-adapter runs are #49055387305 and #49055387323.  
 **Contract revision:** `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d` (`1.0.0-draft.7`)  
 **Ghif main revision audited:** `f73f8688706656ede5a94e6789f84f18698b9208`  
 **Assessment:** source-level route and behavior audit. This is not a production-conformance or stable-v1 approval.
+
+**Audit provenance boundary:** the operation-by-operation source audit below remains pinned to Ghif `f73f8688706656ede5a94e6789f84f18698b9208`, not current main. Comparing that audit SHA to current main `e27d86066af6ee774d094bef44f69a72dec32880` shows 49 commits ahead with material changes to identity/token handling, receipt abuse controls, upload/finalization/recovery and media delivery. Do not interpret the existing source links or route matrix as a fresh source audit of current main. The current gate ledger records implementation and exact-head test evidence separately. The current main check inventory has image-publication success only; no full live adapter run is claimed here.
 
 ## 1. Ownership and deployment boundary
 
