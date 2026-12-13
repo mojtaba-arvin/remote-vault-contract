@@ -33,22 +33,24 @@ These are five separate acceptance decisions. Passing the 50-case disposable ada
 - Ghif PR #198 merged as `b1f2e810bc4013b67fdf23952fb1bf05eea6335c`. Exact PR head `d925f19752a686b329d757ac7529c76b1f196166` has the same tree as its merge (`7db32bcb1f56b35727112418dfbf1cc9cf30b18d`); live Kotlin/Swift run #48947647005 and full policy/Go/race/Compose/container run #48947647002 passed. These are disposable CI results against exact merged trees, not production certification.
 - Separate restore-from-before-deletion drill [#48817501877](https://github.com/mojtaba-arvin/ghif/actions/runs/48817501877): PostgreSQL/MinIO restore, tombstone replay, partial-failure retry, repeated replay idempotency, tenant isolation, active/released/expired holds and signed receipt passed. This is disposable drill evidence, not provider erasure, off-host backup expiry or production RPO/RTO evidence.
 
-## Gate status and executable ownership
+## Gate ownership
 
-| Contract gate | Ghif implementation owner | Evidence already verified | Remaining acceptance (must not be inferred) |
-|---|---|---|---|
-| [#18 Identity](https://github.com/mojtaba-arvin/remote-vault-contract/issues/18) | [Ghif #192](https://github.com/mojtaba-arvin/ghif/issues/192) under [Ghif #99](https://github.com/mojtaba-arvin/ghif/issues/99) | PR #201 implements Ed25519 `at+jwt`, issuer/audience checks, explicit scopes, public-only JWKS publication and bounded active/previous local verification keys; PR #222 adds signed negative-claim vectors. Source-equivalent run #49063167533 passes AUTH-001..003, SESS-001..002 and DEV-001..010 in both adapters. | Execute IDN-001..014; independently accept the out-of-band local-key-set trust profile or implement trusted JWKS discovery/cache/unknown-kid refresh/outage behavior; record rollout/cache freshness, revocation propagation, key retirement and emergency invalidation bounds. No production issuer/key custody is claimed. |
-| [#19 Durability](https://github.com/mojtaba-arvin/remote-vault-contract/issues/19) | [Ghif #194](https://github.com/mojtaba-arvin/ghif/issues/194) under [Ghif #99](https://github.com/mojtaba-arvin/ghif/issues/99) | PRs #204/#225/#228 implement DUR-001..015 slices with hard process-exit/restart hooks and Compose PostgreSQL/MinIO integration tests; exact-head policy/Compose run #48981154550 and adapter run #48981154504 passed on PR #228 head. Source-equivalent run #49063167533 passes UP/IDEM/SIZE subsets. | Execute the complete shared DUR-001..015 live-vector matrix on current exact Ghif main with exact contract pin, service image digests and per-vector pass/fail/skipped counts; separately measure production RPO/RTO and supported storage-profile guarantees. |
-| [#20 Receipt/Cursor crypto](https://github.com/mojtaba-arvin/remote-vault-contract/issues/20) | [Ghif #193](https://github.com/mojtaba-arvin/ghif/issues/193) under [Ghif #99](https://github.com/mojtaba-arvin/ghif/issues/99) | PR #150 AES-256-GCM cursor protection/rotation; #196 HMAC receipt digests; #198 per-IP/per-receipt abuse limits; #222 bounded receipt-key keyring; #252 per-network/global limits, adaptive throttling, distributed-guessing detection, pseudonymous security events and bounded retention. PR #252 exact-head runs #49055387305/#49055387323 passed. | Execute CRY-001..016; verify canonical/cross-context receipt handling, digest-at-rest and constant-time comparison, app/edge log redaction; deliver external alert routing/runbooks; prove operational key custody, overlap/retirement and emergency-compromise drills. Cursor and receipt profiles remain separately open. |
-| [#21 Provider/backup/operations](https://github.com/mojtaba-arvin/remote-vault-contract/issues/21) | [Ghif #68](https://github.com/mojtaba-arvin/ghif/issues/68), with [VoxPipe #312](https://github.com/mojtaba-arvin/voxpipe/issues/312), [#327](https://github.com/mojtaba-arvin/voxpipe/issues/327), [#328](https://github.com/mojtaba-arvin/voxpipe/issues/328) | Local deletion projection and disposable restore/tombstone/legal-hold drill. | Authoritative provider deletion receipts for each supported provider/data class; off-host backup inventory and expiry/restore evidence; operator-verified legal-hold lifecycle; named incident/key-compromise/recovery owners and tested runbooks. Until then provider and backup state remain pending/unknown; MIP opt-out, local deletion and disposable S3-compatible tests are not provider deletion receipts. |
+The current disposition and evidence for each gate are maintained in the **Five production gate decisions** table above. This table records ownership only to avoid duplicating acceptance prose.
+
+| Contract gate | Runtime implementation owner | Related tracking |
+|---|---|---|
+| [#18 Identity](https://github.com/mojtaba-arvin/remote-vault-contract/issues/18) | [Ghif #192](https://github.com/mojtaba-arvin/ghif/issues/192), under [Ghif #99](https://github.com/mojtaba-arvin/ghif/issues/99) | Local-keyset/JWKS decision and IDN vectors |
+| [#19 Durability](https://github.com/mojtaba-arvin/remote-vault-contract/issues/19) | [Ghif #194](https://github.com/mojtaba-arvin/ghif/issues/194), under [Ghif #99](https://github.com/mojtaba-arvin/ghif/issues/99) | DUR-001..015 disposable matrix; production profile/RPO/RTO |
+| [#20 Receipt/Cursor crypto](https://github.com/mojtaba-arvin/remote-vault-contract/issues/20) | [Ghif #193](https://github.com/mojtaba-arvin/ghif/issues/193), under [Ghif #99](https://github.com/mojtaba-arvin/ghif/issues/99) | CRY-001..016, receipt/cursor key lifecycle |
+| [#21 Provider/backup/operations](https://github.com/mojtaba-arvin/remote-vault-contract/issues/21) | [Ghif #68](https://github.com/mojtaba-arvin/ghif/issues/68), with [VoxPipe #312](https://github.com/mojtaba-arvin/voxpipe/issues/312), [#327](https://github.com/mojtaba-arvin/voxpipe/issues/327), [#328](https://github.com/mojtaba-arvin/voxpipe/issues/328) | Provider receipts, off-host backup expiry, legal hold and operator evidence |
 
 ## Required execution sequence
 
-1. **#18 Identity:** run IDN-001..014 against the identity-enabled adapter; resolve independent trust-model acceptance versus trusted JWKS discovery/cache/outage behavior; attach key rollout, revocation and emergency invalidation evidence.
-2. **#19 Durability:** execute the complete shared DUR-001..015 matrix on current Ghif main using the same disposable PostgreSQL/MinIO state and record each crash boundary, exact image digests and case counts; measure production RPO/RTO separately.
-3. **#20 Cryptography:** execute CRY-001..016; verify receipt/cursor parsing, tamper, expiry, replay, key overlap/retirement and redaction; add external alert routing/runbooks and operational key-compromise drills.
+1. **#18 Identity:** complete IDN-001..014 evidence and obtain an explicit trust-model decision: independently accept the configured local key set or implement trusted JWKS discovery/cache/outage behavior. Record production issuer, key retirement, rollout, revocation and emergency-invalidation bounds.
+2. **#19 Durability:** the disposable PostgreSQL+MinIO DUR-001..015 matrix has passed on the current main tree. Remaining work is production storage-profile acceptance, measured RPO/RTO, and authoritative backup/restore plus off-host expiry evidence.
+3. **#20 Cryptography:** execute CRY-001..016; verify receipt/cursor parsing, tamper, expiry, replay, canonical/cross-context behavior, key overlap/retirement and redaction; add external alert routing/runbooks and operational key-compromise drills.
 4. **#21 Operations:** reconcile Ghif #68 and VoxPipe #312/#327/#328; obtain authoritative provider deletion receipts, elapsed off-host backup expiry/restore evidence, legal-hold operator proof and named incident/recovery ownership. Keep unknown/retained-by-policy states until then.
-5. For each gate, record exact Ghif source SHA, configuration revision, contract pin, workflow URL, image digests, case IDs and pass/fail/skipped counts. Update the corresponding contract issue only after read-back of exact-head results.
+5. For each new evidence run, record exact Ghif source SHA/tree, configuration revision, contract pin, workflow URL, image digests, case IDs and pass/fail/skipped counts. Update the corresponding contract issue only after read-back of exact-head results.
 6. Close child gates only after independent review of their complete acceptance criteria. Close #12 and create an immutable stable tag only after all four gates, the production security review and explicit release-owner approval pass.
 
 ## Release and safety invariants
@@ -98,9 +100,9 @@ This section supersedes earlier "current main" snapshots in this ledger where th
 No production credentials or real user identities were used or inferred. Unknown provider/backup state remains unknown, not zero or complete.
 
 
-## Cross-repository security gate refresh — 2026-12-13
+## Historical cross-repository security gate checkpoint — 2026-12-13 (pre-PR #276/#278)
 
-This checkpoint supersedes the 2026-12-12 current-main snapshots above. It is an evidence refresh only; it does not change any production gate disposition.
+This snapshot predates the latest Ghif identity matrix merges and the current DUR-001..015 run. It is retained for audit history only. The authoritative current disposition is in the top-level **Five production gate decisions** table and the current evidence block above; do not use the historical SHA/status statements below as current.
 
 ### Ghif current source and completed implementation slices
 
@@ -127,7 +129,9 @@ This checkpoint supersedes the 2026-12-12 current-main snapshots above. It is an
 No production credentials, real user identities or real provider mutation were used or inferred. The implementation and CI evidence above is not production certification.
 
 
-### Exact consumer and contract pin reconciliation — 2026-12-13
+### Historical consumer and contract pin reconciliation — 2026-12-13 (superseded)
+
+This reconciliation predates Ghif PRs #276/#278 and current main SHA `46ae769c1adc4989aa5a2ab1fc2166f219ce3b06`. Current source/tree and contract pin evidence is recorded at the top of this document.
 
 - Ghif `main` `b0b4b9cdacac9fef8be837f6ed36162205f1126d` contains the merged PR #222 identity/keyring work, PR #228 durability work and PR #252 distributed receipt-abuse controls. PRs #256 and #259 are docs-only successors to source-tested SHA `ac48c04f4c96938c9f1991873163dc6c5bdb3b2e`; live run #49063167533 passed on that unchanged code tree.
 - The current Ghif live-conformance workflow pins Remote Vault Contract commit `6b92b8f024851b3b2f21fc0b773b1a1f25ec6af6` (`1.0.0-draft.7`). Contract `main` at the start of this evidence sync was `f85f7e4f68b06c2f7be650a2b17c3de7fcd473dc`; this evidence-only PR adds the adapter matrix, gate ledger, security review and versioning documentation. OpenAPI, normative spec, fixtures and adapter sources are unchanged, so the pinned contract behavior is the same draft. The exact contract pin must still be recorded in every live run.
