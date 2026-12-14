@@ -56,17 +56,39 @@ class ContractManifestTests(unittest.TestCase):
         errors = MODULE.validate_matrix({f"DEL-{n:03d}" for n in range(3, 13)}, parsed)
         self.assertTrue(any("production-deferred" in error for error in errors))
 
-    def test_identity_manifest_rejects_wrong_auth_status(self):
-        vectors = [
-            {"id": f"IDN-{n:03d}", "expected": {"status": MODULE.IDN_EXPECTED[f"IDN-{n:03d}"], "error_code": "UNAUTHENTICATED"}}
-            for n in range(1, 15)
-        ]
-        manifest = {
+    def identity_manifest(self):
+        vectors = []
+        for n in range(1, 15):
+            vector_id = f"IDN-{n:03d}"
+            status = MODULE.IDN_EXPECTED[vector_id]
+            error_code = {401: "UNAUTHENTICATED", 403: "FORBIDDEN", 404: "NOT_FOUND"}.get(status)
+            vectors.append({
+                "id": vector_id,
+                "token_case": "synthetic-test-condition",
+                "expected": {"status": status, "error_code": error_code},
+            })
+        return {
             "profile": "remote-vault-production-identity-v1",
             "fixture_class": "synthetic-test-vector-manifest",
             "security_notice": "Synthetic test-only values; never use as production credentials.",
             "vectors": vectors,
         }
+
+    def test_identity_manifest_covers_exact_fourteen_vector_set(self):
+        manifest = self.identity_manifest()
+        self.assertEqual(MODULE.validate_identity_manifest(manifest), [])
+
+    def test_identity_manifest_rejects_missing_or_duplicate_vectors(self):
+        manifest = self.identity_manifest()
+        manifest["vectors"].pop()
+        self.assertTrue(any("vector set mismatch" in error for error in MODULE.validate_identity_manifest(manifest)))
+        manifest = self.identity_manifest()
+        manifest["vectors"].append(dict(manifest["vectors"][0]))
+        errors = MODULE.validate_identity_manifest(manifest)
+        self.assertTrue(any("duplicate identity vector" in error for error in errors))
+
+    def test_identity_manifest_rejects_wrong_auth_status(self):
+        manifest = self.identity_manifest()
         manifest["vectors"][0]["expected"]["status"] = 401
         errors = MODULE.validate_identity_manifest(manifest)
         self.assertTrue(any("IDN-001 expected status must be 200" in error for error in errors))
