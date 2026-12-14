@@ -102,3 +102,16 @@ The contract remains `1.0.0-draft.7`; #18–#21 and umbrella #12 remain open. No
 - Contract source audit `f73f8688706656ede5a94e6789f84f18698b9208` predates current Ghif main `b0b4b9cdacac9fef8be837f6ed36162205f1126d` by many commits and has material runtime-path changes. Source-tested parent `ac48c04f4c96938c9f1991873163dc6c5bdb3b2e` is followed only by documentation changes. The matrix remains a case-coverage record; the compatibility map remains a historical source audit, not a fresh audit of current main.
 
 The contract remains `1.0.0-draft.7`; no breaking contract change or consumer migration occurred in this evidence-only refresh.
+
+
+## Latest exact-current-main live run — 2026-12-14
+
+Gateway request [#5999](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5999) dispatched the live adapter workflow against Ghif `main` SHA `2503b616aaa5a062bfcc25de890139168d469297`. Exact target run [#49297313790](https://github.com/mojtaba-arvin/ghif/actions/runs/49297313790) completed successfully.
+
+- Kotlin: all 50 listed applicable cases passed.
+- Swift: all 50 listed applicable cases passed.
+- Four isolated disposable synthetic identities were created; the database was reset between adapters and disposable services were stopped during cleanup.
+- The run used PostgreSQL `postgres@sha256:3267c505060a0052e5aa6e5175a7b41ab6b04da2f8c4540fc6e98a37210aa2d3`, MinIO `ghcr.io/coollabsio/minio@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9`, and Swift `swift:6.0.3-jammy@sha256:ae8eacc602559b7060d5aabdfcdf69f79a9fcaac778162ec1be291b71c018331`.
+- The workflow checked out contract profile SHA `f5b780e1542ae781812fc6e2b9c456aecd7fc825`, version `1.0.0-draft.7`.
+
+This is exact-current-main disposable adapter regression evidence for the 50 listed cases. It does not execute IDN-001..014, DUR-001..015 or CRY-001..016 as complete independent vector profiles, and it does not close production gates #18–#21 or authorize stable v1.
