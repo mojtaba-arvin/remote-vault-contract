@@ -13,6 +13,14 @@ from pathlib import Path
 
 CASE_ID = re.compile(r"^[A-Z][A-Z0-9]*-\d{3}$")
 CASE_GROUP = re.compile(r"^([A-Z][A-Z0-9]*)-(\d{3})(?:\.\.(\d{3}))?$")
+CRY_EXPECTED = {
+    **{f"CRY-{n:03d}": result for n, result in {
+        1: "accept", 2: "reject", 3: "reject", 4: "reject", 5: "reject",
+        6: "throttle", 7: "rotation", 8: "incident", 9: "reject",
+        10: "reject", 11: "reject", 12: "reject", 13: "rotation",
+        14: "reject", 15: "continue", 16: "redaction",
+    }.items()},
+}
 IDN_EXPECTED = {
     **{f"IDN-{n:03d}": 401 for n in (2, 3, 4, 5, 6, 7, 8, 12, 14)},
     "IDN-001": 200,
@@ -126,6 +134,61 @@ def validate_identity_manifest(manifest: dict) -> list[str]:
     return errors
 
 
+
+def validate_crypto_manifest(manifest: dict) -> list[str]:
+    errors = []
+    if manifest.get("profile") != "remote-vault-receipt-cursor-v1":
+        errors.append("crypto manifest profile identifier is missing or incorrect")
+    if manifest.get("fixture_class") != "synthetic-test-vector-manifest":
+        errors.append("crypto manifest is not marked as synthetic test data")
+    notice = str(manifest.get("security_notice", "")).lower()
+    if "synthetic" not in notice or "production" not in notice:
+        errors.append("crypto manifest must warn that vectors are synthetic and not production evidence")
+    if manifest.get("execution_status") != "specification-only":
+        errors.append("crypto manifest must remain specification-only until an implementation runner exists")
+    if manifest.get("production_acceptance_required") is not True:
+        errors.append("crypto manifest must preserve the production acceptance boundary")
+
+    vectors = manifest.get("vectors")
+    if not isinstance(vectors, list):
+        return errors + ["crypto vectors must be an array"]
+    observed = {}
+    for index, vector in enumerate(vectors):
+        if not isinstance(vector, dict):
+            errors.append(f"crypto vector at index {index} is not an object")
+            continue
+        vector_id = vector.get("id")
+        if not isinstance(vector_id, str) or len(vector_id) != 7 or not vector_id.startswith("CRY-") or not vector_id[4:].isdigit():
+            errors.append(f"crypto vector at index {index} has an invalid ID")
+            continue
+        if vector_id in observed:
+            errors.append(f"duplicate crypto vector: {vector_id}")
+        observed[vector_id] = vector
+        if not isinstance(vector.get("condition"), str) or not vector["condition"]:
+            errors.append(f"{vector_id} has no condition")
+        expected = vector.get("expected")
+        if not isinstance(expected, dict):
+            errors.append(f"{vector_id} has no expected object")
+            continue
+        required_result = CRY_EXPECTED.get(vector_id)
+        if required_result is None:
+            errors.append(f"{vector_id} is not part of the reviewed CRY-001..016 profile")
+        elif expected.get("result") != required_result:
+            errors.append(f"{vector_id} expected.result must be {required_result}")
+        invariants = expected.get("invariants")
+        if not isinstance(invariants, list) or not invariants or any(
+            not isinstance(item, str) or not item.strip() for item in invariants
+        ):
+            errors.append(f"{vector_id} must declare non-empty expected invariants")
+
+    expected_ids = set(CRY_EXPECTED)
+    if set(observed) != expected_ids:
+        missing = sorted(expected_ids - set(observed))
+        extra = sorted(set(observed) - expected_ids)
+        errors.append(f"crypto vector set mismatch; missing={missing}, extra={extra}")
+    return errors
+
+
 def validate_matrix(case_ids: set[str], coverage: dict[str, set[str] | dict[str, set[str]]]) -> list[str]:
     errors = []
     if not coverage:
@@ -171,6 +234,7 @@ def main() -> int:
     cases_path = root / "conformance/CASES.md"
     matrix_path = root / "conformance/ADAPTER_MATRIX.md"
     identity_path = root / "fixtures/identity/vectors.json"
+    crypto_path = root / "fixtures/receipt-cursor-vectors.json"
 
     cases = extract_case_ids(cases_path.read_text(encoding="utf-8"))
     if not cases:
@@ -180,6 +244,9 @@ def main() -> int:
 
     identity = json.loads(identity_path.read_text(encoding="utf-8"))
     errors.extend(validate_identity_manifest(identity))
+
+    crypto = json.loads(crypto_path.read_text(encoding="utf-8"))
+    errors.extend(validate_crypto_manifest(crypto))
 
     fixture_paths = sorted((root / "fixtures").rglob("*.json"))
     for path in fixture_paths:
@@ -196,6 +263,7 @@ def main() -> int:
         f"Contract manifests valid: {len(cases)} conformance cases, "
         f"{len(fixture_paths)} JSON fixtures, "
         f"{len(identity['vectors'])} identity vectors, "
+        f"{len(crypto['vectors'])} cryptographic vectors, "
         f"{len(matrix)} adapter coverage columns."
     )
     print("Scope: repository manifests only; no production conformance is implied.")
