@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reconciled Remote Vault operations evidence: VoxPipe legal-hold registry/worker enforcement (#357), cross-class restore/erasure replay (#432), and disposable S3-compatible PITR integration (#444) are merged; provider deletion, actual expiry, recovery-key custody and representative RPO/RTO remain operator-owned gates. No contract version change.
+
+
 - Refreshed Remote Vault crypto evidence from Ghif PRs #288 and #290: exact-head disposable runs cover canonical receipt rejection (CRY-002/003) and cross-subject receipt ownership/concurrency (CRY-005). The full CRY-001..016 matrix and operational key/alert/redaction acceptance remain open; no contract version change.
 
 
