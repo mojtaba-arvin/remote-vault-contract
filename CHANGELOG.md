@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Refreshed exact contract and Ghif main provenance after PR #302; confirmed the workflow-only Gateway run-name change leaves receipt/cursor runtime and vector evidence unchanged. No contract version change.
+
+
 - Added exact-head CRY implementation evidence from Ghif PR #301: targeted Go/race receipt-cursor integration (#49287888758), live Kotlin/Swift regression (#49287888774), and full policy/Compose/container validation (#49288488780). Current Ghif main includes the merged test matrix and redaction/future-cursor coverage; CRY-008 and CRY-016 remain partial. No contract version change.
 
 
