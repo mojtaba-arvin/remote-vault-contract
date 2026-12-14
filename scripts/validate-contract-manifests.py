@@ -21,6 +21,42 @@ CRY_EXPECTED = {
         14: "reject", 15: "continue", 16: "redaction",
     }.items()},
 }
+CRY_EXPECTED_CONDITIONS = {
+    "CRY-001": "canonical-32-byte-receipt",
+    "CRY-002": "padded-invalid-alphabet-or-noncanonical-receipt",
+    "CRY-003": "receipt-decoding-to-fewer-or-more-than-32-bytes",
+    "CRY-004": "unknown-receipt",
+    "CRY-005": "receipt-bound-to-another-operation-or-subject",
+    "CRY-006": "high-volume-invalid-receipt-polling",
+    "CRY-007": "receipt-key-rotation-with-unexpired-receipts",
+    "CRY-008": "receipt-key-compromise-or-retirement",
+    "CRY-009": "cursor-modified-in-transit",
+    "CRY-010": "expired-cursor-or-implausible-issued-at",
+    "CRY-011": "cursor-replayed-by-another-subject-or-tenant",
+    "CRY-012": "cursor-replayed-with-changed-filter-sort-or-api-major",
+    "CRY-013": "cursor-key-rotation",
+    "CRY-014": "unknown-key-id-unsupported-format-or-malformed-ciphertext",
+    "CRY-015": "same-subject-same-query-cursor-replay-before-expiry",
+    "CRY-016": "receipt-or-cursor-present-in-application-or-edge-logs",
+}
+CRY_EXPECTED_INVARIANTS = {
+    "CRY-001": ["Persist only a keyed digest; receipt status is scoped to its associated deletion operation."],
+    "CRY-002": ["Reject uniformly; do not mutate deletion state."],
+    "CRY-003": ["Reject uniformly; do not mutate deletion state."],
+    "CRY-004": ["Match externally visible invalid-receipt behavior; disclose no operation existence."],
+    "CRY-005": ["Reject cross-operation and cross-subject status access."],
+    "CRY-006": ["Activate rate limits or adaptive throttling; telemetry contains no receipt secret."],
+    "CRY-007": ["Old receipts verify only with retained verify-only keys; new receipts use the active key."],
+    "CRY-008": ["Invalidate affected credentials through the emergency procedure and emit auditable secret-free events."],
+    "CRY-009": ["Fail authentication and return no page data."],
+    "CRY-010": ["Reject uniformly and return no page data."],
+    "CRY-011": ["Reject cross-subject and cross-tenant continuation."],
+    "CRY-012": ["Reject query changes; do not widen the result set."],
+    "CRY-013": ["Accept old cursors only during configured decrypt-only overlap; issue new cursors with the active key."],
+    "CRY-014": ["Fail closed; never fetch keys from token-controlled locations."],
+    "CRY-015": ["Preserve stable continuation semantics without bypassing resource authorization."],
+    "CRY-016": ["Automated redaction checks prove raw receipt and cursor secrets are absent."],
+}
 IDN_EXPECTED = {
     **{f"IDN-{n:03d}": 401 for n in (2, 3, 4, 5, 6, 7, 8, 12, 14)},
     "IDN-001": 200,
@@ -181,8 +217,8 @@ def validate_crypto_manifest(manifest: dict) -> list[str]:
         if vector_id in observed:
             errors.append(f"duplicate crypto vector: {vector_id}")
         observed[vector_id] = vector
-        if not isinstance(vector.get("condition"), str) or not vector["condition"]:
-            errors.append(f"{vector_id} has no condition")
+        if vector.get("condition") != CRY_EXPECTED_CONDITIONS.get(vector_id):
+            errors.append(f"{vector_id} condition does not match the reviewed CRY profile")
         expected = vector.get("expected")
         if not isinstance(expected, dict):
             errors.append(f"{vector_id} has no expected object")
@@ -193,10 +229,8 @@ def validate_crypto_manifest(manifest: dict) -> list[str]:
         elif expected.get("result") != required_result:
             errors.append(f"{vector_id} expected.result must be {required_result}")
         invariants = expected.get("invariants")
-        if not isinstance(invariants, list) or not invariants or any(
-            not isinstance(item, str) or not item.strip() for item in invariants
-        ):
-            errors.append(f"{vector_id} must declare non-empty expected invariants")
+        if invariants != CRY_EXPECTED_INVARIANTS.get(vector_id):
+            errors.append(f"{vector_id} expected.invariants do not match the reviewed CRY profile")
 
     expected_ids = set(CRY_EXPECTED)
     if set(observed) != expected_ids:

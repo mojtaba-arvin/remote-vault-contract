@@ -105,8 +105,11 @@ class ContractManifestTests(unittest.TestCase):
             "vectors": [
                 {
                     "id": vector_id,
-                    "condition": "synthetic-condition",
-                    "expected": {"result": result, "invariants": ["synthetic invariant"]},
+                    "condition": MODULE.CRY_EXPECTED_CONDITIONS[vector_id],
+                    "expected": {
+                        "result": result,
+                        "invariants": MODULE.CRY_EXPECTED_INVARIANTS[vector_id],
+                    },
                 }
                 for vector_id, result in MODULE.CRY_EXPECTED.items()
             ],
@@ -129,6 +132,18 @@ class ContractManifestTests(unittest.TestCase):
         manifest["vectors"][0]["expected"]["result"] = "reject"
         errors = MODULE.validate_crypto_manifest(manifest)
         self.assertTrue(any("CRY-001 expected.result must be accept" in error for error in errors))
+
+    def test_crypto_manifest_rejects_changed_condition(self):
+        manifest = self.crypto_manifest()
+        manifest["vectors"][0]["condition"] = "weakened-condition"
+        errors = MODULE.validate_crypto_manifest(manifest)
+        self.assertTrue(any("CRY-001 condition does not match" in error for error in errors))
+
+    def test_crypto_manifest_rejects_weakened_security_invariant(self):
+        manifest = self.crypto_manifest()
+        manifest["vectors"][15]["expected"]["invariants"] = ["secrets may be logged"]
+        errors = MODULE.validate_crypto_manifest(manifest)
+        self.assertTrue(any("CRY-016 expected.invariants do not match" in error for error in errors))
 
     def test_crypto_manifest_preserves_synthetic_specification_boundary(self):
         manifest = self.crypto_manifest()
