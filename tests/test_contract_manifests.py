@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 
@@ -136,6 +137,18 @@ class ContractManifestTests(unittest.TestCase):
         errors = MODULE.validate_crypto_manifest(manifest)
         self.assertTrue(any("specification-only" in error for error in errors))
         self.assertTrue(any("production acceptance boundary" in error for error in errors))
+
+
+    def test_repository_identity_and_crypto_manifests_match_profiles(self):
+        root = SCRIPT.parents[1]
+        identity = json.loads(
+            (root / "fixtures/identity/vectors.json").read_text(encoding="utf-8")
+        )
+        crypto = __import__("json").loads(
+            (root / "fixtures/receipt-cursor-vectors.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(MODULE.validate_identity_manifest(identity), [])
+        self.assertEqual(MODULE.validate_crypto_manifest(crypto), [])
 
 
 if __name__ == "__main__":
