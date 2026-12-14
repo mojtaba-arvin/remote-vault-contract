@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Refreshed Remote Vault crypto evidence from Ghif PRs #288 and #290: exact-head disposable runs cover canonical receipt rejection (CRY-002/003) and cross-subject receipt ownership/concurrency (CRY-005). The full CRY-001..016 matrix and operational key/alert/redaction acceptance remain open; no contract version change.
+
+
 - Corrected the mock-only DEL-004..DEL-009 deletion projection fixture to include the local-cleanup obligation count and match normative state precedence; added validation of the checked-in manifest. No API or contract-version change.
 
 - Added a repository-level regression test that loads the checked-in identity and receipt/cursor manifests and validates the actual JSON fixtures against the normative validator; no API, schema, or contract-version change.
