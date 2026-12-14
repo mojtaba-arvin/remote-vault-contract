@@ -1,7 +1,7 @@
 # Ghif reference implementation compatibility map
 
 **Audit date:** 2026-12-12 (original source audit; current-main overlay refreshed 2026-12-13)  
-**Ghif current main:** `b0b4b9cdacac9fef8be837f6ed36162205f1126d`  
+**Ghif current main (2026-12-14):** `2503b616aaa5a062bfcc25de890139168d469297`  
 **Original contract audit revision:** `5c4fb2ebce3857a9ade68f55ddb7852c0ed7d44d` (`1.0.0-draft.7`)  
 **Current Ghif workflow contract pin:** `6b92b8f024851b3b2f21fc0b773b1a1f25ec6af6`; contract `main` at audit time `f85f7e4f68b06c2f7be650a2b17c3de7fcd473dc` differed from this pin only in evidence docs and adapter matrix.  
 **Latest receipt/security implementation:** [PR #196](https://github.com/mojtaba-arvin/ghif/pull/196) (keyed HMAC receipt storage), [PR #198](https://github.com/mojtaba-arvin/ghif/pull/198) (per-IP/per-receipt abuse limits), [PR #222](https://github.com/mojtaba-arvin/ghif/pull/222) (bounded receipt-key keyring and identity negative-claim vectors), and [PR #252](https://github.com/mojtaba-arvin/ghif/pull/252) (per-network/global limits, adaptive throttling, distributed-guessing detection and pseudonymous security-event retention), all merged. PR #252 merge commit is `0b16ca9ab95cae493e644a3453fd299fccb9787b`; exact PR head `0c20b343e2767921fed0f4d439589f7fc5dad151`; exact-head policy and live-adapter runs are #49055387305 and #49055387323.  
@@ -193,3 +193,18 @@ This section updates implementation and run provenance without changing the hist
 - This current-main run is not IDN-001..014, DUR-001..015 or CRY-001..016 acceptance. The source operation map above remains audited at `f73f8688706656ede5a94e6789f84f18698b9208`; it is not a line-by-line source audit of current main `b0b4b9cdacac9fef8be837f6ed36162205f1126d`.
 - The current Ghif workflow contract pin is `6b92b8f024851b3b2f21fc0b773b1a1f25ec6af6` at `1.0.0-draft.7`. Contract main at audit time `f85f7e4f68b06c2f7be650a2b17c3de7fcd473dc` had only documentation/matrix changes relative to that pin; no normative contract or consumer migration occurred.
 - PR #252's merged code adds the PostgreSQL migration `000039_remote_vault_abuse_controls`, per-network/global receipt limits, adaptive throttling, distributed-guessing signals, pseudonymous security events and bounded retention. External alert delivery, actionable runbooks and operational key custody/compromise procedures remain open.
+
+
+## 9. Current-main identity evidence refresh — 2026-12-14
+
+This overlay updates current implementation and execution provenance only. It does not claim that the historical operation-by-operation source audit in sections 1–3 has been repeated at the new Ghif SHA.
+
+- **Current Ghif main:** `2503b616aaa5a062bfcc25de890139168d469297` (tree `4932a60c5d563b825a31bb069f1f759559acfbc5`).
+- **Current contract main:** `67a13825fe263be5eb3ac749a8236f351fb103da`; the public contract remains `1.0.0-draft.7`.
+- **Identity implementation mapping:** Ghif PR [#305](https://github.com/mojtaba-arvin/ghif/pull/305) merged the explicit [IDN-001..014 matrix](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/docs/security/IDN_CONFORMANCE_MATRIX.md) and a dedicated PostgreSQL-backed Go/race workflow. The matrix records IDN-001..006, IDN-008..011 and IDN-014 as implementation/test PASS; IDN-007 and IDN-013 remain PARTIAL; IDN-012 remains N/A pending independent acceptance of the out-of-band local-key-set trust model.
+- **Exact-current-main identity run:** Gateway request [#5983](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5983) dispatched the dedicated workflow on the exact current main SHA. [Run #49293472741](https://github.com/mojtaba-arvin/ghif/actions/runs/49293472741) completed successfully against digest-pinned disposable PostgreSQL. This is implementation evidence, not production issuer/JWKS acceptance.
+- **Live Kotlin/Swift current-main run:** Gateway request [#5999](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5999) is the recorded unique-idempotency retry for the live adapter dispatch. Until that request returns a terminal successful result, the latest adapter evidence remains the PR-head regression run [#49291633926](https://github.com/mojtaba-arvin/ghif/actions/runs/49291633926); do not label it as a post-merge current-main run.
+- **Remaining identity acceptance:** independent acceptance of the local-key-set trust profile or implementation of trusted JWKS discovery/refresh/outage handling; IDN-007/012 disposition; measured replica rollout, cache freshness, key retirement and emergency invalidation bounds; production issuer/key custody evidence. Contract #18 and umbrella #12 remain open.
+- **Source-audit boundary:** route-level source links and semantic statements in sections 1–3 remain attributed to their explicit historical audit SHAs. The IDN matrix is a separate implementation/test map and must not be used to imply a fresh line-by-line audit of all 18 operations at current main.
+
+No normative OpenAPI or API behavior changed in this evidence refresh; contract version remains `1.0.0-draft.7`.
