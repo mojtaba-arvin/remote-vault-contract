@@ -1,0 +1,169 @@
+{
+  "profile": "remote-vault-receipt-cursor-v1",
+  "fixture_class": "synthetic-test-vector-manifest",
+  "security_notice": "Synthetic scenario metadata only. Never include receipt bytes, cryptographic keys, production credentials, or user data. These vectors are not production evidence.",
+  "execution_status": "specification-only",
+  "production_acceptance_required": true,
+  "vectors": [
+    {
+      "id": "CRY-001",
+      "condition": "canonical-32-byte-receipt",
+      "expected": {
+        "result": "accept",
+        "invariants": [
+          "Persist only a keyed digest; receipt status is scoped to its associated deletion operation."
+        ]
+      }
+    },
+    {
+      "id": "CRY-002",
+      "condition": "padded-invalid-alphabet-or-noncanonical-receipt",
+      "expected": {
+        "result": "reject",
+        "invariants": [
+          "Reject uniformly; do not mutate deletion state."
+        ]
+      }
+    },
+    {
+      "id": "CRY-003",
+      "condition": "receipt-decoding-to-fewer-or-more-than-32-bytes",
+      "expected": {
+        "result": "reject",
+        "invariants": [
+          "Reject uniformly; do not mutate deletion state."
+        ]
+      }
+    },
+    {
+      "id": "CRY-004",
+      "condition": "unknown-receipt",
+      "expected": {
+        "result": "reject",
+        "invariants": [
+          "Match externally visible invalid-receipt behavior; disclose no operation existence."
+        ]
+      }
+    },
+    {
+      "id": "CRY-005",
+      "condition": "receipt-bound-to-another-operation-or-subject",
+      "expected": {
+        "result": "reject",
+        "invariants": [
+          "Reject cross-operation and cross-subject status access."
+        ]
+      }
+    },
+    {
+      "id": "CRY-006",
+      "condition": "high-volume-invalid-receipt-polling",
+      "expected": {
+        "result": "throttle",
+        "invariants": [
+          "Activate rate limits or adaptive throttling; telemetry contains no receipt secret."
+        ]
+      }
+    },
+    {
+      "id": "CRY-007",
+      "condition": "receipt-key-rotation-with-unexpired-receipts",
+      "expected": {
+        "result": "rotation",
+        "invariants": [
+          "Old receipts verify only with retained verify-only keys; new receipts use the active key."
+        ]
+      }
+    },
+    {
+      "id": "CRY-008",
+      "condition": "receipt-key-compromise-or-retirement",
+      "expected": {
+        "result": "incident",
+        "invariants": [
+          "Invalidate affected credentials through the emergency procedure and emit auditable secret-free events."
+        ]
+      }
+    },
+    {
+      "id": "CRY-009",
+      "condition": "cursor-modified-in-transit",
+      "expected": {
+        "result": "reject",
+        "invariants": [
+          "Fail authentication and return no page data."
+        ]
+      }
+    },
+    {
+      "id": "CRY-010",
+      "condition": "expired-cursor-or-implausible-issued-at",
+      "expected": {
+        "result": "reject",
+        "invariants": [
+          "Reject uniformly and return no page data."
+        ]
+      }
+    },
+    {
+      "id": "CRY-011",
+      "condition": "cursor-replayed-by-another-subject-or-tenant",
+      "expected": {
+        "result": "reject",
+        "invariants": [
+          "Reject cross-subject and cross-tenant continuation."
+        ]
+      }
+    },
+    {
+      "id": "CRY-012",
+      "condition": "cursor-replayed-with-changed-filter-sort-or-api-major",
+      "expected": {
+        "result": "reject",
+        "invariants": [
+          "Reject query changes; do not widen the result set."
+        ]
+      }
+    },
+    {
+      "id": "CRY-013",
+      "condition": "cursor-key-rotation",
+      "expected": {
+        "result": "rotation",
+        "invariants": [
+          "Accept old cursors only during configured decrypt-only overlap; issue new cursors with the active key."
+        ]
+      }
+    },
+    {
+      "id": "CRY-014",
+      "condition": "unknown-key-id-unsupported-format-or-malformed-ciphertext",
+      "expected": {
+        "result": "reject",
+        "invariants": [
+          "Fail closed; never fetch keys from token-controlled locations."
+        ]
+      }
+    },
+    {
+      "id": "CRY-015",
+      "condition": "same-subject-same-query-cursor-replay-before-expiry",
+      "expected": {
+        "result": "continue",
+        "invariants": [
+          "Preserve stable continuation semantics without bypassing resource authorization."
+        ]
+      }
+    },
+    {
+      "id": "CRY-016",
+      "condition": "receipt-or-cursor-present-in-application-or-edge-logs",
+      "expected": {
+        "result": "redaction",
+        "invariants": [
+          "Automated redaction checks prove raw receipt and cursor secrets are absent."
+        ]
+      }
+    }
+  ]
+}
