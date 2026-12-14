@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Refreshed the production security ledger to exact current contract, Ghif and VoxPipe main SHAs; compared downstream changes and confirmed the Ghif/VoxPipe successors are metadata/documentation-only for Remote Vault runtime evidence. No contract version change.
+
+
 - Reconciled Remote Vault operations evidence: VoxPipe legal-hold registry/worker enforcement (#357), cross-class restore/erasure replay (#432), and disposable S3-compatible PITR integration (#444) are merged; provider deletion, actual expiry, recovery-key custody and representative RPO/RTO remain operator-owned gates. No contract version change.
 
 
