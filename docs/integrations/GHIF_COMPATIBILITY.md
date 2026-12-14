@@ -25,11 +25,11 @@ Relevant source at the audited Ghif SHA:
 - [completion persistence](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/internal/recordings/remote_vault_completion.go)
 - [recording deletion](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/internal/recordings/remote_vault_deletion.go)
 - [account deletion projection](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/internal/identity/deletion_http.go)
-- [keyed receipt digest and legacy compatibility implementation](https://github.com/mojtaba-arvin/ghif/blob/2f311e87781d1a49d571906313153014c986be68/internal/identity/deletion.go)
-- [receipt key configuration](https://github.com/mojtaba-arvin/ghif/blob/2f311e87781d1a49d571906313153014c986be68/internal/config/config.go)
-- [receipt digest migration](https://github.com/mojtaba-arvin/ghif/blob/b1f2e810bc4013b67fdf23952fb1bf05eea6335c/internal/database/migrations/000036_remote_vault_receipt_hmac.up.sql)
-- [receipt abuse-limit repository operations](https://github.com/mojtaba-arvin/ghif/blob/b1f2e810bc4013b67fdf23952fb1bf05eea6335c/internal/identity/repository.go)
-- [receipt rate-limit migration](https://github.com/mojtaba-arvin/ghif/blob/b1f2e810bc4013b67fdf23952fb1bf05eea6335c/internal/database/migrations/000037_remote_vault_receipt_rate_limits.up.sql)
+- [keyed receipt digest and legacy compatibility implementation](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/internal/identity/deletion.go)
+- [receipt key configuration](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/internal/config/config.go)
+- [receipt digest migration](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/internal/database/migrations/000036_remote_vault_receipt_hmac.up.sql)
+- [receipt abuse-limit repository operations](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/internal/identity/repository.go)
+- [receipt rate-limit migration](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/internal/database/migrations/000037_remote_vault_receipt_rate_limits.up.sql)
 - [media delivery](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/internal/mediadelivery/http.go)
 - [restore replay CLI](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/cmd/ghif-tombstones/restore.go)
 - [PostgreSQL/MinIO restore target](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/internal/restoretarget/target.go)
@@ -197,10 +197,10 @@ This section updates implementation and run provenance without changing the hist
 
 ## 9. Current-main identity evidence refresh — 2026-12-14
 
-This overlay updates current implementation and execution provenance only. It does not claim that the historical operation-by-operation source audit in sections 1–3 has been repeated at the new Ghif SHA.
+This overlay records exact-current-main identity and adapter evidence. The operation-by-operation source audit has since been re-reviewed at Ghif `2503b616aaa5a062bfcc25de890139168d469297`; see section 10.
 
 - **Current Ghif main:** `2503b616aaa5a062bfcc25de890139168d469297` (tree `4932a60c5d563b825a31bb069f1f759559acfbc5`).
-- **Current contract main:** `67a13825fe263be5eb3ac749a8236f351fb103da`; the public contract remains `1.0.0-draft.7`.
+- **Contract main at this source-audit start:** `d72705d2f46eab582b79d17df15b7e9acda5bc8e`; the public contract remains `1.0.0-draft.7`.
 - **Identity implementation mapping:** Ghif PR [#305](https://github.com/mojtaba-arvin/ghif/pull/305) merged the explicit [IDN-001..014 matrix](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/docs/security/IDN_CONFORMANCE_MATRIX.md) and a dedicated PostgreSQL-backed Go/race workflow. The matrix records IDN-001..006, IDN-008..011 and IDN-014 as implementation/test PASS; IDN-007 and IDN-013 remain PARTIAL; IDN-012 remains N/A pending independent acceptance of the out-of-band local-key-set trust model.
 - **Exact-current-main identity run:** Gateway request [#5983](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5983) dispatched the dedicated workflow on the exact current main SHA. [Run #49293472741](https://github.com/mojtaba-arvin/ghif/actions/runs/49293472741) completed successfully against digest-pinned disposable PostgreSQL. This is implementation evidence, not production issuer/JWKS acceptance.
 - **Live Kotlin/Swift current-main run:** Gateway request [#5999](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5999) dispatched exact Ghif `main` SHA `2503b616aaa5a062bfcc25de890139168d469297`. [Run #49297313790](https://github.com/mojtaba-arvin/ghif/actions/runs/49297313790) completed successfully: Kotlin 50/50 and Swift 50/50 applicable cases, four isolated disposable identities, and successful service cleanup. The workflow checked out contract profile `f5b780e1542ae781812fc6e2b9c456aecd7fc825` (`1.0.0-draft.7`). This does not execute the full IDN/DUR/CRY profiles or establish production acceptance.
@@ -229,7 +229,7 @@ No normative OpenAPI or API behavior changed in this evidence refresh; contract 
 ### Deployment and compatibility checks
 
 - [main.go](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/cmd/ghif/main.go) mounts the Remote Vault projections below `/remote-vault` only when `GHIF_REMOTE_VAULT_API_ENABLED=true`; [config.go](https://github.com/mojtaba-arvin/ghif/blob/2503b616aaa5a062bfcc25de890139168d469297/internal/config/config.go) defaults the flag to false and rejects enabling it without `GHIF_AUTH_ENABLED=true`. No provider URL, object key or credential is exposed by the contract projection.
-- The current workflow checks out immutable contract profile `f5b780e1542ae781812fc6e2b9c456aecd7fc825` (`1.0.0-draft.7`). The current OpenAPI contains 18 operation IDs and is byte-for-byte unchanged from the pinned normative profile. Contract main's later commits are evidence/documentation-only.
+- The current workflow checks out immutable contract profile `f5b780e1542ae781812fc6e2b9c456aecd7fc825` (`1.0.0-draft.7`). The current OpenAPI contains 18 operation IDs; its blob SHA `7277d0ec6a1c6e2319de3545765186a719573bc0` exactly matches the pinned normative profile. Contract main's later commits are evidence/documentation-only.
 - Exact-current-main disposable evidence: IDN Go/race [#49293472741](https://github.com/mojtaba-arvin/ghif/actions/runs/49293472741); Kotlin/Swift live adapters [#49297313790](https://github.com/mojtaba-arvin/ghif/actions/runs/49297313790) passed 50/50 applicable cases in each language on Ghif SHA `2503b616aaa5a062bfcc25de890139168d469297`, using four disposable identities and cleanup. This does not execute full IDN/DUR/CRY profiles or close production gates.
 - Contract compatibility remains `1.0.0-draft.7`; no normative OpenAPI, schema, route, error or fixture change was made. Do not publish or tag stable v1 until #18–#21 and umbrella #12 meet independent production acceptance.
 
