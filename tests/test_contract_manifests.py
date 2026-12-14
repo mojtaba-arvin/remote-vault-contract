@@ -72,5 +72,49 @@ class ContractManifestTests(unittest.TestCase):
         self.assertTrue(any("IDN-001 expected status must be 200" in error for error in errors))
 
 
+    def crypto_manifest(self):
+        return {
+            "profile": "remote-vault-receipt-cursor-v1",
+            "fixture_class": "synthetic-test-vector-manifest",
+            "security_notice": "Synthetic scenario metadata only; never use production secrets.",
+            "execution_status": "specification-only",
+            "production_acceptance_required": True,
+            "vectors": [
+                {
+                    "id": vector_id,
+                    "condition": "synthetic-condition",
+                    "expected": {"result": result, "invariants": ["synthetic invariant"]},
+                }
+                for vector_id, result in MODULE.CRY_EXPECTED.items()
+            ],
+        }
+
+    def test_crypto_manifest_covers_all_sixteen_vectors(self):
+        self.assertEqual(MODULE.validate_crypto_manifest(self.crypto_manifest()), [])
+
+    def test_crypto_manifest_rejects_missing_or_duplicate_vectors(self):
+        manifest = self.crypto_manifest()
+        manifest["vectors"].pop()
+        self.assertTrue(any("vector set mismatch" in error for error in MODULE.validate_crypto_manifest(manifest)))
+        manifest = self.crypto_manifest()
+        manifest["vectors"].append(dict(manifest["vectors"][0]))
+        errors = MODULE.validate_crypto_manifest(manifest)
+        self.assertTrue(any("duplicate crypto vector" in error for error in errors))
+
+    def test_crypto_manifest_rejects_wrong_expected_result(self):
+        manifest = self.crypto_manifest()
+        manifest["vectors"][0]["expected"]["result"] = "reject"
+        errors = MODULE.validate_crypto_manifest(manifest)
+        self.assertTrue(any("CRY-001 expected.result must be accept" in error for error in errors))
+
+    def test_crypto_manifest_preserves_synthetic_specification_boundary(self):
+        manifest = self.crypto_manifest()
+        manifest["execution_status"] = "passed"
+        manifest["production_acceptance_required"] = False
+        errors = MODULE.validate_crypto_manifest(manifest)
+        self.assertTrue(any("specification-only" in error for error in errors))
+        self.assertTrue(any("production acceptance boundary" in error for error in errors))
+
+
 if __name__ == "__main__":
     unittest.main()
