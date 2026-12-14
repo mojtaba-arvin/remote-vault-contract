@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- Added post-merge exact-current-main IDN Go/race evidence from Ghif [run #49293472741](https://github.com/mojtaba-arvin/ghif/actions/runs/49293472741) on main SHA `2503b616aaa5a062bfcc25de890139168d469297`; current-main live adapter dispatch remains queued under Gateway #5999. No contract version change.
+- Reopened compatibility-map follow-up #32 and refreshed current Ghif main provenance to `2503b616aaa5a062bfcc25de890139168d469297`; recorded the exact-main IDN Go/race run #49293472741 and the successful exact-main Kotlin/Swift adapter run #49297313790 (50/50 each) without overstating source audit or production acceptance. No contract version change.
+
+
+- Added post-merge exact-current-main IDN Go/race evidence from Ghif [run #49293472741](https://github.com/mojtaba-arvin/ghif/actions/runs/49293472741) on main SHA `2503b616aaa5a062bfcc25de890139168d469297`; current-main live adapter dispatch through Gateway #5999 passed on exact Ghif main SHA `2503b616aaa5a062bfcc25de890139168d469297` (Kotlin 50/50; Swift 50/50). No contract version change.
 
 
 - Refreshed the identity gate with Ghif PR #305's explicit IDN-001..014 mapping, dedicated PostgreSQL Go/race run (#49291633773), live adapter run (#49291633926) and full policy run (#49292195084); IDN-007/012/013 remain partial or N/A as recorded. No contract version change.
