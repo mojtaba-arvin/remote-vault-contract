@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Refreshed the identity gate with Ghif PR #305's explicit IDN-001..014 mapping, dedicated PostgreSQL Go/race run (#49291633773), live adapter run (#49291633926) and full policy run (#49292195084); IDN-007/012/013 remain partial or N/A as recorded. No contract version change.
+
+
 - Refreshed exact contract and Ghif main provenance after PR #302; confirmed the workflow-only Gateway run-name change leaves receipt/cursor runtime and vector evidence unchanged. No contract version change.
 
 
