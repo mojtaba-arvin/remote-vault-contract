@@ -30,6 +30,23 @@ IDN_EXPECTED = {
     "IDN-013": 200,
 }
 
+DELETION_STATE_PRECEDENCE = [
+    "local_cleanup_pending",
+    "provider_pending",
+    "backup_retention_pending",
+    "retention_exception",
+    "completed",
+]
+DELETION_EXPECTED_CASE_IDS = [
+    "DEL-004", "DEL-005", "DEL-006", "DEL-007", "DEL-007", "DEL-008", "DEL-009"
+]
+DELETION_COUNTER_FIELDS = (
+    "local_cleanup_pending",
+    "provider_erasure_pending",
+    "backup_retention_pending",
+    "retention_exception_count",
+)
+
 
 def markdown_table_rows(markdown: str):
     for line in markdown.splitlines():
@@ -189,6 +206,90 @@ def validate_crypto_manifest(manifest: dict) -> list[str]:
     return errors
 
 
+def validate_deletion_projection_manifest(manifest: dict) -> list[str]:
+    """Validate mock-only deletion projection vectors against normative state precedence."""
+    errors = []
+    if manifest.get("profile") != "remote-vault-deletion-projection-draft":
+        errors.append("deletion manifest profile identifier is missing or incorrect")
+    if manifest.get("mock_only") is not True:
+        errors.append("deletion manifest must remain explicitly mock-only")
+    if manifest.get("execution_status") != "mock-only":
+        errors.append("deletion manifest execution_status must remain mock-only")
+    if manifest.get("production_acceptance_required") is not True:
+        errors.append("deletion manifest must preserve the production acceptance boundary")
+    if manifest.get("state_precedence") != DELETION_STATE_PRECEDENCE:
+        errors.append("deletion manifest state_precedence must match OPERATIONS_PROFILE.md")
+
+    vectors = manifest.get("vectors")
+    if not isinstance(vectors, list):
+        return errors + ["deletion projection vectors must be an array"]
+    observed_case_ids = []
+    seen_scenarios = set()
+    for index, vector in enumerate(vectors):
+        if not isinstance(vector, dict):
+            errors.append(f"deletion vector at index {index} is not an object")
+            continue
+        case_id = vector.get("case_id")
+        if not isinstance(case_id, str):
+            errors.append(f"deletion vector at index {index} has an invalid case_id")
+            continue
+        observed_case_ids.append(case_id)
+        counts = {}
+        valid_counts = True
+        for field in DELETION_COUNTER_FIELDS:
+            value = vector.get(field)
+            if type(value) is not int or value < 0:
+                errors.append(f"{case_id} {field} must be a non-negative integer")
+                valid_counts = False
+            else:
+                counts[field] = value
+        absence_verified = vector.get("absence_verified")
+        if type(absence_verified) is not bool:
+            errors.append(f"{case_id} absence_verified must be boolean")
+            continue
+        if not valid_counts:
+            continue
+        outstanding = any(counts.values())
+        if absence_verified and outstanding:
+            errors.append(f"{case_id} cannot verify absence while deletion obligations remain")
+        if not absence_verified and not outstanding:
+            errors.append(f"{case_id} must retain an explicit pending obligation until absence is verified")
+
+        if counts["local_cleanup_pending"] > 0:
+            expected_state = "local_cleanup_pending"
+        elif counts["provider_erasure_pending"] > 0:
+            expected_state = "provider_pending"
+        elif counts["backup_retention_pending"] > 0:
+            expected_state = "backup_retention_pending"
+        elif counts["retention_exception_count"] > 0:
+            expected_state = "retention_exception"
+        elif absence_verified:
+            expected_state = "completed"
+        else:
+            expected_state = None
+        if expected_state is not None and vector.get("expected_state") != expected_state:
+            errors.append(f"{case_id} expected_state must be {expected_state}")
+
+        signature = (
+            case_id,
+            counts["local_cleanup_pending"],
+            counts["provider_erasure_pending"],
+            counts["backup_retention_pending"],
+            counts["retention_exception_count"],
+            absence_verified,
+        )
+        if signature in seen_scenarios:
+            errors.append(f"duplicate deletion projection scenario: {case_id}")
+        seen_scenarios.add(signature)
+
+    if observed_case_ids != DELETION_EXPECTED_CASE_IDS:
+        errors.append(
+            "deletion vector case set mismatch; "
+            f"expected={DELETION_EXPECTED_CASE_IDS}, observed={observed_case_ids}"
+        )
+    return errors
+
+
 def validate_matrix(case_ids: set[str], coverage: dict[str, set[str] | dict[str, set[str]]]) -> list[str]:
     errors = []
     if not coverage:
@@ -235,6 +336,7 @@ def main() -> int:
     matrix_path = root / "conformance/ADAPTER_MATRIX.md"
     identity_path = root / "fixtures/identity/vectors.json"
     crypto_path = root / "fixtures/receipt-cursor-vectors.json"
+    deletion_path = root / "fixtures/deletion-retention-state-vectors.json"
 
     cases = extract_case_ids(cases_path.read_text(encoding="utf-8"))
     if not cases:
@@ -247,6 +349,9 @@ def main() -> int:
 
     crypto = json.loads(crypto_path.read_text(encoding="utf-8"))
     errors.extend(validate_crypto_manifest(crypto))
+
+    deletion = json.loads(deletion_path.read_text(encoding="utf-8"))
+    errors.extend(validate_deletion_projection_manifest(deletion))
 
     fixture_paths = sorted((root / "fixtures").rglob("*.json"))
     for path in fixture_paths:
@@ -264,6 +369,7 @@ def main() -> int:
         f"{len(fixture_paths)} JSON fixtures, "
         f"{len(identity['vectors'])} identity vectors, "
         f"{len(crypto['vectors'])} cryptographic vectors, "
+        f"{len(deletion['vectors'])} deletion projection vectors, "
         f"{len(matrix)} adapter coverage columns."
     )
     print("Scope: repository manifests only; no production conformance is implied.")
