@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added exact-head CRY implementation evidence from Ghif PR #301: targeted Go/race receipt-cursor integration (#49287888758), live Kotlin/Swift regression (#49287888774), and full policy/Compose/container validation (#49288488780). Current Ghif main includes the merged test matrix and redaction/future-cursor coverage; CRY-008 and CRY-016 remain partial. No contract version change.
+
+
+- Refreshed the production security ledger to exact current contract, Ghif and VoxPipe main SHAs; compared downstream changes and confirmed the Ghif/VoxPipe successors are metadata/documentation-only for Remote Vault runtime evidence. No contract version change.
+
+
 - Reconciled Remote Vault operations evidence: VoxPipe legal-hold registry/worker enforcement (#357), cross-class restore/erasure replay (#432), and disposable S3-compatible PITR integration (#444) are merged; provider deletion, actual expiry, recovery-key custody and representative RPO/RTO remain operator-owned gates. No contract version change.
 
 
