@@ -139,6 +139,31 @@ class ContractManifestTests(unittest.TestCase):
         self.assertTrue(any("production acceptance boundary" in error for error in errors))
 
 
+    def deletion_manifest(self):
+        root = SCRIPT.parents[1]
+        return json.loads(
+            (root / "fixtures/deletion-retention-state-vectors.json").read_text(encoding="utf-8")
+        )
+
+    def test_repository_deletion_manifest_matches_state_precedence(self):
+        self.assertEqual(MODULE.validate_deletion_projection_manifest(self.deletion_manifest()), [])
+
+    def test_deletion_manifest_rejects_conflicting_precedence(self):
+        manifest = self.deletion_manifest()
+        manifest["vectors"][2]["backup_retention_pending"] = 1
+        errors = MODULE.validate_deletion_projection_manifest(manifest)
+        self.assertTrue(any("expected_state must be backup_retention_pending" in error for error in errors))
+
+    def test_deletion_manifest_requires_local_cleanup_count_and_truthful_absence(self):
+        manifest = self.deletion_manifest()
+        del manifest["vectors"][3]["local_cleanup_pending"]
+        errors = MODULE.validate_deletion_projection_manifest(manifest)
+        self.assertTrue(any("local_cleanup_pending must be a non-negative integer" in error for error in errors))
+        manifest = self.deletion_manifest()
+        manifest["vectors"][4]["local_cleanup_pending"] = 1
+        errors = MODULE.validate_deletion_projection_manifest(manifest)
+        self.assertTrue(any("cannot verify absence while deletion obligations remain" in error for error in errors))
+
     def test_repository_identity_and_crypto_manifests_match_profiles(self):
         root = SCRIPT.parents[1]
         identity = json.loads(
