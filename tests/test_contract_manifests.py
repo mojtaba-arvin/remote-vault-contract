@@ -63,11 +63,23 @@ class ContractManifestTests(unittest.TestCase):
             vector_id = f"IDN-{n:03d}"
             status = MODULE.IDN_EXPECTED[vector_id]
             error_code = {401: "UNAUTHENTICATED", 403: "FORBIDDEN", 404: "NOT_FOUND"}.get(status)
-            vectors.append({
+            vector = {
                 "id": vector_id,
-                "token_case": "synthetic-test-condition",
+                "token_case": MODULE.IDN_EXPECTED_TOKEN_CASES[vector_id],
                 "expected": {"status": status, "error_code": error_code},
-            })
+            }
+            if vector_id == "IDN-001":
+                vector["claims"] = {
+                    "iss": "https://identity.test.invalid",
+                    "aud": ["remote-vault-test"],
+                    "sub": "user-a",
+                    "iat": "valid",
+                    "exp": "valid",
+                    "scope": "vault:read",
+                }
+            if vector_id == "IDN-013":
+                vector["expected"]["invariant"] = MODULE.IDN_EXPECTED_ROTATION_INVARIANT
+            vectors.append(vector)
         return {
             "profile": "remote-vault-production-identity-v1",
             "fixture_class": "synthetic-test-vector-manifest",
@@ -87,6 +99,24 @@ class ContractManifestTests(unittest.TestCase):
         manifest["vectors"].append(dict(manifest["vectors"][0]))
         errors = MODULE.validate_identity_manifest(manifest)
         self.assertTrue(any("duplicate identity vector" in error for error in errors))
+
+    def test_identity_manifest_rejects_changed_token_case(self):
+        manifest = self.identity_manifest()
+        manifest["vectors"][0]["token_case"] = "unsigned_token"
+        errors = MODULE.validate_identity_manifest(manifest)
+        self.assertTrue(any("IDN-001 token_case does not match" in error for error in errors))
+
+    def test_identity_manifest_requires_complete_valid_access_token_claims(self):
+        manifest = self.identity_manifest()
+        del manifest["vectors"][0]["claims"]["scope"]
+        errors = MODULE.validate_identity_manifest(manifest)
+        self.assertTrue(any("IDN-001 must retain the complete valid signed access-token claim set" in error for error in errors))
+
+    def test_identity_manifest_preserves_key_retirement_boundary(self):
+        manifest = self.identity_manifest()
+        manifest["vectors"][12]["expected"]["invariant"] = "old key always accepted"
+        errors = MODULE.validate_identity_manifest(manifest)
+        self.assertTrue(any("IDN-013 must require rejection of the retired key" in error for error in errors))
 
     def test_identity_manifest_rejects_wrong_auth_status(self):
         manifest = self.identity_manifest()

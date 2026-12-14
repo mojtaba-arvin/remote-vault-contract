@@ -83,6 +83,25 @@ DELETION_COUNTER_FIELDS = (
     "retention_exception_count",
 )
 
+IDN_EXPECTED_TOKEN_CASES = {
+    "IDN-001": "valid_signed_access_token",
+    "IDN-002": "missing_or_malformed_bearer",
+    "IDN-003": "expired_access_token",
+    "IDN-004": "wrong_issuer",
+    "IDN-005": "wrong_audience",
+    "IDN-006": "invalid_signature_or_disallowed_algorithm",
+    "IDN-007": "unknown_kid_after_bounded_jwks_refresh",
+    "IDN-008": "revoked_token",
+    "IDN-009": "missing_operation_scope",
+    "IDN-010": "valid_token_for_other_subject_resource",
+    "IDN-011": "client_subject_or_tenant_override",
+    "IDN-012": "jwks_unavailable_without_acceptable_cached_key",
+    "IDN-013": "signing_key_rotation",
+    "IDN-014": "id_token_instead_of_access_token",
+}
+IDN_EXPECTED_ROTATION_INVARIANT = "retired key rejected after overlap deadline"
+
+
 
 def markdown_table_rows(markdown: str):
     for line in markdown.splitlines():
@@ -167,6 +186,23 @@ def validate_identity_manifest(manifest: dict) -> list[str]:
         if vector_id in observed:
             errors.append(f"duplicate identity vector: {vector_id}")
         observed[vector_id] = vector
+        if vector.get("token_case") != IDN_EXPECTED_TOKEN_CASES.get(vector_id):
+            errors.append(f"{vector_id} token_case does not match the reviewed IDN profile")
+        if vector_id == "IDN-001":
+            claims = vector.get("claims")
+            required_claims = {
+                "iss": "https://identity.test.invalid",
+                "aud": ["remote-vault-test"],
+                "sub": "user-a",
+                "iat": "valid",
+                "exp": "valid",
+                "scope": "vault:read",
+            }
+            if not isinstance(claims, dict) or any(claims.get(key) != value for key, value in required_claims.items()):
+                errors.append("IDN-001 must retain the complete valid signed access-token claim set")
+        if vector_id == "IDN-013":
+            if not isinstance(expected, dict) or expected.get("invariant") != IDN_EXPECTED_ROTATION_INVARIANT:
+                errors.append("IDN-013 must require rejection of the retired key after the overlap deadline")
         if not isinstance(expected, dict) or not isinstance(expected.get("status"), int):
             errors.append(f"{vector_id} has no integer expected.status")
             continue
