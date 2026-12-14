@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reopened compatibility-map follow-up #32 and refreshed current Ghif main provenance to `2503b616aaa5a062bfcc25de890139168d469297`; recorded the exact-main IDN Go/race run #49293472741 and the still-pending live adapter dispatch #5999 without overstating source audit or production acceptance. No contract version change.
+
+
 - Added post-merge exact-current-main IDN Go/race evidence from Ghif [run #49293472741](https://github.com/mojtaba-arvin/ghif/actions/runs/49293472741) on main SHA `2503b616aaa5a062bfcc25de890139168d469297`; current-main live adapter dispatch remains queued under Gateway #5999. No contract version change.
 
 
