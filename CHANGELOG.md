@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a repository-level regression test that loads the checked-in identity and receipt/cursor manifests and validates the actual JSON fixtures against the normative validator; no API, schema, or contract-version change.
+
 - Merged contract PR #143 at `4bd885a352b63351e27b2a0d9999efee98ce8102`, adding the synthetic DUR-001..015 manifest and exact-set/outcome-class tests; all seven required checks passed on the exact PR head.
 
 - Reconciled production-security evidence with Ghif current main `b0b4b9cdacac9fef8be837f6ed36162205f1126d`, including merged distributed receipt-abuse controls from PR #252.
