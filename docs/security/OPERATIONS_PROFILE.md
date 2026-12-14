@@ -97,6 +97,8 @@ Follow the key lifecycle procedures in IDENTITY_PROFILE.md and RECEIPT_CURSOR_PR
 
 ## 6. Required tests and evidence
 
+The mock-only projection vectors in `fixtures/deletion-retention-state-vectors.json` encode the state precedence and aggregate obligation counts. The contract manifest validator checks the actual fixture for precedence consistency; this is fixture validation only and is not provider or backup erasure evidence.
+
 Run these against the actual provider/backup adapters and deployment:
 
 - Provider deletion request accepted but status remains pending until verified.
