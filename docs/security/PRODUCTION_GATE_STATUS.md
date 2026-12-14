@@ -28,6 +28,10 @@ Ghif PR [#290](https://github.com/mojtaba-arvin/ghif/pull/290) merged as `ec8f76
 
 These are contract fixture and one adapter-conformance increment. Full CRY-001..016 live execution, digest-at-rest/log-redaction checks, key rotation/retirement/compromise drills, external alert delivery, operator runbooks, and production acceptance remain open. No Stable v1 approval or contract version change is implied.
 
+## Deletion projection vector consistency — 2026-12-14
+
+The DEL-004..DEL-009 mock-only projection manifest is aligned with the normative state precedence. The corrected vectors model local cleanup as an explicit aggregate obligation, keep provider and backup obligations distinct, and ensure a retention exception is reported only when no higher-precedence local/provider/backup obligation remains. The repository validator now checks the actual fixture, exact case set, non-negative counts, absence truthfulness and expected state. This is contract/mock projection consistency only; it does not prove provider erasure, off-host backup expiry or operational acceptance. Issue #21 remains open.
+
 ## Five production gate decisions
 
 | Gate | Current disposition | Evidence that exists | Remaining release acceptance |
