@@ -78,7 +78,7 @@ Streaming implementations MUST cap memory per request independently of declared 
 
 ## 7. Crash/restart acceptance vectors
 
-Run these vectors against every supported metadata/object-storage adapter and record exact deployment/configuration and commit SHAs.
+Run these vectors against every supported metadata/object-storage adapter and record exact deployment/configuration and commit SHAs. The machine-readable scenario manifest is [`fixtures/durability-vectors.json`](../../fixtures/durability-vectors.json); its unit tests enforce the exact DUR-001..015 set and expected outcome classes. It contains synthetic scenario metadata only and remains `specification-only` until a durable implementation runner supplies evidence.
 
 | Vector | Failure injection | Required result after restart/retry |
 |---|---|---|

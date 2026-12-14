@@ -1,0 +1,159 @@
+{
+  "profile": "remote-vault-production-durability-v1",
+  "fixture_class": "synthetic-test-vector-manifest",
+  "security_notice": "Synthetic scenario metadata only. Never include production recordings, credentials, object keys, or user data. This manifest is not production evidence.",
+  "execution_status": "specification-only",
+  "production_acceptance_required": true,
+  "vectors": [
+    {
+      "id": "DUR-001",
+      "condition": "client-loses-response-after-part-object-and-receipt-durable",
+      "expected": {
+        "result": "stable",
+        "invariants": [
+          "GET exposes the exact accepted part; identical retry returns the same receipt."
+        ]
+      }
+    },
+    {
+      "id": "DUR-002",
+      "condition": "two-concurrent-identical-part-puts",
+      "expected": {
+        "result": "stable",
+        "invariants": [
+          "Exactly one part is accepted and both callers receive equivalent stable results."
+        ]
+      }
+    },
+    {
+      "id": "DUR-003",
+      "condition": "two-concurrent-different-payloads-for-one-part-number",
+      "expected": {
+        "result": "conflict",
+        "invariants": [
+          "Exactly one payload wins; the other receives PART_CONFLICT and accepted bytes are not overwritten."
+        ]
+      }
+    },
+    {
+      "id": "DUR-004",
+      "condition": "crash-after-object-write-before-metadata-receipt-commit",
+      "expected": {
+        "result": "reconcile",
+        "invariants": [
+          "The orphan is discoverable or the receipt is safely completed; no unrecorded part is acknowledged."
+        ]
+      }
+    },
+    {
+      "id": "DUR-005",
+      "condition": "crash-after-metadata-receipt-commit",
+      "expected": {
+        "result": "preserve",
+        "invariants": [
+          "The referenced part remains present and passes digest and length verification after restart."
+        ]
+      }
+    },
+    {
+      "id": "DUR-006",
+      "condition": "crash-during-finalization-before-final-object-write",
+      "expected": {
+        "result": "resume",
+        "invariants": [
+          "Retry resumes from durable state without duplicate publication."
+        ]
+      }
+    },
+    {
+      "id": "DUR-007",
+      "condition": "crash-after-final-object-write-before-metadata-publication",
+      "expected": {
+        "result": "reconcile",
+        "invariants": [
+          "Retry adopts one verified object or safely cleans the orphan; no duplicate visible recording."
+        ]
+      }
+    },
+    {
+      "id": "DUR-008",
+      "condition": "crash-after-metadata-publication",
+      "expected": {
+        "result": "available",
+        "invariants": [
+          "The recording remains available and final-object integrity is verified."
+        ]
+      }
+    },
+    {
+      "id": "DUR-009",
+      "condition": "expiry-worker-crashes-after-claiming-cleanup",
+      "expected": {
+        "result": "retry",
+        "invariants": [
+          "The durable lease is reclaimed and cleanup resumes idempotently."
+        ]
+      }
+    },
+    {
+      "id": "DUR-010",
+      "condition": "object-delete-succeeds-before-worker-result-commit",
+      "expected": {
+        "result": "retry",
+        "invariants": [
+          "Retry verifies absence and advances cleanup state exactly once."
+        ]
+      }
+    },
+    {
+      "id": "DUR-011",
+      "condition": "metadata-store-unavailable-during-acknowledgement",
+      "expected": {
+        "result": "reject",
+        "invariants": [
+          "The server does not acknowledge success for an unrecorded durable part."
+        ]
+      }
+    },
+    {
+      "id": "DUR-012",
+      "condition": "same-idempotency-key-with-changed-normalized-payload",
+      "expected": {
+        "result": "conflict",
+        "invariants": [
+          "Return IDEMPOTENCY_CONFLICT and do not create a second resource."
+        ]
+      }
+    },
+    {
+      "id": "DUR-013",
+      "condition": "idempotency-retry-after-process-restart",
+      "expected": {
+        "result": "replay",
+        "invariants": [
+          "Return the original operation/resource and stable response projection."
+        ]
+      }
+    },
+    {
+      "id": "DUR-014",
+      "condition": "quota-race-across-concurrent-uploads",
+      "expected": {
+        "result": "quota",
+        "invariants": [
+          "Committed plus reserved usage never exceeds the configured tenant limit."
+        ]
+      }
+    },
+    {
+      "id": "DUR-015",
+      "condition": "oversized-or-slow-streaming-request",
+      "expected": {
+        "result": "bounded",
+        "invariants": [
+          "Enforce bounded memory/time and stable size, rate-limit or timeout behavior without leaked reservations."
+        ]
+      }
+    }
+  ]
+}
