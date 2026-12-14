@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Completed the #32 current-source audit for all 18 Remote Vault operations against Ghif main `2503b616aaa5a062bfcc25de890139168d469297`; recorded exact OpenAPI/profile identity and updated the production gate ledger with the successful current-main adapter run. Production gates remain open. No contract version change.
+
+
+- Re-audited all 18 Remote Vault OpenAPI operations against Ghif main `2503b616aaa5a062bfcc25de890139168d469297`; refreshed exact source links, handler/test crosswalk and feature-flag boundary. Updated the production gate ledger with successful exact-main Kotlin/Swift run #49297313790 (50/50 each). No normative contract change.
+
+
 - Reopened compatibility-map follow-up #32 and refreshed current Ghif main provenance to `2503b616aaa5a062bfcc25de890139168d469297`; recorded the exact-main IDN Go/race run #49293472741 and the successful exact-main Kotlin/Swift adapter run #49297313790 (50/50 each) without overstating source audit or production acceptance. No contract version change.
 
 
