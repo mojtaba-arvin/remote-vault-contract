@@ -448,3 +448,100 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+CRY_REPORT_STATUSES = {"passed", "failed", "skipped", "not_run"}
+CRY_REPORT_IDS = {f"CRY-{number:03d}" for number in range(1, 17)}
+CRY_REPORT_SHA = re.compile(r"^[0-9a-f]{40}$")
+CRY_REPORT_DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
+CRY_REPORT_RUN_URL = re.compile(r"^https://github\\.com/[^/]+/[^/]+/actions/runs/[1-9][0-9]*$")
+
+
+def validate_crypto_execution_report(report: dict) -> list[str]:
+    """Validate per-vector execution evidence without implying production approval."""
+    errors = []
+    if report.get("profile") != "remote-vault-receipt-cursor-v1":
+        errors.append("crypto execution report profile identifier is missing or incorrect")
+    if report.get("report_class") != "implementation-execution-evidence":
+        errors.append("crypto execution report class is missing or incorrect")
+    if report.get("production_acceptance") != "not-established":
+        errors.append("crypto execution report must preserve the production acceptance boundary")
+
+    provenance = report.get("provenance")
+    if not isinstance(provenance, dict):
+        errors.append("crypto execution report provenance must be an object")
+        provenance = {}
+    repository_url = provenance.get("implementation_repository")
+    if not isinstance(repository_url, str) or not re.fullmatch(r"https://github\\.com/[^/]+/[^/]+", repository_url):
+        errors.append("implementation_repository must be a GitHub repository URL")
+    for field in ("implementation_commit", "contract_commit"):
+        value = provenance.get(field)
+        if not isinstance(value, str) or not CRY_REPORT_SHA.fullmatch(value):
+            errors.append(f"{field} must be an exact 40-character commit SHA")
+    if not isinstance(provenance.get("contract_version"), str) or not provenance.get("contract_version"):
+        errors.append("contract_version is required")
+    run_url = provenance.get("workflow_run_url")
+    if not isinstance(run_url, str) or not CRY_REPORT_RUN_URL.fullmatch(run_url):
+        errors.append("workflow_run_url must identify an exact GitHub Actions run")
+    digests = provenance.get("image_digests")
+    if not isinstance(digests, list) or not digests or any(
+        not isinstance(item, str) or not CRY_REPORT_DIGEST.search(item) for item in digests
+    ):
+        errors.append("image_digests must contain immutable sha256-pinned image references")
+
+    environment = report.get("environment")
+    if not isinstance(environment, dict) or environment.get("disposable") is not True or environment.get("identities") != "synthetic-disposable":
+        errors.append("environment must identify a disposable environment and synthetic identities")
+
+    vectors = report.get("vectors")
+    if not isinstance(vectors, list):
+        return errors + ["crypto execution report vectors must be an array"]
+    observed = {}
+    calculated = {"passed": 0, "failed": 0, "skipped": 0, "not_run": 0}
+    for index, vector in enumerate(vectors):
+        if not isinstance(vector, dict):
+            errors.append(f"crypto execution vector at index {index} is not an object")
+            continue
+        vector_id = vector.get("id")
+        if not isinstance(vector_id, str) or vector_id not in CRY_REPORT_IDS:
+            errors.append(f"crypto execution vector at index {index} has an unknown ID")
+            continue
+        if vector_id in observed:
+            errors.append(f"duplicate crypto execution vector: {vector_id}")
+        observed[vector_id] = vector
+        status = vector.get("status")
+        if status not in CRY_REPORT_STATUSES:
+            errors.append(f"{vector_id} has an unsupported execution status")
+            continue
+        calculated[status] += 1
+        evidence = vector.get("evidence_urls", [])
+        if not isinstance(evidence, list) or any(not isinstance(url, str) or not url.startswith("https://") for url in evidence):
+            errors.append(f"{vector_id} evidence_urls must be HTTPS URLs")
+            evidence = []
+        if status in {"passed", "failed"} and not evidence:
+            errors.append(f"{vector_id} {status} status requires exact evidence URLs")
+        if status in {"skipped", "not_run"} and not isinstance(vector.get("reason"), str):
+            errors.append(f"{vector_id} {status} status requires a reason")
+    if set(observed) != CRY_REPORT_IDS:
+        errors.append(
+            f"crypto execution vector set mismatch; missing={sorted(CRY_REPORT_IDS - set(observed))}, "
+            f"extra={sorted(set(observed) - CRY_REPORT_IDS)}"
+        )
+    counts = report.get("counts")
+    if not isinstance(counts, dict) or any(counts.get(key) != value for key, value in calculated.items()):
+        errors.append(f"crypto execution counts must match per-vector statuses: {calculated}")
+    if sum(calculated.values()) != 16:
+        errors.append("crypto execution report must classify each vector exactly once")
+
+    forbidden = {"receipt", "receipt_bytes", "key", "key_material", "token", "credentials", "secret"}
+    def inspect_fields(value, path="report"):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if str(key).lower() in forbidden:
+                    errors.append(f"{path} contains forbidden secret-bearing field name: {key}")
+                inspect_fields(child, f"{path}.{key}")
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                inspect_fields(child, f"{path}[{index}]")
+    inspect_fields(report)
+    return errors
