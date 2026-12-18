@@ -1,5 +1,5 @@
 import importlib.util
-import json
+import json\nimport re
 import unittest
 from pathlib import Path
 
@@ -280,6 +280,18 @@ class ContractManifestTests(unittest.TestCase):
         item = schema["properties"]["vectors"]["items"]
         self.assertEqual(item["properties"]["status"]["enum"], ["passed", "failed", "skipped", "not_run"])
         self.assertEqual(schema["properties"]["production_acceptance"]["const"], "not-established")
+
+    def test_crypto_execution_report_schema_pattern_matches_exact_vector_ids(self):
+        root = SCRIPT.parents[1]
+        schema = json.loads(
+            (root / "docs/security/CRY_EXECUTION_REPORT.schema.json").read_text(encoding="utf-8")
+        )
+        pattern = schema["properties"]["vectors"]["items"]["properties"]["id"]["pattern"]
+        self.assertTrue(all(re.fullmatch(pattern, f"CRY-{number:03d}") for number in range(1, 17)))
+        for invalid in ("CRY-000", "CRY-017", "CRY-01", "CRY-0017", "CRY-0001"):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(re.fullmatch(pattern, invalid))
+
 
 if __name__ == "__main__":
     unittest.main()
