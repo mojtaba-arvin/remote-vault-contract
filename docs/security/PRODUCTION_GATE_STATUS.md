@@ -214,3 +214,15 @@ The latest cross-repository state separates completed repository work from exter
 - **Operator-only measurement:** VoxPipe #361 remains open for representative-volume RPO/RTO against an approved off-host target. #362 remains open for the isolated S3 PITR/recovery-key drill. Neither has an approved target or recovery material recorded, so no production measurement is claimed.
 
 The repository-side legal-hold, cross-class replay and disposable S3/PITR implementation slices are no longer treated as unfinished software tasks. #21 remains open for authoritative provider evidence, actual off-host expiry/recovery, measured RPO/RTO and named incident/recovery ownership. Unknown/retained-by-policy states remain fail-closed.
+
+
+## Contract-side CRY execution-report schema validation — 2026-12-18
+
+The contract repository now has machine-readable execution-report validation on protected `main`:
+
+- PR [#161](https://github.com/mojtaba-arvin/remote-vault-contract/pull/161) merged the per-vector execution-report schema and fail-closed validator at `5030b68b00403b65a3385cfcff93b70fd1e5fb34`. It requires explicit `passed`, `failed`, `skipped`, or `not_run` outcomes; exact implementation/contract/workflow/image provenance; disposable synthetic-identity declarations; reconciled counts; and the fixed `production_acceptance: not-established` boundary.
+- PR [#163](https://github.com/mojtaba-arvin/remote-vault-contract/pull/163) merged at `bca5876516efd7962d32bdfb183d20d847904170`. Its regression test reads the published JSON Schema identifier pattern, accepts all canonical `CRY-001` through `CRY-016` IDs, and rejects malformed, out-of-range and incorrect-width IDs. The suspected schema-pattern defect was rechecked against the base file and was a false positive; the normative schema was not changed.
+- Exact post-merge contract checks passed in [run #50306191958](https://github.com/mojtaba-arvin/remote-vault-contract/actions/runs/50306191958) on the current `main` SHA above.
+- Issue [#162](https://github.com/mojtaba-arvin/remote-vault-contract/issues/162) is completed. This closes only the schema-ID regression task.
+
+**Acceptance boundary:** these changes validate the report format and its canonical identifiers; they do not execute CRY vectors against Ghif, prove digest-at-rest or constant-time behavior, establish deployed application/edge redaction, or demonstrate operational key custody, rotation/retirement, external alert delivery or incident drills. Keep #20 and umbrella #12 open. Contract remains `1.0.0-draft.7`; no normative version increment, stable tag, release, or production-acceptance claim is warranted.
