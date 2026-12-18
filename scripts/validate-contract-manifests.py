@@ -450,6 +450,10 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 
+if __name__ == "__main__":
+    raise SystemExit(main())
+
+
 CRY_REPORT_STATUSES = {"passed", "failed", "skipped", "not_run"}
 CRY_REPORT_IDS = {f"CRY-{number:03d}" for number in range(1, 17)}
 CRY_REPORT_SHA = re.compile(r"^[0-9a-f]{40}$")
