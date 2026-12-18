@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added contract-side CRY execution-report schema and identifier validation evidence from PRs #161/#163; exact post-merge contract checks passed on `bca5876516efd7962d32bdfb183d20d847904170`. This is report-format regression coverage only; CRY production acceptance remains open and no contract version change was made.
+
 - Re-audited downstream source at 2026-12-16 Ghif main `0c0bb73a5a9c0ca115871156c7eb5b45d1d27ff4` and VoxPipe main `c06995cede2fcb4074446fd1054b32315c9411b4`; confirmed Remote Vault routes/config remain unchanged, recorded the VoxPipe read-only erasure-status scope, and tracked the open Ghif #359 local-erasure E2E failure under existing Ghif #346. Production gates remain open. No normative contract change.
 
 - Completed the #32 current-source audit for all 18 Remote Vault operations against Ghif main `2503b616aaa5a062bfcc25de890139168d469297`; recorded exact OpenAPI/profile identity and updated the production gate ledger with the successful current-main adapter run. Production gates remain open. No contract version change.
