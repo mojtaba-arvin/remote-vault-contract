@@ -93,7 +93,7 @@ During planned rotation, the active key encrypts new cursors; previous keys rema
 
 ## 7. Required conformance vectors
 
-Run these against the production cryptographic implementation and attach exact deployment/configuration and commit evidence. The machine-readable scenario manifest is [`fixtures/receipt-cursor-vectors.json`](../../fixtures/receipt-cursor-vectors.json); its validator enforces the exact CRY-001..016 set and expected outcome classes. It contains scenario metadata only, not receipt bytes or key material, and is explicitly `specification-only` until a production implementation runner supplies evidence.
+Run these against the production cryptographic implementation and attach exact deployment/configuration and commit evidence. The machine-readable scenario manifest is [`fixtures/receipt-cursor-vectors.json`](../../fixtures/receipt-cursor-vectors.json); its validator enforces the exact CRY-001..016 set and expected outcome classes. Implementation runs must use the [CRY execution-report schema](CRY_EXECUTION_REPORT.schema.json), which requires per-vector pass/fail/skipped/not-run states, exact source and contract SHAs, workflow-run URL, immutable image digests, disposable synthetic identities, reconciled counts, and a permanent `production_acceptance: not-established` boundary. The contract repository validates the report format; it does not manufacture implementation results. It contains scenario metadata only, not receipt bytes or key material, and is explicitly `specification-only` until a production implementation runner supplies evidence.
 
 | Vector | Input condition | Required result |
 |---|---|---|

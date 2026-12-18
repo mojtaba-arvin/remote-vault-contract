@@ -221,5 +221,65 @@ class ContractManifestTests(unittest.TestCase):
         self.assertEqual(MODULE.validate_crypto_manifest(crypto), [])
 
 
+
+    def crypto_execution_report(self):
+        return {
+            "profile": "remote-vault-receipt-cursor-v1",
+            "report_class": "implementation-execution-evidence",
+            "production_acceptance": "not-established",
+            "provenance": {
+                "implementation_repository": "https://github.com/example/implementation",
+                "implementation_commit": "a" * 40,
+                "contract_commit": "b" * 40,
+                "contract_version": "1.0.0-draft.7",
+                "workflow_run_url": "https://github.com/example/implementation/actions/runs/12345",
+                "image_digests": ["example/api@sha256:" + "c" * 64],
+            },
+            "environment": {"disposable": True, "identities": "synthetic-disposable"},
+            "vectors": [
+                {"id": f"CRY-{number:03d}", "status": "not_run", "reason": "Awaiting implementation runner."}
+                for number in range(1, 17)
+            ],
+            "counts": {"passed": 0, "failed": 0, "skipped": 0, "not_run": 16},
+        }
+
+    def test_crypto_execution_report_requires_provenance_and_all_vectors(self):
+        self.assertEqual(MODULE.validate_crypto_execution_report(self.crypto_execution_report()), [])
+
+    def test_crypto_execution_report_rejects_missing_evidence_and_vectors(self):
+        report = self.crypto_execution_report()
+        report["vectors"][0] = {"id": "CRY-001", "status": "passed", "evidence_urls": []}
+        report["vectors"].pop()
+        errors = MODULE.validate_crypto_execution_report(report)
+        self.assertTrue(any("requires exact evidence URLs" in error for error in errors))
+        self.assertTrue(any("vector set mismatch" in error for error in errors))
+
+    def test_crypto_execution_report_rejects_wrong_counts_and_secret_fields(self):
+        report = self.crypto_execution_report()
+        report["counts"]["not_run"] = 15
+        report["vectors"][0]["receipt"] = "must-never-be-recorded"
+        errors = MODULE.validate_crypto_execution_report(report)
+        self.assertTrue(any("counts must match" in error for error in errors))
+        self.assertTrue(any("forbidden secret-bearing field" in error for error in errors))
+
+    def test_crypto_execution_report_preserves_production_boundary(self):
+        report = self.crypto_execution_report()
+        report["production_acceptance"] = "accepted"
+        report["environment"]["identities"] = "production"
+        errors = MODULE.validate_crypto_execution_report(report)
+        self.assertTrue(any("production acceptance boundary" in error for error in errors))
+        self.assertTrue(any("synthetic identities" in error for error in errors))
+
+
+    def test_crypto_execution_report_schema_requires_explicit_vector_outcomes(self):
+        root = SCRIPT.parents[1]
+        schema = json.loads(
+            (root / "docs/security/CRY_EXECUTION_REPORT.schema.json").read_text(encoding="utf-8")
+        )
+        self.assertIn("vectors", schema["required"])
+        item = schema["properties"]["vectors"]["items"]
+        self.assertEqual(item["properties"]["status"]["enum"], ["passed", "failed", "skipped", "not_run"])
+        self.assertEqual(schema["properties"]["production_acceptance"]["const"], "not-established")
+
 if __name__ == "__main__":
     unittest.main()
