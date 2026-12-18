@@ -3,29 +3,82 @@
   "title": "Remote Vault CRY-001..016 implementation execution report",
   "type": "object",
   "additionalProperties": false,
-  "required": ["profile", "report_class", "production_acceptance", "provenance", "environment", "vectors", "counts"],
+  "required": [
+    "profile",
+    "report_class",
+    "production_acceptance",
+    "provenance",
+    "environment",
+    "vectors",
+    "counts"
+  ],
   "properties": {
-    "profile": {"const": "remote-vault-receipt-cursor-v1"},
-    "report_class": {"const": "implementation-execution-evidence"},
-    "production_acceptance": {"const": "not-established"},
+    "profile": {
+      "const": "remote-vault-receipt-cursor-v1"
+    },
+    "report_class": {
+      "const": "implementation-execution-evidence"
+    },
+    "production_acceptance": {
+      "const": "not-established"
+    },
     "provenance": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["implementation_repository", "implementation_commit", "contract_commit", "contract_version", "workflow_run_url", "image_digests"],
+      "required": [
+        "implementation_repository",
+        "implementation_commit",
+        "contract_commit",
+        "contract_version",
+        "workflow_run_url",
+        "image_digests"
+      ],
       "properties": {
-        "implementation_repository": {"type": "string", "pattern": "^https://github\\.com/[^/]+/[^/]+$"},
-        "implementation_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-        "contract_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-        "contract_version": {"type": "string", "minLength": 1},
-        "workflow_run_url": {"type": "string", "pattern": "^https://github\\.com/[^/]+/[^/]+/actions/runs/[1-9][0-9]*$"},
-        "image_digests": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "@sha256:[0-9a-f]{64}$"}}
+        "implementation_repository": {
+          "type": "string",
+          "pattern": "^https://github\\.com/[^/]+/[^/]+$"
+        },
+        "implementation_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "contract_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "contract_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workflow_run_url": {
+          "type": "string",
+          "pattern": "^https://github\\.com/[^/]+/[^/]+/actions/runs/[1-9][0-9]*$"
+        },
+        "image_digests": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "@sha256:[0-9a-f]{64}$"
+          }
+        }
       }
     },
     "environment": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["disposable", "identities"],
-      "properties": {"disposable": {"const": true}, "identities": {"const": "synthetic-disposable"}}
+      "required": [
+        "disposable",
+        "identities"
+      ],
+      "properties": {
+        "disposable": {
+          "const": true
+        },
+        "identities": {
+          "const": "synthetic-disposable"
+        }
+      }
     },
     "vectors": {
       "type": "array",
@@ -34,24 +87,137 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "status"],
+        "required": [
+          "id",
+          "status"
+        ],
         "properties": {
-          "id": {"type": "string", "pattern": "^CRY-0(0[1-9]|1[0-6])$"},
-          "status": {"enum": ["passed", "failed", "skipped", "not_run"]},
-          "evidence_urls": {"type": "array", "items": {"type": "string", "pattern": "^https://"}},
-          "reason": {"type": "string", "minLength": 1}
-        }
+          "id": {
+            "type": "string",
+            "pattern": "^CRY-0(0[1-9]|1[0-6])$"
+          },
+          "status": {
+            "enum": [
+              "passed",
+              "failed",
+              "skipped",
+              "not_run"
+            ]
+          },
+          "evidence_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^https://"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "passed"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "evidence_urls"
+              ],
+              "properties": {
+                "evidence_urls": {
+                  "type": "array",
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "failed"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "evidence_urls"
+              ],
+              "properties": {
+                "evidence_urls": {
+                  "type": "array",
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "skipped"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "reason"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "not_run"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "reason"
+              ]
+            }
+          }
+        ]
       }
     },
     "counts": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["passed", "failed", "skipped", "not_run"],
+      "required": [
+        "passed",
+        "failed",
+        "skipped",
+        "not_run"
+      ],
       "properties": {
-        "passed": {"type": "integer", "minimum": 0, "maximum": 16},
-        "failed": {"type": "integer", "minimum": 0, "maximum": 16},
-        "skipped": {"type": "integer", "minimum": 0, "maximum": 16},
-        "not_run": {"type": "integer", "minimum": 0, "maximum": 16}
+        "passed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "not_run": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        }
       }
     }
   }
