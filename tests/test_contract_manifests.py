@@ -270,5 +270,16 @@ class ContractManifestTests(unittest.TestCase):
         self.assertTrue(any("production acceptance boundary" in error for error in errors))
         self.assertTrue(any("synthetic identities" in error for error in errors))
 
+
+    def test_crypto_execution_report_schema_requires_explicit_vector_outcomes(self):
+        root = SCRIPT.parents[1]
+        schema = json.loads(
+            (root / "docs/security/CRY_EXECUTION_REPORT.schema.json").read_text(encoding="utf-8")
+        )
+        self.assertIn("vectors", schema["required"])
+        item = schema["properties"]["vectors"]["items"]
+        self.assertEqual(item["properties"]["status"]["enum"], ["passed", "failed", "skipped", "not_run"])
+        self.assertEqual(schema["properties"]["production_acceptance"]["const"], "not-established")
+
 if __name__ == "__main__":
     unittest.main()
