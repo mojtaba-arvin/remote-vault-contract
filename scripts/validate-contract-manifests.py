@@ -454,7 +454,7 @@ CRY_REPORT_STATUSES = {"passed", "failed", "skipped", "not_run"}
 CRY_REPORT_IDS = {f"CRY-{number:03d}" for number in range(1, 17)}
 CRY_REPORT_SHA = re.compile(r"^[0-9a-f]{40}$")
 CRY_REPORT_DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
-CRY_REPORT_RUN_URL = re.compile(r"^https://github\\.com/[^/]+/[^/]+/actions/runs/[1-9][0-9]*$")
+CRY_REPORT_RUN_URL = re.compile(r"^https://github\.com/[^/]+/[^/]+/actions/runs/[1-9][0-9]*$")
 
 
 def validate_crypto_execution_report(report: dict) -> list[str]:
@@ -472,7 +472,7 @@ def validate_crypto_execution_report(report: dict) -> list[str]:
         errors.append("crypto execution report provenance must be an object")
         provenance = {}
     repository_url = provenance.get("implementation_repository")
-    if not isinstance(repository_url, str) or not re.fullmatch(r"https://github\\.com/[^/]+/[^/]+", repository_url):
+    if not isinstance(repository_url, str) or not re.fullmatch(r"https://github\.com/[^/]+/[^/]+", repository_url):
         errors.append("implementation_repository must be a GitHub repository URL")
     for field in ("implementation_commit", "contract_commit"):
         value = provenance.get(field)
@@ -510,7 +510,7 @@ def validate_crypto_execution_report(report: dict) -> list[str]:
             errors.append(f"duplicate crypto execution vector: {vector_id}")
         observed[vector_id] = vector
         status = vector.get("status")
-        if status not in CRY_REPORT_STATUSES:
+        if not isinstance(status, str) or status not in CRY_REPORT_STATUSES:
             errors.append(f"{vector_id} has an unsupported execution status")
             continue
         calculated[status] += 1
@@ -533,7 +533,7 @@ def validate_crypto_execution_report(report: dict) -> list[str]:
     if sum(calculated.values()) != 16:
         errors.append("crypto execution report must classify each vector exactly once")
 
-    forbidden = {"receipt", "receipt_bytes", "key", "key_material", "token", "credentials", "secret"}
+    forbidden = {"receipt", "receipt_bytes", "raw_receipt", "key", "key_material", "token", "credentials", "secret"}
     def inspect_fields(value, path="report"):
         if isinstance(value, dict):
             for key, child in value.items():
