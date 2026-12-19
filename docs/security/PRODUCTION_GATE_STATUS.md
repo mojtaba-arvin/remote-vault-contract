@@ -226,3 +226,13 @@ The contract repository now has machine-readable execution-report validation on 
 - Issue [#162](https://github.com/mojtaba-arvin/remote-vault-contract/issues/162) is completed. This closes only the schema-ID regression task.
 
 **Acceptance boundary:** these changes validate the report format and its canonical identifiers; they do not execute CRY vectors against Ghif, prove digest-at-rest or constant-time behavior, establish deployed application/edge redaction, or demonstrate operational key custody, rotation/retirement, external alert delivery or incident drills. Keep #20 and umbrella #12 open. Contract remains `1.0.0-draft.7`; no normative version increment, stable tag, release, or production-acceptance claim is warranted.
+
+
+## Contract-side CRY report schema and identifier validation — 2026-12-19
+
+- Contract PR [#161](https://github.com/mojtaba-arvin/remote-vault-contract/pull/161) merged the fail-closed `CRY-001..016` execution-report schema and validator at `5030b68b00403b65a3385cfcff93b70fd1e5fb34`.
+- Contract PR [#163](https://github.com/mojtaba-arvin/remote-vault-contract/pull/163) merged the schema-driven regression proving acceptance of all canonical `CRY-001` through `CRY-016` identifiers and rejection of malformed, out-of-range and incorrect-width IDs at `bca5876516efd7962d32bdfb183d20d847904170`; its exact post-merge contract checks passed in [run #50306191958](https://github.com/mojtaba-arvin/remote-vault-contract/actions/runs/50306191958).
+- Contract PR [#164](https://github.com/mojtaba-arvin/remote-vault-contract/pull/164) merged the corresponding changelog record to protected `main` at `158763669aad650142db363533a8506fc6a494d1`; its exact-head Governance and contract workflows both passed before merge. The post-merge contract workflow is tracked separately and must reach terminal success before this ledger refresh is considered validated.
+- These changes validate report structure, exact provenance fields, all 16 vector identifiers, outcome categories, evidence/reason requirements, reconciled counts and the fixed `production_acceptance: not-established` boundary. They do not execute CRY vectors against Ghif or establish production acceptance.
+
+**Current CRY gate disposition:** keep #20 and umbrella #12 open. Remaining acceptance includes one complete exact-current-implementation CRY-001..016 execution report, digest-at-rest and constant-time review, application/edge redaction evidence, operational key ownership/overlap/retirement and compromise drills, external alert delivery, and tested incident runbooks. No contract version change or stable-v1 approval is implied.
