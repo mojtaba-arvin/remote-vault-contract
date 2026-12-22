@@ -186,7 +186,8 @@
             }
           }
         ]
-      }
+      },
+      "uniqueItems": true
     },
     "counts": {
       "type": "object",
@@ -220,5 +221,311 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-001"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-002"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-003"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-004"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-005"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-006"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-007"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-008"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-009"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-010"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-011"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-012"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-013"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-014"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-015"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "vectors": {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "CRY-016"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    }
+  ]
 }
