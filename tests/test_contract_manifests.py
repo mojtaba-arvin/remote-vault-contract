@@ -293,6 +293,19 @@ class ContractManifestTests(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 self.assertIsNone(re.fullmatch(pattern, invalid))
 
+        # JSON Schema must require each normative CRY identifier exactly once.
+        vectors_schema = schema["properties"]["vectors"]
+        self.assertTrue(vectors_schema["uniqueItems"])
+        exact_ids = {
+            rule["properties"]["vectors"]["contains"]["properties"]["id"]["const"]:
+            (rule["properties"]["vectors"]["minContains"], rule["properties"]["vectors"]["maxContains"])
+            for rule in schema["allOf"]
+        }
+        self.assertEqual(
+            exact_ids,
+            {f"CRY-{number:03d}": (1, 1) for number in range(1, 17)},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
