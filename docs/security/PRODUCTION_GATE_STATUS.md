@@ -6,6 +6,8 @@
 **VoxPipe exact current main:** `a792a570ee0a183757f57917b93c03fa7302c6d5`; current-main repository validation [#50956805636](https://github.com/mojtaba-arvin/voxpipe/actions/runs/50956805636) succeeded.  
 **Contract repository main at this refresh:** `446f9411808dc610e305f169931d3508c9f8f162`.  
 
+## Historical status snapshot — 2026-12-16 (superseded by the current status above)
+
 **Status date:** 2026-12-16  
 **Contract:** `1.0.0-draft.7`; Ghif conformance workflows pin immutable profile revision `f5b780e1542ae781812fc6e2b9c456aecd7fc825`. Ghif's live Kotlin/Swift workflow and receipt/cursor integration workflow now both check out immutable contract commit `f5b780e1542ae781812fc6e2b9c456aecd7fc825`; the normative API profile remains `1.0.0-draft.7`.  
 **Ghif exact current main:** `0c0bb73a5a9c0ca115871156c7eb5b45d1d27ff4` (tree `eacbd2d39378be8ed5fef61d344868256ffdd701`). It includes the previously audited Remote Vault implementation; a 16-commit source comparison found no changes to Remote Vault route/handler, receipt/cursor, upload/deletion, media-delivery or restore code. The current-main image publication and pending-work-index runs #49714284768/#49714284851 succeeded; they are not a new live-adapter dispatch.  
