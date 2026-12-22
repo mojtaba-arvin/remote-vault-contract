@@ -24,3 +24,7 @@ The aggregate `governance` check does not replace the three `contract checks` jo
 ## Scope boundary
 
 This policy governs repository merge integrity only. It does not change the normative Remote Vault API, the `1.0.0-draft.7` contract version, or the independent production acceptance requirements in Issues #18–#21 and umbrella Issue #12. Passing these checks is not Stable v1 or production approval.
+
+## Check-context compatibility
+
+The four context names are part of the repository's merge-gate contract. Renaming a workflow job must update the active `main-governance` ruleset and this document in the same reviewed change; never leave the ruleset pointing at a retired context or replace the four explicit contexts with the aggregate check alone.
