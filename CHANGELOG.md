@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Refreshed the Ghif/VoxPipe source compatibility audit and production security ledger to current protected-main revisions; recorded local VoxPipe erasure E2E, 15/15 disposable DUR vectors, and targeted CRY integration/runbook evidence. Production gates #18–#21 and stable-v1 umbrella #12 remain open. No normative contract or version change.
+- As of 2026-12-22, refreshed the Ghif/VoxPipe source compatibility audit and production security ledger to current protected-main revisions; recorded local VoxPipe erasure E2E, 15/15 disposable DUR vectors, and targeted CRY integration/runbook evidence. Production gates #18–#21 and stable-v1 umbrella #12 remain open. No normative contract or version change.
 
 
 - Added contract-side CRY execution-report schema and identifier validation evidence from PRs #161/#163; exact post-merge contract checks passed on `bca5876516efd7962d32bdfb183d20d847904170`. This is report-format regression coverage only; CRY production acceptance remains open and no contract version change was made.
