@@ -102,3 +102,7 @@ go run ./cmd/mock-server
 The default listen address is `127.0.0.1:8090`. `REMOTE_VAULT_MOCK_ADDR` may override the port or select another loopback address only; the server rejects wildcard and non-loopback binds. Health check: `GET /healthz`.
 
 Run the current Go tests with `go test ./...`. The mock intentionally does not prove stable v1 conformance. The executable adapter matrix distinguishes tested mock behavior from deferred production-only and compatibility cases.
+
+## Main branch governance
+
+Pull requests to `main` must pass the complete [main branch governance contract](docs/architecture/main-branch-governance.md): `governance`, `contract`, `kotlin-adapter`, and `swift-adapter`. The aggregate governance check does not replace contract or adapter validation. The live `main-governance` ruleset is authoritative and must retain strict checks with no bypass.
