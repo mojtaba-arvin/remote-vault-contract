@@ -1,5 +1,13 @@
 # Production security gate execution status
 
+**Status date:** 2026-12-22  
+**Contract:** `1.0.0-draft.7`; the normative OpenAPI profile remains pinned at `f5b780e1542ae781812fc6e2b9c456aecd7fc825`. Ghif's receipt/cursor workflow uses that immutable profile; its durability workflow pins evidence commit `16349836ffecf0a3c4af962d319d527879f52821`. No contract version increment is implied.  
+**Ghif exact current main:** `9bf5912040fca6e703185f50fdf06c80d9af401f`. Current-main image publication and pending-index runs [#50957652682](https://github.com/mojtaba-arvin/ghif/actions/runs/50957652682) and [#50957652683](https://github.com/mojtaba-arvin/ghif/actions/runs/50957652683) succeeded; neither is a fresh live adapter dispatch.  
+**VoxPipe exact current main:** `a792a570ee0a183757f57917b93c03fa7302c6d5`; current-main repository validation [#50956805636](https://github.com/mojtaba-arvin/voxpipe/actions/runs/50956805636) succeeded.  
+**Contract repository main at this refresh:** `446f9411808dc610e305f169931d3508c9f8f162`.  
+
+## Historical status snapshot — 2026-12-16 (superseded by the current status above)
+
 **Status date:** 2026-12-16  
 **Contract:** `1.0.0-draft.7`; Ghif conformance workflows pin immutable profile revision `f5b780e1542ae781812fc6e2b9c456aecd7fc825`. Ghif's live Kotlin/Swift workflow and receipt/cursor integration workflow now both check out immutable contract commit `f5b780e1542ae781812fc6e2b9c456aecd7fc825`; the normative API profile remains `1.0.0-draft.7`.  
 **Ghif exact current main:** `0c0bb73a5a9c0ca115871156c7eb5b45d1d27ff4` (tree `eacbd2d39378be8ed5fef61d344868256ffdd701`). It includes the previously audited Remote Vault implementation; a 16-commit source comparison found no changes to Remote Vault route/handler, receipt/cursor, upload/deletion, media-delivery or restore code. The current-main image publication and pending-work-index runs #49714284768/#49714284851 succeeded; they are not a new live-adapter dispatch.  
@@ -236,3 +244,29 @@ The contract repository now has machine-readable execution-report validation on 
 - These changes validate report structure, exact provenance fields, all 16 vector identifiers, outcome categories, evidence/reason requirements, reconciled counts and the fixed `production_acceptance: not-established` boundary. They do not execute CRY vectors against Ghif or establish production acceptance.
 
 **Current CRY gate disposition:** keep #20 and umbrella #12 open. Remaining acceptance includes one complete exact-current-implementation CRY-001..016 execution report, digest-at-rest and constant-time review, application/edge redaction evidence, operational key ownership/overlap/retirement and compromise drills, external alert delivery, and tested incident runbooks. No contract version change or stable-v1 approval is implied.
+
+
+## Downstream implementation and exact-vector evidence refresh — 2026-12-22
+
+### Local VoxPipe erasure and restore boundary
+- Ghif PR [#359](https://github.com/mojtaba-arvin/ghif/pull/359) merged at `69040337932ed03c3c9a0d14cb58d002dbd10b60` from exact head `3a0a8c8478726f98bb1e63716ec5ad0183f0da21`. Real local GHif + VoxPipe erasure E2E [run #49742516715](https://github.com/mojtaba-arvin/ghif/actions/runs/49742516715) passed. The implementation persists local erasure jobs, stable idempotency keys, lease/retry state and restore dependencies; it does not conflate local VoxPipe completion with external provider or backup erasure.
+- VoxPipe PR [#498](https://github.com/mojtaba-arvin/voxpipe/pull/498) merged at `1b5c16fc2e5d12cccbf26ba88b2aa9243b127ec0`, correcting erasure timestamps to UTC RFC3339Nano while preserving null completion time. The current VoxPipe main has no subsequent changes to the erasure-store implementation.
+- Ghif #346 is closed for the local integration. Ghif #68 remains open for provider-side retention/deletion guarantees; VoxPipe #339 remains open for actual provider expiry; #361/#362 remain open for operator-approved RPO/RTO and off-host PITR/recovery-key evidence.
+
+### Durability
+- Ghif PR [#424](https://github.com/mojtaba-arvin/ghif/pull/424) merged at `b40f73a3f1cbd05588d219bbde4cf28518099e7b` from exact head `6ba92df7ccd1c03372ab61ab24ba7edff80e0980`.
+- Exact-head PostgreSQL + MinIO workflow [#50472675582](https://github.com/mojtaba-arvin/ghif/actions/runs/50472675582) recorded **15/15 PASS** for DUR-001..015, with no skipped vectors. Images are digest-pinned; the workflow checks out contract evidence SHA `16349836ffecf0a3c4af962d319d527879f52821`.
+- This proves the listed crash/restart, idempotency, quota and bounded-streaming vectors against disposable services. It does not prove production storage durability, off-host backup expiry, or representative RPO/RTO. Keep #19 open.
+
+### Receipt and cursor security
+- Ghif PR [#422](https://github.com/mojtaba-arvin/ghif/pull/422) merged at `e66c583a9396a708aa0d445f3be72db3800f6054`; exact-head disposable PostgreSQL integration [run #50468508109](https://github.com/mojtaba-arvin/ghif/actions/runs/50468508109) succeeded.
+- The current implementation matrix marks CRY-001..007 and CRY-009..015 PASS; CRY-008 remains PARTIAL for compromise/retirement operations and CRY-016 remains PARTIAL for edge-proxy/load-balancer redaction. The receipt-key operations runbook is documented, but no production key custody, external alert delivery or executed incident drill is claimed.
+- Keep #20 open until the complete operational, redaction and adapter-level acceptance is independently evidenced.
+
+### Current gate disposition
+- **#18:** production issuer/trusted-key lifecycle, independent trust-model review and production identity acceptance remain open.
+- **#19:** production storage profile, off-host backup expiry and measured RPO/RTO remain open despite 15/15 disposable DUR vectors.
+- **#20:** operational key custody/retirement/compromise drills, external alert delivery, edge redaction and complete adapter-level CRY evidence remain open.
+- **#21:** authoritative provider deletion/retention receipts, actual backup expiry, approved off-host recovery and named operator acceptance remain open.
+- **#12:** remains the stable-v1 umbrella gate. No stable tag, production-conformance claim or version increment is authorized by these implementation/test updates.
+
