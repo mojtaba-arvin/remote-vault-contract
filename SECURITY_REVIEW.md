@@ -137,3 +137,15 @@ The production security review remains open. This update refreshes source and in
 - The latest exact-current-main live adapter run recorded before this update remains [Ghif #49297313790](https://github.com/mojtaba-arvin/ghif/actions/runs/49297313790) on older SHA `2503b616aaa5a062bfcc25de890139168d469297`; do not relabel it as a run on current main. PR #359's successful adapter run is tied to its exact PR head.
 
 RV-SEC-001 through RV-SEC-006 remain release gates until their independent implementation evidence is complete. Receipt/cursor key lifecycle, redaction, external alert delivery and incident runbooks remain open. Provider deletion receipts, off-host backup expiry, legal-hold operations and production RPO/RTO remain unproven. Keep #18–#21 and umbrella #12 open; contract remains `1.0.0-draft.7`.
+
+
+## Current downstream evidence reconciliation — 2026-12-22
+
+The source and implementation evidence has advanced, but no production security finding or stable-v1 release gate is closed by disposable CI.
+
+- Current protected Ghif main is `9bf5912040fca6e703185f50fdf06c80d9af401f`; current VoxPipe main is `a792a570ee0a183757f57917b93c03fa7302c6d5`. Ghif PR #359 merged the durable local VoxPipe erasure path and its exact-head local product E2E passed in [run #49742516715](https://github.com/mojtaba-arvin/ghif/actions/runs/49742516715). VoxPipe PR #498 fixed RFC3339 erasure timestamp serialization. These changes establish local erasure integration only; Ghif #68 and VoxPipe #339 remain open for provider retention/deletion evidence.
+- Ghif PR #424's exact-head PostgreSQL/MinIO workflow [#50472675582](https://github.com/mojtaba-arvin/ghif/actions/runs/50472675582) passed all 15 DUR-001..015 vectors. Production storage guarantees, off-host expiry and measured RPO/RTO remain unproven.
+- Ghif PR #422 added the receipt-key operations runbook; exact-head receipt/cursor integration [#50468508109](https://github.com/mojtaba-arvin/ghif/actions/runs/50468508109) succeeded. The CRY matrix still marks CRY-008 and CRY-016 partial. A runbook is not proof of key custody, external alert delivery, edge redaction or a completed incident drill.
+- The last exact-current-main Kotlin/Swift live adapter run remains #49297313790 on older Ghif SHA `2503b616aaa5a062bfcc25de890139168d469297`; do not relabel it as a run on current main. Current-main image/index checks are not a substitute for live conformance.
+
+RV-SEC-001 through RV-SEC-006 remain release gates pending independent production evidence. Keep #18–#21 and umbrella #12 open; contract remains `1.0.0-draft.7`.
