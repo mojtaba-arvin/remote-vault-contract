@@ -4,7 +4,7 @@
 **Contract:** `1.0.0-draft.7`; the normative OpenAPI profile remains pinned at `f5b780e1542ae781812fc6e2b9c456aecd7fc825`. Ghif's receipt/cursor workflow uses that immutable profile; its durability workflow pins evidence commit `16349836ffecf0a3c4af962d319d527879f52821`. No contract version increment is implied.  
 **Ghif exact current main:** `9bf5912040fca6e703185f50fdf06c80d9af401f`. Current-main image publication and pending-index runs [#50957652682](https://github.com/mojtaba-arvin/ghif/actions/runs/50957652682) and [#50957652683](https://github.com/mojtaba-arvin/ghif/actions/runs/50957652683) succeeded; neither is a fresh live adapter dispatch.  
 **VoxPipe exact current main:** `a792a570ee0a183757f57917b93c03fa7302c6d5`; current-main repository validation [#50956805636](https://github.com/mojtaba-arvin/voxpipe/actions/runs/50956805636) succeeded.  
-**Contract repository main at this refresh:** `446f9411808dc610e305f169931d3508c9f8f162`.  
+**Contract repository evidence-head history:** the prior snapshot recorded main at `446f9411808dc610e305f169931d3508c9f8f162`. Subsequent changes are PR [#171](https://github.com/mojtaba-arvin/remote-vault-contract/pull/171), merged as `76ed8fb1fb40e1459a9fdb40d44dd722f9792df2`, which makes each CRY-001..016 report vector appear exactly once in the schema and regression tests, and PR [#173](https://github.com/mojtaba-arvin/remote-vault-contract/pull/173), merged as `82436b8bfad1239edd12fdd685f85a746b360bb8`, which requires all four main-branch checks. The current head at this refresh is the parent of this evidence-ledger update.  
 
 ## Historical status snapshot — 2026-12-16 (superseded by the current status above)
 
