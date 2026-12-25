@@ -208,7 +208,12 @@ fun main() {
     if (liveServer) {
             val tamperedCursor = cursor.dropLast(1) + if (cursor.last() == 'A') "B" else "A"
             val tamperedPage = call("GET", "/v1/recordings?limit=1&cursor=$tamperedCursor", tokenA)
-            expect(tamperedPage.statusCode() == 400, "CRY-009/014 tampered cursor ciphertext fails closed")
+            expect(tamperedPage.statusCode() == 400, "CRY-009 tampered cursor ciphertext fails closed")
+            val cursorParts = cursor.split(".")
+            expect(cursorParts.size == 3, "CRY-014 cursor carries a version, key ID and ciphertext")
+            val unknownKeyCursor = "${cursorParts[0]}.unknown.${cursorParts[2]}"
+            val unknownKeyPage = call("GET", "/v1/recordings?limit=1&cursor=$unknownKeyCursor", tokenA)
+            expect(unknownKeyPage.statusCode() == 400, "CRY-014 unknown cursor key ID fails closed")
             val changedLimitPage = call("GET", "/v1/recordings?limit=2&cursor=$cursor", tokenA)
             expect(changedLimitPage.statusCode() == 400, "CRY-012 cursor is bound to the original page-size query")
             val replayPageTwo = call("GET", "/v1/recordings?limit=1&cursor=$cursor", tokenA)
