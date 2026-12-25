@@ -1,6 +1,6 @@
 # Executable adapter coverage matrix
 
-This matrix records case IDs exercised by the Go mock server and Kotlin/Swift HTTP adapters. A `yes` means the case is executed and asserted in that language. CRY adapter rows are live-only: they run when `REMOTE_VAULT_LIVE_SERVER=true` against disposable Ghif, not against the deterministic contract mock. This is not a stable-v1 or production-conformance claim.
+This matrix records case IDs exercised by the Go mock server and Kotlin/Swift HTTP adapters. A `yes` means the case is executed and asserted in that language. ERR and CRY adapter rows are live-only: they run when `REMOTE_VAULT_LIVE_SERVER=true` against disposable Ghif, not against the deterministic contract mock. This is not a stable-v1 or production-conformance claim.
 
 | Case IDs | Go mock-server tests | Kotlin adapter | Swift adapter |
 |---|---:|---:|---:|
@@ -32,6 +32,11 @@ This matrix records case IDs exercised by the Go mock server and Kotlin/Swift HT
 | CRY-013 | no | no | no |
 | CRY-014..015 | no | yes | yes |
 | CRY-016 | no | yes | yes |
+| ERR-001 | no | yes | yes |
+
+## Error envelope request ID
+
+ERR-001 is asserted by both live adapters against disposable Ghif: an idempotency conflict must carry the stable `IDEMPOTENCY_CONFLICT` code, `retryable:false`, a non-empty opaque `error.request_id`, and a matching `X-Request-Id` response header. The generic contract keeps `X-Request-Id` as SHOULD; the Ghif compatibility profile requires it. This case is live-only because the deterministic mock server does not model Ghif's request-ID middleware.
 
 ## CRY adapter applicability
 

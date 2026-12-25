@@ -196,6 +196,16 @@ fun main() {
     expect(recordingReplay.statusCode() == 200 && field(recordingReplay.body(), "recording_id") == recordingID, "IDEM-001 identical create replay returns same resource")
     val changedReplay = call("POST", "/v1/recordings", tokenA, json("""{"duration_ms":2000}"""))
     expect(changedReplay.statusCode() == 409, "IDEM-002 changed payload with reused key must conflict")
+    if (liveServer) {
+        val errorRequestID = field(changedReplay.body(), "request_id") ?: ""
+        val requestIDHeader = changedReplay.headers().firstValue("X-Request-Id").orElse("")
+        val safeErrorEnvelope = field(changedReplay.body(), "code") == "IDEMPOTENCY_CONFLICT" &&
+            Regex("\\\"retryable\\\"\\s*:\\s*false").containsMatchIn(changedReplay.body()) &&
+            errorRequestID.isNotBlank() && errorRequestID.length <= 128 &&
+            requestIDHeader == errorRequestID &&
+            !changedReplay.body().contains(tokenA) && !changedReplay.body().contains(recordingID)
+        expect(safeErrorEnvelope, "ERR-001 error request ID matches X-Request-Id and exposes no credentials or other-user identifiers")
+    }
     val secondRecording = call("POST", "/v1/recordings", tokenA, json("""{"duration_ms":2000}"""), mapOf("Idempotency-Key" to "adapter-kotlin-page-0002"))
     expect(secondRecording.statusCode() == 201, "second recording for pagination")
     val secondRecordingID = field(secondRecording.body(), "recording_id") ?: error("missing second recording ID")
@@ -536,6 +546,6 @@ fun main() {
         }
     }
 
-    val crySummary = if (liveServer) "CRY-002/003/004/005/006/009/011/012/014/015 passed; CRY-016 canary emitted" else "live-only CRY vectors deferred to disposable Ghif mode"
+    val crySummary = if (liveServer) "ERR-001 and CRY-002/003/004/005/006/009/011/012/014/015 passed; CRY-016 canary emitted" else "live-only CRY vectors deferred to disposable Ghif mode"
     println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, " + crySummary + ", DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, DL-001..010, SIZE-001, ACCDEL-001/002/003/004/005 passed")
 }
