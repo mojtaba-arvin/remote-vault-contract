@@ -71,6 +71,22 @@ Each test MUST assert status, stable error code, ownership behavior and idempote
 | ACCDEL-003 | Provider erasure is outstanding | State remains `provider_pending`; no false completion |
 | ACCDEL-004 | Repeat same idempotency key and receipt | Same deletion operation is returned |
 | ACCDEL-005 | Use a different receipt for an existing operation | 409 conflict; no second deletion operation |
+| CRY-001 | Persist a canonical 32-byte account-deletion receipt | Persist only a keyed digest; receipt status remains scoped to its deletion operation |
+| CRY-002 | Submit a padded, invalid-alphabet or noncanonical receipt | Uniform rejection; no deletion-state mutation |
+| CRY-003 | Submit a receipt decoding to fewer or more than 32 bytes | Uniform rejection; no deletion-state mutation |
+| CRY-004 | Poll with an unknown canonical receipt | Same externally visible invalid-receipt behavior; disclose no operation existence |
+| CRY-005 | Reuse a receipt bound to another operation or subject | Reject cross-operation and cross-subject status access |
+| CRY-006 | Perform high-volume invalid-receipt polling | Activate rate limits or adaptive throttling; telemetry contains no receipt secret |
+| CRY-007 | Rotate receipt keys while receipts remain unexpired | Old receipts verify only with retained verify-only keys; new receipts use the active key |
+| CRY-008 | Compromise or retire a receipt key | Emergency procedure invalidates affected credentials and emits auditable secret-free events |
+| CRY-009 | Modify a cursor in transit | Fail authentication and return no page data |
+| CRY-010 | Use an expired cursor or implausible issued-at timestamp | Uniform rejection and no page data |
+| CRY-011 | Replay a cursor under another subject or tenant | Reject cross-subject and cross-tenant continuation |
+| CRY-012 | Replay a cursor with changed filter, sort or API major | Reject query changes; do not widen the result set |
+| CRY-013 | Rotate cursor keys | Accept old cursors only during configured decrypt-only overlap; issue new cursors with the active key |
+| CRY-014 | Use an unknown key ID, unsupported format or malformed ciphertext | Fail closed; never fetch keys from token-controlled locations |
+| CRY-015 | Replay the same cursor for the same subject and query before expiry | Preserve stable continuation without bypassing resource authorization |
+| CRY-016 | Include a receipt or cursor in application or edge logs | Automated redaction checks prove raw receipt and cursor secrets are absent |
 
 
 ## Compatibility vector details
