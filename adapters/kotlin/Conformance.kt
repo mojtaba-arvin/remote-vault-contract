@@ -437,7 +437,7 @@ fun main() {
                 "CRY-002/003/004 malformed and unknown canonical receipts have uniform rejection")
             val crossSubjectReceipt = call("POST", "/v1/account/deletions", tokenA, json("""{"confirm":true}"""),
                 mapOf("Idempotency-Key" to "adapter-kotlin-account-delete-cross-subject-0001", "X-Deletion-Receipt" to receipt))
-            expect(crossSubjectReceipt.statusCode() == 409, "CRY-005 a receipt cannot be rebound to a different subject")
+            expect(crossSubjectReceipt.statusCode() == 401, "CRY-005 a receipt cannot be rebound to a different subject")
     }
 
     if (isLoopback && !liveServer) {
