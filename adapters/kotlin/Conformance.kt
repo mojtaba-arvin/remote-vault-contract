@@ -206,11 +206,13 @@ fun main() {
     val pageTwo = call("GET", "/v1/recordings?limit=1&cursor=$cursor", tokenA)
     expect(pageTwo.statusCode() == 200 && !pageTwo.body().contains(secondRecordingID), "PAGE-001 pages must not repeat prior resources")
     if (liveServer) {
-            val tamperedCursor = cursor.dropLast(1) + if (cursor.last() == 'A') "B" else "A"
-            val tamperedPage = call("GET", "/v1/recordings?limit=1&cursor=$tamperedCursor", tokenA)
-            expect(tamperedPage.statusCode() == 400, "CRY-009 tampered cursor ciphertext fails closed")
             val cursorParts = cursor.split(".")
             expect(cursorParts.size == 3, "CRY-014 cursor carries a version, key ID and ciphertext")
+            val payload = cursorParts[2]
+            val tamperedPayload = (if (payload.first() == 'A') "B" else "A") + payload.drop(1)
+            val tamperedCursor = "${cursorParts[0]}.${cursorParts[1]}.$tamperedPayload"
+            val tamperedPage = call("GET", "/v1/recordings?limit=1&cursor=$tamperedCursor", tokenA)
+            expect(tamperedPage.statusCode() == 400, "CRY-009 tampered cursor ciphertext fails closed")
             val unknownKeyCursor = "${cursorParts[0]}.unknown.${cursorParts[2]}"
             val unknownKeyPage = call("GET", "/v1/recordings?limit=1&cursor=$unknownKeyCursor", tokenA)
             expect(unknownKeyPage.statusCode() == 400, "CRY-014 unknown cursor key ID fails closed")
