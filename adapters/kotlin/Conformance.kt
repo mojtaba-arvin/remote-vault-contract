@@ -546,6 +546,6 @@ fun main() {
         }
     }
 
-    val crySummary = if (liveServer) "CRY-002/003/004/005/006/009/011/012/014/015 passed; CRY-016 canary emitted" else "live-only CRY vectors deferred to disposable Ghif mode"
+    val crySummary = if (liveServer) "ERR-001 and CRY-002/003/004/005/006/009/011/012/014/015 passed; CRY-016 canary emitted" else "live-only CRY vectors deferred to disposable Ghif mode"
     println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, " + crySummary + ", DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, DL-001..010, SIZE-001, ACCDEL-001/002/003/004/005 passed")
 }
