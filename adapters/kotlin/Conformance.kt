@@ -205,14 +205,16 @@ fun main() {
     expect(call("GET", "/v1/recordings?limit=1&cursor=$cursor", tokenB).statusCode() == 400, "PAGE-002/CRY-011 cursor must be subject-bound")
     val pageTwo = call("GET", "/v1/recordings?limit=1&cursor=$cursor", tokenA)
     expect(pageTwo.statusCode() == 200 && !pageTwo.body().contains(secondRecordingID), "PAGE-001 pages must not repeat prior resources")
-    val tamperedCursor = cursor.dropLast(1) + if (cursor.last() == 'A') "B" else "A"
-    val tamperedPage = call("GET", "/v1/recordings?limit=1&cursor=$tamperedCursor", tokenA)
-    expect(tamperedPage.statusCode() == 400, "CRY-009/014 tampered cursor ciphertext fails closed")
-    val changedLimitPage = call("GET", "/v1/recordings?limit=2&cursor=$cursor", tokenA)
-    expect(changedLimitPage.statusCode() == 400, "CRY-012 cursor is bound to the original page-size query")
-    val replayPageTwo = call("GET", "/v1/recordings?limit=1&cursor=$cursor", tokenA)
-    expect(replayPageTwo.statusCode() == 200 && replayPageTwo.body() == pageTwo.body(),
-        "CRY-015 replaying the same cursor returns the same continuation page")
+    if (liveServer) {
+            val tamperedCursor = cursor.dropLast(1) + if (cursor.last() == 'A') "B" else "A"
+            val tamperedPage = call("GET", "/v1/recordings?limit=1&cursor=$tamperedCursor", tokenA)
+            expect(tamperedPage.statusCode() == 400, "CRY-009/014 tampered cursor ciphertext fails closed")
+            val changedLimitPage = call("GET", "/v1/recordings?limit=2&cursor=$cursor", tokenA)
+            expect(changedLimitPage.statusCode() == 400, "CRY-012 cursor is bound to the original page-size query")
+            val replayPageTwo = call("GET", "/v1/recordings?limit=1&cursor=$cursor", tokenA)
+            expect(replayPageTwo.statusCode() == 200 && replayPageTwo.body() == pageTwo.body(),
+                "CRY-015 replaying the same cursor returns the same continuation page")
+    }
     val recordingDeletion = call("DELETE", "/v1/recordings/$secondRecordingID", tokenA)
     val recordingDeletionState = field(recordingDeletion.body(), "state")
     expect(recordingDeletion.statusCode() == 202 && recordingDeletionState == "completed", "DEL-001 metadata-only deletion completes immediately; status=${recordingDeletion.statusCode()} state=$recordingDeletionState")
@@ -419,14 +421,17 @@ fun main() {
     val status = call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to receipt))
     expect(status.statusCode() == 200, "ACCDEL-002 receipt polling after session revocation")
     val invalidReceipt = call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to "invalid"))
-    val unknownReceipt = call("GET", "/v1/account/deletions/status", null, null,
-        mapOf("X-Deletion-Receipt" to "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"))
-    expect(invalidReceipt.statusCode() == 401 && unknownReceipt.statusCode() == 401 &&
-        field(invalidReceipt.body(), "code") == field(unknownReceipt.body(), "code"),
-        "CRY-002/003/004 malformed and unknown canonical receipts have uniform rejection")
-    val crossSubjectReceipt = call("POST", "/v1/account/deletions", tokenA, json("""{"confirm":true}"""),
-        mapOf("Idempotency-Key" to "adapter-kotlin-account-delete-cross-subject-0001", "X-Deletion-Receipt" to receipt))
-    expect(crossSubjectReceipt.statusCode() == 409, "CRY-005 a receipt cannot be rebound to a different subject")
+    expect(invalidReceipt.statusCode() == 401, "ACCDEL-003 invalid receipt must be rejected")
+    if (liveServer) {
+            val unknownReceipt = call("GET", "/v1/account/deletions/status", null, null,
+                mapOf("X-Deletion-Receipt" to "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"))
+            expect(invalidReceipt.statusCode() == 401 && unknownReceipt.statusCode() == 401 &&
+                field(invalidReceipt.body(), "code") == field(unknownReceipt.body(), "code"),
+                "CRY-002/003/004 malformed and unknown canonical receipts have uniform rejection")
+            val crossSubjectReceipt = call("POST", "/v1/account/deletions", tokenA, json("""{"confirm":true}"""),
+                mapOf("Idempotency-Key" to "adapter-kotlin-account-delete-cross-subject-0001", "X-Deletion-Receipt" to receipt))
+            expect(crossSubjectReceipt.statusCode() == 409, "CRY-005 a receipt cannot be rebound to a different subject")
+    }
 
     if (isLoopback && !liveServer) {
         fun projectDeletionState(provider: Int, backup: Int?, exceptions: Int, absenceVerified: Boolean, local: Int = 0): String {
@@ -514,13 +519,16 @@ fun main() {
     val sessionDelete = call("DELETE", "/v1/session", tokenA)
     expect(sessionDelete.statusCode() == 204 && call("GET", "/v1/session", tokenA).statusCode() == 401, "SESS-002 revoked session must be rejected")
 
-    val invalidReceiptRateLimited = (1..15).any {
-        call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to "invalid")).statusCode() == 429
-    }
-    expect(invalidReceiptRateLimited, "CRY-006 invalid receipt polling is rate limited")
-    System.getenv("GHIF_CONFORMANCE_LOG_CANARY_PATH")?.let { path ->
-        java.io.File(path).writeText(listOf(receipt, cursor).joinToString("\n"))
+    if (liveServer) {
+        val invalidReceiptRateLimited = (1..15).any {
+            call("GET", "/v1/account/deletions/status", null, null, mapOf("X-Deletion-Receipt" to "invalid")).statusCode() == 429
+        }
+        expect(invalidReceiptRateLimited, "CRY-006 invalid receipt polling is rate limited")
+        System.getenv("GHIF_CONFORMANCE_LOG_CANARY_PATH")?.let { path ->
+            java.io.File(path).writeText(listOf(receipt, cursor).joinToString("\n"))
+        }
     }
 
-    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, CRY-002/003/004/005/006/009/011/012/014/015, DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, DL-001..010, SIZE-001, ACCDEL-001/002/003/004/005 passed; CRY-016 canary emitted")
+    val crySummary = if (liveServer) "CRY-002/003/004/005/006/009/011/012/014/015 passed; CRY-016 canary emitted" else "live-only CRY vectors deferred to disposable Ghif mode"
+    println("Kotlin adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, " + crySummary + ", DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, DL-001..010, SIZE-001, ACCDEL-001/002/003/004/005 passed")
 }
