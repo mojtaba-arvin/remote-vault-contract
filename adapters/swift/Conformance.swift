@@ -319,11 +319,13 @@ struct SwiftConformance {
         let (pageTwoStatus, pageTwoData) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: tokenA)
         try expect(pageTwoStatus == 200 && !String(decoding: pageTwoData, as: UTF8.self).contains(secondRecordingID), "PAGE-001 pages must not repeat prior resources")
         if liveServer {
-            let tamperedCursor = String(cursor.dropLast()) + (cursor.last == "A" ? "B" : "A")
-            let (tamperedCursorStatus, _) = try await request("GET", "/v1/recordings?limit=1&cursor=" + tamperedCursor, token: tokenA)
-            try expect(tamperedCursorStatus == 400, "CRY-009 tampered cursor ciphertext fails closed")
             let cursorParts = cursor.components(separatedBy: ".")
             try expect(cursorParts.count == 3, "CRY-014 cursor carries a version, key ID and ciphertext")
+            let payload = cursorParts[2]
+            let tamperedPayload = (payload.first == "A" ? "B" : "A") + String(payload.dropFirst())
+            let tamperedCursor = cursorParts[0] + "." + cursorParts[1] + "." + tamperedPayload
+            let (tamperedCursorStatus, _) = try await request("GET", "/v1/recordings?limit=1&cursor=" + tamperedCursor, token: tokenA)
+            try expect(tamperedCursorStatus == 400, "CRY-009 tampered cursor ciphertext fails closed")
             let unknownKeyCursor = cursorParts[0] + ".unknown." + cursorParts[2]
             let (unknownKeyStatus, _) = try await request("GET", "/v1/recordings?limit=1&cursor=" + unknownKeyCursor, token: tokenA)
             try expect(unknownKeyStatus == 400, "CRY-014 unknown cursor key ID fails closed")
