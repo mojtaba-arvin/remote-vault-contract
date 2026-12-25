@@ -196,6 +196,16 @@ fun main() {
     expect(recordingReplay.statusCode() == 200 && field(recordingReplay.body(), "recording_id") == recordingID, "IDEM-001 identical create replay returns same resource")
     val changedReplay = call("POST", "/v1/recordings", tokenA, json("""{"duration_ms":2000}"""))
     expect(changedReplay.statusCode() == 409, "IDEM-002 changed payload with reused key must conflict")
+    if (liveServer) {
+        val errorRequestID = field(changedReplay.body(), "request_id") ?: ""
+        val requestIDHeader = changedReplay.headers().firstValue("X-Request-Id").orElse("")
+        val safeErrorEnvelope = field(changedReplay.body(), "code") == "IDEMPOTENCY_CONFLICT" &&
+            Regex("\\\"retryable\\\"\\s*:\\s*false").containsMatchIn(changedReplay.body()) &&
+            errorRequestID.isNotBlank() && errorRequestID.length <= 128 &&
+            requestIDHeader == errorRequestID &&
+            !changedReplay.body().contains(tokenA) && !changedReplay.body().contains(recordingID)
+        expect(safeErrorEnvelope, "ERR-001 error request ID matches X-Request-Id and exposes no credentials or other-user identifiers")
+    }
     val secondRecording = call("POST", "/v1/recordings", tokenA, json("""{"duration_ms":2000}"""), mapOf("Idempotency-Key" to "adapter-kotlin-page-0002"))
     expect(secondRecording.statusCode() == 201, "second recording for pagination")
     val secondRecordingID = field(secondRecording.body(), "recording_id") ?: error("missing second recording ID")
