@@ -1,6 +1,6 @@
 # Executable adapter coverage matrix
 
-This matrix records only case IDs exercised by the current Go mock tests and Kotlin/Swift HTTP adapters. A `yes` means the case is executed and asserted in that language. This is not a stable-v1 or production-conformance claim.
+This matrix records case IDs exercised by the Go mock server and Kotlin/Swift HTTP adapters. A `yes` means the case is executed and asserted in that language. CRY adapter rows are live-only: they run when `REMOTE_VAULT_LIVE_SERVER=true` against disposable Ghif, not against the deterministic contract mock. This is not a stable-v1 or production-conformance claim.
 
 | Case IDs | Go mock-server tests | Kotlin adapter | Swift adapter |
 |---|---:|---:|---:|
@@ -22,6 +22,23 @@ This matrix records only case IDs exercised by the current Go mock tests and Kot
 | DL-011 | mock-only | no | no |
 | SIZE-001 | yes | yes | yes |
 | ACCDEL-001..005 | yes | yes | yes |
+| CRY-001 | no | no | no |
+| CRY-002..006 | no | yes | yes |
+| CRY-007..008 | no | no | no |
+| CRY-009 | no | yes | yes |
+| CRY-010 | no | no | no |
+| CRY-011 | no | yes | yes |
+| CRY-012 | no | yes | yes |
+| CRY-013 | no | no | no |
+| CRY-014..015 | no | yes | yes |
+| CRY-016 | no | yes | yes |
+
+## CRY adapter applicability
+
+- The live Kotlin and Swift adapters execute CRY-002/003 canonical receipt rejection, CRY-004 uniform malformed/unknown receipt responses, CRY-005 cross-subject receipt non-rebinding, CRY-006 invalid-receipt abuse throttling, CRY-009 cursor ciphertext tampering, CRY-011 cross-subject cursor rejection (also PAGE-002), CRY-012 query/page-size binding, CRY-014 unknown cursor key ID, CRY-015 stable cursor replay, and CRY-016 application-log redaction canaries.
+- CRY-001 keyed receipt-digest-at-rest inspection, CRY-007 receipt key rotation, CRY-008 compromise/retirement, CRY-010 cursor expiry, and CRY-013 cursor key rotation are server-side/key-operations cases. They are not adapter responsibilities; GHif Go implementation tests and the production key-operations gate remain authoritative.
+- CRY-016 adapter checks cover the GHif application log only. Reverse-proxy/load-balancer redaction remains a separate deployment gate under #20.
+- These CRY adapter cases are enabled only in disposable live-Ghif mode. The deterministic mock adapter CI continues to validate the existing portable API contract without pretending to simulate key custody, rate-limit internals or deployed logs.
 
 ## Session-only live mode
 
