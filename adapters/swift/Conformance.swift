@@ -582,7 +582,7 @@ struct SwiftConformance {
         try expect(accountConflictReceiptStatus == 409, "ACCDEL-005 different receipt cannot create a second deletion")
         let (statusCode, _) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": receipt])
         try expect(statusCode == 200, "ACCDEL-002 receipt polling after session revocation")
-        let (invalidReceiptStatus, _) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": "invalid"])
+        let (invalidReceiptStatus, invalidReceiptData) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": "invalid"])
         try expect(invalidReceiptStatus == 401, "ACCDEL-003 invalid receipt must be rejected")
         if liveServer {
             let unknownReceipt = String(repeating: "B", count: 43)
