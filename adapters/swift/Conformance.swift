@@ -315,9 +315,24 @@ struct SwiftConformance {
         try expect(pageStatus == 200 && String(decoding: pageData, as: UTF8.self).contains(secondRecordingID), "PAGE-001 first page returns newest recording")
         let cursor = try field(pageData, "next_cursor")
         let (crossCursorStatus, _) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: tokenB)
-        try expect(crossCursorStatus == 400, "PAGE-002 cursor must be subject-bound")
+        try expect(crossCursorStatus == 400, "PAGE-002/CRY-011 cursor must be subject-bound")
         let (pageTwoStatus, pageTwoData) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: tokenA)
         try expect(pageTwoStatus == 200 && !String(decoding: pageTwoData, as: UTF8.self).contains(secondRecordingID), "PAGE-001 pages must not repeat prior resources")
+        if liveServer {
+            let tamperedCursor = String(cursor.dropLast()) + (cursor.last == "A" ? "B" : "A")
+            let (tamperedCursorStatus, _) = try await request("GET", "/v1/recordings?limit=1&cursor=" + tamperedCursor, token: tokenA)
+            try expect(tamperedCursorStatus == 400, "CRY-009 tampered cursor ciphertext fails closed")
+            let cursorParts = cursor.components(separatedBy: ".")
+            try expect(cursorParts.count == 3, "CRY-014 cursor carries a version, key ID and ciphertext")
+            let unknownKeyCursor = cursorParts[0] + ".unknown." + cursorParts[2]
+            let (unknownKeyStatus, _) = try await request("GET", "/v1/recordings?limit=1&cursor=" + unknownKeyCursor, token: tokenA)
+            try expect(unknownKeyStatus == 400, "CRY-014 unknown cursor key ID fails closed")
+            let (changedLimitStatus, _) = try await request("GET", "/v1/recordings?limit=2&cursor=" + cursor, token: tokenA)
+            try expect(changedLimitStatus == 400, "CRY-012 cursor is bound to the original page-size query")
+            let (replayPageStatus, replayPageData) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: tokenA)
+            try expect(replayPageStatus == 200 && replayPageData == pageTwoData,
+                       "CRY-015 replaying the same cursor returns the same continuation page")
+        }
         let (recordingDeleteStatus, recordingDeleteData) = try await request("DELETE", "/v1/recordings/" + secondRecordingID, token: tokenA)
         let recordingDeletionState = try field(recordingDeleteData, "state")
         try expect(recordingDeleteStatus == 202 && recordingDeletionState == "completed", "DEL-001 metadata-only deletion completes immediately; status=\(recordingDeleteStatus) state=\(recordingDeletionState)")
@@ -567,8 +582,19 @@ struct SwiftConformance {
         try expect(accountConflictReceiptStatus == 409, "ACCDEL-005 different receipt cannot create a second deletion")
         let (statusCode, _) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": receipt])
         try expect(statusCode == 200, "ACCDEL-002 receipt polling after session revocation")
-        let (invalidReceiptStatus, _) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": "invalid"])
+        let (invalidReceiptStatus, invalidReceiptData) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": "invalid"])
         try expect(invalidReceiptStatus == 401, "ACCDEL-003 invalid receipt must be rejected")
+        if liveServer {
+            let unknownReceipt = String(repeating: "B", count: 43)
+            let (unknownReceiptStatus, unknownReceiptData) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": unknownReceipt])
+            try expect(invalidReceiptStatus == 401 && unknownReceiptStatus == 401 &&
+                       (try? field(invalidReceiptData, "code")) == (try? field(unknownReceiptData, "code")),
+                       "CRY-002/003/004 malformed and unknown canonical receipts have uniform rejection")
+            let (crossSubjectReceiptStatus, _) = try await request("POST", "/v1/account/deletions", token: tokenA,
+                body: #"{"confirm":true}"#,
+                headers: ["Idempotency-Key": "adapter-swift-account-delete-cross-subject-0001", "X-Deletion-Receipt": receipt])
+            try expect(crossSubjectReceiptStatus == 409, "CRY-005 a receipt cannot be rebound to a different subject")
+        }
 
         if isLoopback && !liveServer {
             func projectDeletionState(provider: Int, backup: Int?, exceptions: Int, absenceVerified: Bool, local: Int = 0) async throws -> String {
@@ -662,6 +688,20 @@ struct SwiftConformance {
         let (revokedSessionStatus, _) = try await request("GET", "/v1/session", token: tokenA)
         try expect(sessionDeleteStatus == 204 && revokedSessionStatus == 401, "SESS-002 revoked session must be rejected")
 
-        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, DL-001..010, SIZE-001, ACCDEL-001/002/003/004/005 passed")
+        if liveServer {
+            var invalidReceiptRateLimited = false
+            for _ in 0..<15 {
+                let (rateStatus, _) = try await request("GET", "/v1/account/deletions/status", headers: ["X-Deletion-Receipt": "invalid"])
+                if rateStatus == 429 { invalidReceiptRateLimited = true; break }
+            }
+            try expect(invalidReceiptRateLimited, "CRY-006 invalid receipt polling is rate limited")
+            if let canaryPath = ProcessInfo.processInfo.environment["GHIF_CONFORMANCE_LOG_CANARY_PATH"] {
+                try Data([receipt, cursor].joined(separator: "\n").utf8)
+                    .write(to: URL(fileURLWithPath: canaryPath), options: .atomic)
+            }
+        }
+
+        let crySummary = liveServer ? "CRY-002/003/004/005/006/009/011/012/014/015 passed; CRY-016 canary emitted" : "live-only CRY vectors deferred to disposable Ghif mode"
+        print("Swift adapter: AUTH-001/002/003, SESS-001/002, DEV-001/002/003/004/005/006/007/008/009/010, IDEM-001/002, PAGE-001/002, " + crySummary + ", DEL-001/002, UP-001/002/003/004/005/006/007/008/009/010/011, COMP-001/002, DL-001..010, SIZE-001, ACCDEL-001/002/003/004/005 passed")
     }
 }
