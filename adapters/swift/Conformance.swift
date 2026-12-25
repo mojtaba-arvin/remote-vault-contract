@@ -595,7 +595,7 @@ struct SwiftConformance {
             let (crossSubjectReceiptStatus, _) = try await request("POST", "/v1/account/deletions", token: tokenA,
                 body: #"{"confirm":true}"#,
                 headers: ["Idempotency-Key": "adapter-swift-account-delete-cross-subject-0001", "X-Deletion-Receipt": receipt])
-            try expect(crossSubjectReceiptStatus == 409, "CRY-005 a receipt cannot be rebound to a different subject")
+            try expect(crossSubjectReceiptStatus == 401, "CRY-005 a receipt cannot be rebound to a different subject")
         }
 
         if isLoopback && !liveServer {
