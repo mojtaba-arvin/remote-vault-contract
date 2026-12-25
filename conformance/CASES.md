@@ -87,6 +87,7 @@ Each test MUST assert status, stable error code, ownership behavior and idempote
 | CRY-014 | Use an unknown key ID, unsupported format or malformed ciphertext | Fail closed; never fetch keys from token-controlled locations |
 | CRY-015 | Replay the same cursor for the same subject and query before expiry | Preserve stable continuation without bypassing resource authorization |
 | CRY-016 | Include a receipt or cursor in application or edge logs | Automated redaction checks prove raw receipt and cursor secrets are absent |
+| ERR-001 | Reuse an idempotency key with a changed request body | Return 409 IDEMPOTENCY_CONFLICT, retryable=false, non-empty error.request_id, and matching X-Request-Id in the GHif compatibility profile |
 
 
 ## Compatibility vector details
