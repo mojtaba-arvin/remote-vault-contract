@@ -321,7 +321,12 @@ struct SwiftConformance {
         if liveServer {
             let tamperedCursor = String(cursor.dropLast()) + (cursor.last == "A" ? "B" : "A")
             let (tamperedCursorStatus, _) = try await request("GET", "/v1/recordings?limit=1&cursor=" + tamperedCursor, token: tokenA)
-            try expect(tamperedCursorStatus == 400, "CRY-009/014 tampered cursor ciphertext fails closed")
+            try expect(tamperedCursorStatus == 400, "CRY-009 tampered cursor ciphertext fails closed")
+            let cursorParts = cursor.components(separatedBy: ".")
+            try expect(cursorParts.count == 3, "CRY-014 cursor carries a version, key ID and ciphertext")
+            let unknownKeyCursor = cursorParts[0] + ".unknown." + cursorParts[2]
+            let (unknownKeyStatus, _) = try await request("GET", "/v1/recordings?limit=1&cursor=" + unknownKeyCursor, token: tokenA)
+            try expect(unknownKeyStatus == 400, "CRY-014 unknown cursor key ID fails closed")
             let (changedLimitStatus, _) = try await request("GET", "/v1/recordings?limit=2&cursor=" + cursor, token: tokenA)
             try expect(changedLimitStatus == 400, "CRY-012 cursor is bound to the original page-size query")
             let (replayPageStatus, replayPageData) = try await request("GET", "/v1/recordings?limit=1&cursor=" + cursor, token: tokenA)
