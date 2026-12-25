@@ -67,6 +67,29 @@ func request(_ method: String, _ path: String, token: String? = nil, body: Strin
     return (http.statusCode, data)
 }
 
+func requestWithHeaders(_ method: String, _ path: String, token: String? = nil, body: String? = nil,
+                          headers: [String: String] = [:], autoIdempotency: Bool = true) async throws -> (Int, Data, [String: String]) {
+    guard let url = URL(string: base + path) else { throw AdapterFailure(description: "invalid URL") }
+    var req = URLRequest(url: url)
+    req.httpMethod = method
+    req.timeoutInterval = 5
+    req.setValue("application/json", forHTTPHeaderField: "Accept")
+    if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+    if method == "POST" && autoIdempotency { req.setValue("adapter-swift-key-0001", forHTTPHeaderField: "Idempotency-Key") }
+    for (key, value) in headers { req.setValue(value, forHTTPHeaderField: key) }
+    if let body {
+        req.httpBody = Data(body.utf8)
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    }
+    let (data, response) = try await session.data(for: req)
+    guard let http = response as? HTTPURLResponse else { throw AdapterFailure(description: "non-HTTP response") }
+    var responseHeaders: [String: String] = [:]
+    for (key, value) in http.allHeaderFields {
+        if let key = key as? String { responseHeaders[key.lowercased()] = String(describing: value) }
+    }
+    return (http.statusCode, data, responseHeaders)
+}
+
 func downloadRequest(_ path: String, token: String? = nil, headers: [String: String] = [:]) async throws -> (Int, Data, [String: String]) {
     guard let url = URL(string: base + path) else { throw AdapterFailure(description: "invalid URL") }
     var req = URLRequest(url: url)
@@ -305,8 +328,19 @@ struct SwiftConformance {
         let replayedRecordingID = try field(recordingReplay.1, "recording_id")
         try expect(recordingReplay.0 == 200 && replayedRecordingID == recordingID,
                    "IDEM-001 identical create replay returns same resource")
-        let changedReplay = try await request("POST", "/v1/recordings", token: tokenA, body: #"{"duration_ms":2000}"#)
+        let changedReplay = try await requestWithHeaders("POST", "/v1/recordings", token: tokenA, body: #"{"duration_ms":2000}"#)
         try expect(changedReplay.0 == 409, "IDEM-002 changed payload with reused key must conflict")
+        if liveServer {
+            let errorBody = String(decoding: changedReplay.1, as: UTF8.self)
+            let errorRequestID = try field(changedReplay.1, "request_id")
+            let requestIDHeader = changedReplay.2["x-request-id"] ?? ""
+            let retryableFalse = errorBody.range(of: #""retryable"\s*:\s*false"#, options: .regularExpression) != nil
+            let safeErrorEnvelope = try field(changedReplay.1, "code") == "IDEMPOTENCY_CONFLICT" &&
+                retryableFalse && !errorRequestID.isEmpty && errorRequestID.count <= 128 &&
+                requestIDHeader == errorRequestID &&
+                !errorBody.contains(tokenA) && !errorBody.contains(recordingID)
+            try expect(safeErrorEnvelope, "ERR-001 error request ID matches X-Request-Id and exposes no credentials or other-user identifiers")
+        }
         let secondRecording = try await request("POST", "/v1/recordings", token: tokenA, body: #"{"duration_ms":2000}"#,
             headers: ["Idempotency-Key": "adapter-swift-page-key-0002"])
         try expect(secondRecording.0 == 201, "second recording for pagination")
