@@ -49,11 +49,11 @@ ERR-001 is asserted by both live adapters against disposable Ghif: an idempotenc
 
 Kotlin and Swift also expose `REMOTE_VAULT_SESSION_ONLY=true`, which executes AUTH-001 and SESS-001/002 using separate `REMOTE_VAULT_SESSION_TOKEN_A/B` credentials. CI runs this isolated mode against the mock server before the full adapter suite. Live Ghif execution has been performed against disposable identities; the mode revokes session A and must never target production. The full mutating conformance adapters also reject non-loopback targets unless both `REMOTE_VAULT_ALLOW_MUTATING_CONFORMANCE=true` and `REMOTE_VAULT_DISPOSABLE_IDENTITIES=true` are set.
 
-**Latest exact-current-main live run:** [#49138862380](https://github.com/mojtaba-arvin/ghif/actions/runs/49138862380) passed on exact Ghif `main` SHA `e4f8d5cd1eda0908888d814b7c32d2121dad01ea`: Kotlin 50/50 and Swift 50/50 applicable cases, four isolated disposable synthetic identities, disposable PostgreSQL and MinIO, and successful cleanup. The workflow checked out contract SHA `6b92b8f024851b3b2f21fc0b773b1a1f25ec6af6` (`1.0.0-draft.7`). This exact-main run does not execute IDN-001..014, DUR-001..015 or CRY-001..016 and does not close production gates #18–#21.
+**Latest exact-source live run:** Ghif PR [#533](https://github.com/mojtaba-arvin/ghif/pull/533) merged trusted-JWKS identity support at `ca3bac746fd28566b8c4ec94a9407994fe6f8423` from exact tested head `8d8de3183a07ed2e02e05fcbdaa2e76819d9ce3a`. Its live adapter run [#51936395730](https://github.com/mojtaba-arvin/ghif/actions/runs/51936395730) passed the 50 base applicable cases in both Kotlin and Swift plus ERR-001, applicable CRY-002/003/004/005/006/009/011/012/014/015 checks and CRY-016 application-log redaction canaries, using disposable identities and PostgreSQL/MinIO. The exact-head identity profile [#51936395739](https://github.com/mojtaba-arvin/ghif/actions/runs/51936395739) passed IDN-001..014; receipt/cursor profile [#51936395724](https://github.com/mojtaba-arvin/ghif/actions/runs/51936395724) passed CRY-001..016; local product E2E [#51936395740](https://github.com/mojtaba-arvin/ghif/actions/runs/51936395740) and aggregate Go/race/Compose/container/docs/policy [#51936395784](https://github.com/mojtaba-arvin/ghif/actions/runs/51936395784) also passed. Current Ghif `main` is `4e357bbd14e078179d88753333e6952084e2f56d`; its two commits after the PR merge change only README and roadmap documentation. Contract checkout remains draft.7; these are disposable exact-head results, not production acceptance.
 
 Immutable inputs: PostgreSQL `postgres@sha256:3267c505060a0052e5aa6e5175a7b41ab6b04da2f8c4540fc6e98a37210aa2d3`; MinIO `ghcr.io/coollabsio/minio@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9`; Swift `swift:6.0.3-jammy@sha256:ae8eacc602559b7060d5aabdfcdf69f79a9fcaac778162ec1be291b71c018331`; Kotlin compiler archive SHA-256 `eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27`.
 
-The 50 cases in each adapter are AUTH-001..003, SESS-001..002, DEV-001..010, IDEM-001..002, PAGE-001..002, DEL-001..002, UP-001..011, COMP-001..002, DL-001..010, SIZE-001 and ACCDEL-001..005. This is disposable live adapter evidence only; it does not execute IDN-001..014, DUR-001..015 or CRY-001..016 and does not close production security gates #18–#21.
+The 50 cases in each adapter are AUTH-001..003, SESS-001..002, DEV-001..010, IDEM-001..002, PAGE-001..002, DEL-001..002, UP-001..011, COMP-001..002, DL-001..010, SIZE-001 and ACCDEL-001..005. The 50-case base suite alone does not execute IDN-001..014, DUR-001..015 or the full CRY-001..016 profile; those have separate exact-head runs above/below. None of these disposable runs establishes production key custody, provider erasure, off-host backup expiry or production RPO/RTO, and they do not close gates #18–#21.
 
 ## Production-deferred cases
 
@@ -81,9 +81,9 @@ The mock-specific UP-008 test simulates a client losing the PUT response after t
 - Ghif PR #188's separate restore drill run [#48817501877](https://github.com/mojtaba-arvin/ghif/actions/runs/48817501877) provides disposable PostgreSQL/MinIO replay, partial-failure retry, idempotency, tenant isolation and legal-hold lifecycle evidence. It does not substitute for provider receipts or production backup-expiry evidence.
 
 
-## Security gate implementation ownership — 2026-12-12
+## Historical security gate implementation ownership — 2026-12-12 (superseded)
 
-- [Contract #18](https://github.com/mojtaba-arvin/remote-vault-contract/issues/18) ↔ [Ghif #192](https://github.com/mojtaba-arvin/ghif/issues/192): full IDN-001..014, key trust/rotation, token type/scopes and revocation freshness remain unverified.
+- [Contract #18](https://github.com/mojtaba-arvin/remote-vault-contract/issues/18) ↔ [Ghif #192](https://github.com/mojtaba-arvin/ghif/issues/192) (software implementation complete) and [Ghif #534](https://github.com/mojtaba-arvin/ghif/issues/534) (production gate): exact-head IDN-001..014 now pass; production issuer/key custody, replica rollout, cache/revocation freshness, tenant-membership source, key retirement and emergency-compromise bounds remain unaccepted.
 - [Contract #19](https://github.com/mojtaba-arvin/remote-vault-contract/issues/19) ↔ [Ghif #194](https://github.com/mojtaba-arvin/ghif/issues/194): process-kill/restart at durable upload/finalize/cleanup boundaries remains unverified; UP-008 is not a crash test.
 - [Contract #20](https://github.com/mojtaba-arvin/remote-vault-contract/issues/20) ↔ [Ghif #193](https://github.com/mojtaba-arvin/ghif/issues/193): PR #196 delivered keyed receipt HMAC storage; PR #198 delivered per-IP/per-receipt limits, uniform invalid responses and pseudonymous counters. Per-network/global limits, adaptive throttling, telemetry/alerting, receipt-key rotation/retirement and full CRY-001..016 remain open.
 - [Contract #21](https://github.com/mojtaba-arvin/remote-vault-contract/issues/21) ↔ [Ghif #68](https://github.com/mojtaba-arvin/ghif/issues/68) and VoxPipe #312/#327/#328: provider receipts, off-host backup expiry and operator legal-hold/incident evidence remain unknown.
@@ -97,12 +97,12 @@ The matrix above remains the case-level Go/Kotlin/Swift adapter coverage record.
 - Ghif PR [#244](https://github.com/mojtaba-arvin/ghif/pull/244) merged at `cdcbb72ff20131200270da848f30c91624218f33`. Post-merge live Kotlin/Swift adapter conformance passed on that exact `main` SHA in [run #49004940363](https://github.com/mojtaba-arvin/ghif/actions/runs/49004940363), using four disposable authenticated subjects.
 - The matching exact-head Go/race and PostgreSQL/MinIO restore drill passed in [run #49004251258](https://github.com/mojtaba-arvin/ghif/actions/runs/49004251258). It verified tombstone replay, partial-failure retry, idempotency, tenant isolation, legal-hold lifecycle and signed receipt. This is disposable recovery evidence, not production RPO/RTO or provider erasure.
 - VoxPipe main `fe276a2460e73a013ac3ae5f54a48244300e15a9` passed S3-compatible runtime integration in [run #49001608039](https://github.com/mojtaba-arvin/voxpipe/actions/runs/49001608039) and cross-runner PostgreSQL backup/restore in [run #49002105221](https://github.com/mojtaba-arvin/voxpipe/actions/runs/49002105221). Artifact expiry audit was skipped because the retention window had not elapsed; no backup-expiry conclusion is permitted.
-- Remaining production gates are unchanged: #18 production issuer/JWKS and identity-provider acceptance; #19 explicit crash/restart durability and production recovery objectives; #20 full CRY-001..016, receipt-key lifecycle, global/adaptive abuse controls and telemetry; #21 authoritative provider deletion receipts, off-host backup expiry, legal-hold and incident evidence. Umbrella #12 remains open and contract version remains `1.0.0-draft.7`.
+- Remaining production gates: #18 production issuer/key custody, replica rollout, tenant-membership and revocation acceptance; #19 production storage guarantees, backup expiry and measured recovery objectives; #20 production key custody, compromise/retirement/alert drills and deployed edge redaction; #21 authoritative provider deletion receipts, off-host backup expiry, legal-hold and incident evidence. Umbrella #12 remains open and contract version remains `1.0.0-draft.7`.
 
 The earlier "Exact-current-main evidence snapshot (2026-12-12)" above is a historical snapshot of Ghif `3995bf37c8ac843aa0c0edb7a9d0c56cdad17927`; the newer Ghif `main` SHA and post-merge run are recorded here. No new case-ID coverage is claimed beyond the published run evidence.
 
 
-## Cross-repository implementation checkpoint — 2026-12-13
+## Historical cross-repository implementation checkpoint — 2026-12-13 (superseded)
 
 This checkpoint supplements the case-level adapter matrix. It records implementation and exact-PR-head test evidence without changing any case-ID row or claiming production acceptance.
 
@@ -126,7 +126,7 @@ The contract remains `1.0.0-draft.7`; #18–#21 and umbrella #12 remain open. No
 The contract remains `1.0.0-draft.7`; no breaking contract change or consumer migration occurred in this evidence-only refresh.
 
 
-## Latest exact-current-main live run — 2026-12-14
+## Historical exact-current-main live run — 2026-12-14 (superseded)
 
 Gateway request [#5999](https://github.com/mojtaba-arvin/github-agent-gateway/issues/5999) dispatched the live adapter workflow against Ghif `main` SHA `2503b616aaa5a062bfcc25de890139168d469297`. Exact target run [#49297313790](https://github.com/mojtaba-arvin/ghif/actions/runs/49297313790) completed successfully.
 
