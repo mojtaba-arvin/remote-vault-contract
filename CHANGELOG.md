@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-26: refreshed the production gate ledger against current protected-main revisions. Recorded Ghif PR #533's merged trusted-JWKS implementation and exact-head IDN/CRY/adapter/product/policy evidence; refreshed VoxPipe current-main CI provenance; retained production-only identity, durability, cryptography and provider/backup acceptance gates. Contract remains `1.0.0-draft.7`; no stable release or normative version change.
+
 - As of 2026-12-22, refreshed the Ghif/VoxPipe source compatibility audit and production security ledger to current protected-main revisions; recorded local VoxPipe erasure E2E, 15/15 disposable DUR vectors, and targeted CRY integration/runbook evidence. Production gates #18–#21 and stable-v1 umbrella #12 remain open. No normative contract or version change.
 
 
