@@ -154,6 +154,13 @@ func field(_ data: Data, _ name: String) throws -> String {
     return result
 }
 
+func errorField(_ data: Data, _ name: String) throws -> String {
+    let value = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    let error = value?["error"] as? [String: Any]
+    guard let result = error?[name] as? String else { throw AdapterFailure(description: "missing error." + name) }
+    return result
+}
+
 func integerField(_ data: Data, _ name: String) throws -> Int {
     let value = try JSONSerialization.jsonObject(with: data) as? [String: Any]
     guard let result = value?[name] as? Int else { throw AdapterFailure(description: "missing " + name) }
@@ -332,10 +339,10 @@ struct SwiftConformance {
         try expect(changedReplay.0 == 409, "IDEM-002 changed payload with reused key must conflict")
         if liveServer {
             let errorBody = String(decoding: changedReplay.1, as: UTF8.self)
-            let errorRequestID = try field(changedReplay.1, "request_id")
+            let errorRequestID = try errorField(changedReplay.1, "request_id")
             let requestIDHeader = changedReplay.2["x-request-id"] ?? ""
             let retryableFalse = errorBody.range(of: #""retryable"\s*:\s*false"#, options: .regularExpression) != nil
-            let safeErrorEnvelope = try field(changedReplay.1, "code") == "IDEMPOTENCY_CONFLICT" &&
+            let safeErrorEnvelope = try errorField(changedReplay.1, "code") == "IDEMPOTENCY_CONFLICT" &&
                 retryableFalse && !errorRequestID.isEmpty && errorRequestID.count <= 128 &&
                 requestIDHeader == errorRequestID &&
                 !errorBody.contains(tokenA) && !errorBody.contains(recordingID)
