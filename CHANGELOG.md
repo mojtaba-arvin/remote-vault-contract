@@ -5,6 +5,7 @@
 - 2026-12-26: refreshed the production gate ledger against current protected-main revisions. Recorded Ghif PR #533's merged trusted-JWKS implementation and exact-head IDN/CRY/adapter/product/policy evidence; refreshed VoxPipe current-main CI provenance; retained production-only identity, durability, cryptography and provider/backup acceptance gates. Contract remains `1.0.0-draft.7`; no stable release or normative version change.
 - 2026-12-26: reconciled the identity profile and adapter matrix with Ghif PR #533, exact-head IDN-001..014 and CRY-001..016 results, Kotlin/Swift live adapter coverage, and the remaining production-only gates. Older dated gate tables and adapter snapshots are explicitly marked historical.
 - 2026-12-26: refreshed the README's live-conformance evidence from Ghif PR #533 and exact-head IDN/CRY/adapter/product/policy runs; retained the explicit disposable-CI versus production-acceptance boundary.
+- 2026-12-26: reconciled the Ghif/VoxPipe compatibility map against current protected-main revisions, confirming unchanged Remote Vault route mapping while documenting the trusted-JWKS and provider-erasure source deltas and current CI evidence.
 
 - As of 2026-12-22, refreshed the Ghif/VoxPipe source compatibility audit and production security ledger to current protected-main revisions; recorded local VoxPipe erasure E2E, 15/15 disposable DUR vectors, and targeted CRY integration/runbook evidence. Production gates #18–#21 and stable-v1 umbrella #12 remain open. No normative contract or version change.
 
