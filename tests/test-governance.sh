@@ -36,6 +36,7 @@ bash "$root/scripts/check-branch-name.sh" main >/dev/null
 for branch in \
   'work/12-versioned-contract' \
   'feat/12-versioned-contract' \
+  'chore/issue-12' \
   'feature/issue-12-versioned-contract' \
   'agent/issue-12-versioned-contract' \
   'release/issue-12-versioned-contract' \
